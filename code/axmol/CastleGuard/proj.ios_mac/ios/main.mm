@@ -22,7 +22,7 @@ https://axmol.dev/
  THE SOFTWARE.
  ****************************************************************************/
 #import <UIKit/UIKit.h>
-#include "AppDelegate.h"
+#include "App/AppDelegate.h"
 
 int main(int argc, char *argv[]) {
     AppDelegate app;

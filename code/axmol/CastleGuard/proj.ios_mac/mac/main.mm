@@ -24,7 +24,7 @@
  THE SOFTWARE.
  ****************************************************************************/
 
-#include "AppDelegate.h"
+#include "App/AppDelegate.h"
 #include "axmol.h"
 #import <Foundation/Foundation.h>
 

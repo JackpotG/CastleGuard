@@ -153,12 +153,50 @@ class ConfigEditorServerTest(unittest.TestCase):
         changed = loaded["data"]
         changed["baseSpeed"] = 80
         changed["monsters"]["fast"]["speedMultiplier"] = 2.0
+        changed["monsters"]["fast"].update(reflectionFlat=2, reflectionRatio=.5, reflectionIncomingRatio=.25)
         status, saved = self.request("/api/monsters", {"revision": loaded["revision"], "data": changed})
         self.assertEqual(status, 200)
         self.assertNotEqual(saved["revision"], loaded["revision"])
         self.assertEqual(self.request("/api/monster-speeds")[1]["types"]["fast"], 160)
         self.assertEqual(self.request("/api/monsters")[1]["data"], changed)
         self.assertEqual(self.request("/api/monsters", {"revision": loaded["revision"], "data": changed})[0], 409)
+
+    def test_monster_reflection_rejects_invalid_values_without_writing(self):
+        loaded = self.request("/api/monsters")[1]
+        for field, value in (("reflectionFlat", -1), ("reflectionFlat", 100000),
+                             ("reflectionRatio", 11), ("reflectionIncomingRatio", -1),
+                             ("reflectionRatio", True), ("reflectionFlat", "2")):
+            changed = json.loads(json.dumps(loaded["data"]))
+            changed["monsters"]["normal"][field] = value
+            self.assertEqual(self.request("/api/monsters", {"revision": loaded["revision"], "data": changed})[0], 400)
+        self.assertEqual(self.request("/api/monsters")[1], loaded)
+
+    def test_optional_ability_roundtrip_and_unmount(self):
+        loaded = self.request("/api/monsters")[1]
+        changed = loaded["data"]
+        normal = changed["monsters"]["normal"]
+        normal["abilities"] = [{"id": "damage_reflection", "flat": 2, "ratio": .5, "incomingRatio": .25}]
+        status, saved = self.request("/api/monsters", {"revision": loaded["revision"], "data": changed})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request("/api/monsters")[1]["data"], changed)
+        normal["abilities"] = []
+        self.assertEqual(self.request("/api/monsters", {"revision": saved["revision"], "data": changed})[0], 200)
+        self.assertEqual(self.request("/api/monsters")[1]["data"]["monsters"]["normal"]["abilities"], [])
+
+    def test_invalid_attachments_do_not_write(self):
+        loaded = self.request("/api/monsters")[1]
+        for abilities in ({}, [{"id": "unknown"}], [{"id": "damage_reflection"}] * 2,
+                          [{"id": "damage_reflection", "ratio": 11}],
+                          [{"id": "damage_reflection", "flat": True}],
+                          [{"id": "damage_reflection", "typo": 1}]):
+            changed = json.loads(json.dumps(loaded["data"]))
+            changed["monsters"]["normal"]["abilities"] = abilities
+            self.assertEqual(self.request("/api/monsters", {"revision": loaded["revision"], "data": changed})[0], 400)
+        self.assertEqual(self.request("/api/monsters")[1], loaded)
+        tree = self.request("/api/tree")[1]
+        node = {"abilities": [], "effects": [{"attribute": "reflection_flat"}]}
+        self.assertEqual(self.request("/api/tree", {"revision": tree["revision"], "data": {"upgrades": [node], "skills": []}})[0], 400)
+        self.assertEqual(self.request("/api/tree")[1], tree)
 
     def test_monster_config_rejects_values_game_cannot_load(self):
         loaded = self.request("/api/monsters")[1]

@@ -62,6 +62,60 @@
       "baseValue": 1,
       "minimum": 0.05,
       "maximum": 10
+    },
+    {
+      "id": "reflection_flat",
+      "name": "城墙固定反伤",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 99999
+    },
+    {
+      "id": "reflection_ratio",
+      "name": "城墙反伤·实际扣血比例（0.25 = 25%）",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 10
+    },
+    {
+      "id": "reflection_incoming_ratio",
+      "name": "城墙反伤·减伤前伤害比例（0.25 = 25%）",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 10
+    }
+  ],
+  "abilities": [
+    {
+      "id": "damage_reflection",
+      "name": "反伤",
+      "description": "反伤 = 固定值 + 实际扣血 × 比例 + 减伤前伤害 × 比例；比例 0.25 表示 25%，不使用的项填 0。向上取整，反伤不会再次触发反伤。",
+      "parameters": [
+        {
+          "key": "flat",
+          "attribute": "reflection_flat",
+          "name": "固定反伤",
+          "defaultValue": 1,
+          "minimum": 0,
+          "maximum": 99999
+        },
+        {
+          "key": "ratio",
+          "attribute": "reflection_ratio",
+          "name": "实际扣血比例",
+          "defaultValue": 0,
+          "minimum": 0,
+          "maximum": 10
+        },
+        {
+          "key": "incomingRatio",
+          "attribute": "reflection_incoming_ratio",
+          "name": "减伤前伤害比例",
+          "defaultValue": 0,
+          "minimum": 0,
+          "maximum": 10
+        }
+      ]
     }
   ]
 }

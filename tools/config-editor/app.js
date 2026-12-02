@@ -18,6 +18,7 @@ const monsterNames = {
   summoner: "召唤", aegis: "护符", boss: "首领",
 };
 let toastTimer;
+let autoIdNodes = new WeakSet();
 
 function activeDocumentKind() { return state.mode === "balance" ? state.balanceCategory : state.mode; }
 function documentData() { return state.documents[activeDocumentKind()]?.data; }
@@ -81,7 +82,10 @@ async function loadAll() {
       return response.json();
     }),
   );
-  UpgradeEditor.normalize(tree.data);
+  UpgradeEditor.normalize(tree.data, attributes.data.abilities);
+  for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
+  state.abilityDefinitions = attributes.data.abilities;
+  autoIdNodes = new WeakSet();
   state.attributes = attributes.data.attributes;
   state.documents = {levels, tree, monsters};
   state.dirty = {levels: false, tree: false, monsters: false};
@@ -126,6 +130,7 @@ async function saveCurrent() {
     if (!response.ok) throw new Error(result.error || "保存失败");
     document.revision = result.revision;
     state.dirty[kind] = false;
+    if (kind === "tree") autoIdNodes = new WeakSet();
     markClean();
     showToast("配置已保存");
   } catch (error) { showToast(error.message, true); }
@@ -164,7 +169,13 @@ async function openGame() {
 function positive(value) { return typeof value === "number" && Number.isFinite(value) && value > 0; }
 function validateDraft() {
   const data = documentData();
-  if (activeDocumentKind() === "monsters") return [];
+  if (activeDocumentKind() === "monsters") {
+    for (const [id, monster] of Object.entries(data.monsters)) {
+      const error = CombatAbilityEditor.validateSlots(monster, state.abilityDefinitions);
+      if (error) return [`${monsterNames[id]}：${error}`];
+    }
+    return [];
+  }
   if (activeDocumentKind() === "levels") {
     if (!data.levels.length) return ["至少需要一关"];
     for (const [li, level] of data.levels.entries()) {
@@ -198,7 +209,7 @@ function validateDraft() {
     }
     return [];
   }
-  const upgradeError = UpgradeEditor.validate(data, state.attributes);
+  const upgradeError = UpgradeEditor.validate(data, state.attributes, state.abilityDefinitions);
   if (upgradeError) return [upgradeError];
   const skillIds = new Set(data.skills.map((item) => item.id));
   const skillLayoutError = UpgradeEditor.validateLayout(data.skills);
@@ -273,7 +284,7 @@ function renderSidebar() {
       list.innerHTML = Object.entries(monsterNames).map(([id, name]) => `<button class="sidebar-item ${id === state.monster ? "selected" : ""}" data-action="select-monster" data-id="${id}"><strong>${name}</strong><small>${id} · ${speeds[id]} 像素/秒</small></button>`).join("");
     } else {
       const upgrades = documentData().upgrades;
-      list.innerHTML = ["bow", "magic", "defense"].map((track) => `<p class="sidebar-group-title">${trackNames[track]}</p>${upgrades.filter((entry) => trackOf(entry) === track).map((entry) => `<button class="sidebar-item ${entry.id === state.baseUpgrade ? "selected" : ""}" data-action="select-base-upgrade" data-id="${escapeHtml(entry.id)}"><strong>${escapeHtml(entry.name)}</strong><small>初始 ${escapeHtml(entry.effects[0].values[0])}</small></button>`).join("")}`).join("");
+      list.innerHTML = ["bow", "magic", "defense"].map((track) => `<p class="sidebar-group-title">${trackNames[track]}</p>${upgrades.filter((entry) => trackOf(entry) === track).map((entry) => `<button class="sidebar-item ${entry.id === state.baseUpgrade ? "selected" : ""}" data-action="select-base-upgrade" data-id="${escapeHtml(entry.id)}"><strong>${escapeHtml(entry.name)}</strong><small>初始 ${escapeHtml(entry.effects[0]?.values[0] ?? "—")}</small></button>`).join("")}`).join("");
     }
     return;
   }
@@ -344,9 +355,9 @@ function renderBaseUpgrades() {
   const selected = currentBaseUpgrade() || upgrades[0];
   if (selected) state.baseUpgrade = selected.id;
   $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / PROGRESSION</p><h1>成长初始值</h1><div class="meta-row"><span><strong>${upgrades.length}</strong> 属性</span></div></div></div>
-    <div class="monster-table-wrap"><table class="monster-table"><thead><tr><th>属性</th><th>所属</th><th>初始值</th><th>首次升级</th></tr></thead><tbody>${ordered.map((entry) => `<tr class="${entry.id === state.baseUpgrade ? "selected" : ""}"><th scope="row"><button data-action="select-base-upgrade" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}<small>${escapeHtml(entry.id)}</small></button></th><td>${trackNames[trackOf(entry)]}</td><td>${escapeHtml(entry.effects[0].values[0])}</td><td>${escapeHtml(entry.effects[0].values[1])}</td></tr>`).join("")}</tbody></table></div>`;
+    <div class="monster-table-wrap"><table class="monster-table"><thead><tr><th>属性</th><th>所属</th><th>初始值</th><th>首次升级</th></tr></thead><tbody>${ordered.map((entry) => `<tr class="${entry.id === state.baseUpgrade ? "selected" : ""}"><th scope="row"><button data-action="select-base-upgrade" data-id="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}<small>${escapeHtml(entry.id)}</small></button></th><td>${trackNames[trackOf(entry)]}</td><td>${escapeHtml(entry.effects[0]?.values[0] ?? "—")}</td><td>${escapeHtml(entry.effects[0]?.values[1] ?? "—")}</td></tr>`).join("")}</tbody></table></div>`;
   if (!selected) { $("#inspector").innerHTML = ""; return; }
-  $("#inspector").innerHTML = `<p class="eyebrow">BASE / ${escapeHtml(selected.id)}</p><h2>${escapeHtml(selected.name)}</h2><div class="stack"><p class="info-note">${escapeHtml(selected.description)}</p>${selected.effects[0].operation === "set" ? field("base-upgrade", "baseValue", "初始值", selected.effects[0].values[0], "number") : `<p class="info-note">初始不提供额外加成</p>`}<div class="speed-reference"><span>首次升级后</span><div><strong>${escapeHtml(selected.effects[0].values[1])}</strong></div></div></div>`;
+  $("#inspector").innerHTML = `<p class="eyebrow">BASE / ${escapeHtml(selected.id)}</p><h2>${escapeHtml(selected.name)}</h2><div class="stack"><p class="info-note">${escapeHtml(selected.description)}</p>${selected.effects[0]?.operation === "set" ? field("base-upgrade", "baseValue", "初始值", selected.effects[0].values[0], "number") : `<p class="info-note">初始不提供额外加成</p>`}<div class="speed-reference"><span>首次升级后</span><div><strong>${escapeHtml(selected.effects[0]?.values[1] ?? "—")}</strong></div></div></div>`;
 }
 function renderMonsters() {
   const data = documentData();
@@ -359,6 +370,7 @@ function renderMonsters() {
   const monster = data.monsters[state.monster];
   $("#inspector").innerHTML = `<p class="eyebrow">MONSTER / ${escapeHtml(state.monster)}</p><h2>${monsterNames[state.monster]}</h2><div class="monster-portrait-stage"><canvas data-monster-art="${state.monster}" data-detail="true" width="256" height="180" role="img" aria-label="${monsterNames[state.monster]}怪物外形"></canvas></div><div class="stack">
     <h3>战斗与掉落</h3><div class="field-grid">${monsterField("monster", "maxHp", "基础生命", monster.maxHp, 1, 999)}${monsterField("monster", "coinDrop", "击杀金币", monster.coinDrop, 1, 100, 1)}${monsterField("monster", "actionPower", "行动强度", monster.actionPower, 0, 999, 1)}${monsterField("monster", "actionInterval", "行动间隔 · 秒", monster.actionInterval, 0.05, 60)}</div>
+    ${renderAbilities(monster, false)}
     <div class="divider"></div><h3>移动与体型</h3><div class="field-grid">${monsterField("monster", "speedMultiplier", "移速倍率", monster.speedMultiplier, 0.1, 10)}${monsterField("monster", "bodyScale", "体型倍率", monster.bodyScale, 0.25, 5)}</div><div class="speed-reference"><span>当前基准移速</span><div><strong>${speeds[state.monster]} 像素/秒</strong></div></div>
     <div class="divider"></div><h3>行为</h3><div class="field-grid">${monsterField("monster", "stopRatioMin", "驻足位置下限", monster.stopRatioMin, 0, 0.95)}${monsterField("monster", "stopRatioMax", "驻足位置上限", monster.stopRatioMax, 0, 0.95)}${monsterField("monster", "knockbackFactor", "受击退倍率", monster.knockbackFactor, 0, 2)}</div>
     </div>`;
@@ -429,6 +441,33 @@ function renderPrerequisites(node, isSkill) {
         <button class="small-button danger-button" data-action="delete-prerequisite" data-index="${index}" aria-label="删除前置条件 ${index + 1}">×</button></div>`;
     }).join("") : '<p class="info-note">无前置条件</p>'}`;
 }
+function abilityForAttribute(attribute) {
+  return state.abilityDefinitions.find((definition) => definition.parameters.some((p) => p.attribute === attribute));
+}
+function renderAbilities(owner, upgrade) {
+  const scope = upgrade ? "node" : "monster";
+  const mounted = owner.abilities ?? [];
+  const available = state.abilityDefinitions.filter((definition) => !mounted.some((a) => a.id === definition.id));
+  let html = `<div class="divider"></div><h3>挂载能力</h3><div class="line"><select id="${scope}-ability-picker" aria-label="可挂载能力" ${available.length ? "" : "disabled"}>${available.length ? available.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join("") : "<option>已挂载全部能力</option>"}</select><button data-action="add-ability" data-owner="${scope}" class="small-button" ${available.length ? "" : "disabled"}>添加能力</button></div>`;
+  if (!mounted.length) html += `<p class="info-note">尚未挂载能力。${upgrade ? "挂载后可按等级配置，购买第 1 级时获得能力。" : "添加反伤后，此类型怪物受攻击时会反击城墙。"}</p>`;
+  for (const [abilityIndex, ability] of mounted.entries()) {
+    const definition = state.abilityDefinitions.find((d) => d.id === ability.id);
+    if (!definition) continue;
+    html += `<div class="effect-card"><div class="line"><strong class="grow">${escapeHtml(definition.name)}</strong><button class="small-button danger-button" data-action="remove-ability" data-owner="${scope}" data-id="${escapeHtml(ability.id)}">移除能力</button></div><p class="info-note">${escapeHtml(definition.description)}${upgrade ? " 未升级时不生效；下列数值随节点等级变化。" : ""}</p>`;
+    for (const parameter of definition.parameters) {
+      if (!upgrade) html += `<div class="field"><label>${escapeHtml(parameter.name)}</label><input type="number" step="any" min="${parameter.minimum}" max="${parameter.maximum}" value="${escapeHtml(ability[parameter.key] ?? 0)}" data-action="ability-parameter" data-index="${abilityIndex}" data-field="${parameter.key}" aria-label="${escapeHtml(parameter.name)}"></div>`;
+      else {
+        const index = owner.effects.findIndex((effect) => effect.attribute === parameter.attribute);
+        const effect = owner.effects[index];
+        if (!effect) continue;
+        html += `<div class="field"><label>${escapeHtml(parameter.name)}</label><select data-action="effect-operation" data-index="${index}" aria-label="${escapeHtml(parameter.name)}计算方式">${options(["add", "multiply", "set"], effect.operation, {add: "增加数值", multiply: "乘以倍率", set: "设置基础值"})}</select></div>`;
+        html += effect.values.slice(1).map((value, level) => `<div class="effect-value-row"><label>${level + 1} 级</label><input type="number" step="any" value="${escapeHtml(value)}" data-action="effect-value" data-index="${index}" data-level="${level + 1}" aria-label="${escapeHtml(parameter.name)} ${level + 1} 级"></div>`).join("");
+      }
+    }
+    html += "</div>";
+  }
+  return html;
+}
 function renderNodeInspector(node) {
   if (!node) { $("#inspector").innerHTML = '<p class="info-note">新建节点开始配置</p>'; return; }
   const isSkill = state.track === "spells";
@@ -448,8 +487,9 @@ function renderNodeInspector(node) {
     html += `<div class="divider"></div><div class="line"><h3 class="grow">等级数值</h3><button class="small-button" data-action="add-upgrade-level" title="增加一级" aria-label="增加一级">+</button><button class="small-button danger-button" data-action="remove-upgrade-level" title="移除末级" aria-label="移除末级" ${node.costs.length <= 1 ? "disabled" : ""}>×</button></div>`;
     html += node.costs.map((cost, index) => `<div class="level-row"><span>${index + 1} 级</span><input type="number" step="1" value="${escapeHtml(cost)}" data-action="edit-array" data-array="costs" data-index="${index}" aria-label="${index + 1} 级升级价格"><span>${node.currency === "coins" ? "金币" : "水晶"}</span></div>`).join("");
     html += `<div class="line"><h3 class="grow">升级效果</h3><button class="small-button" data-action="add-effect" aria-label="添加效果" title="添加效果">+</button></div>`;
-    html += node.effects.map((effect, index) => `<div class="effect-card"><div class="line"><strong class="grow">效果 ${index + 1}</strong><button class="small-button danger-button" data-action="delete-effect" data-index="${index}" ${node.effects.length === 1 ? "disabled" : ""} aria-label="删除效果">×</button></div><div class="field"><label>属性</label><select data-action="effect-attribute" data-index="${index}" aria-label="效果 ${index + 1} 属性">${options(state.attributes.map((a) => a.id), effect.attribute, Object.fromEntries(state.attributes.map((a) => [a.id, a.name])))}</select></div><div class="field"><label>计算方式</label><select data-action="effect-operation" data-index="${index}" aria-label="效果 ${index + 1} 计算方式">${options(["add", "multiply", "set"], effect.operation, {add: "增加数值", multiply: "乘以倍率", set: "设置基础值"})}</select></div>${effect.values.map((value, level) => `<div class="effect-value-row"><label>${level === 0 ? "未升级" : `${level} 级`}</label><input type="number" step="any" value="${escapeHtml(value)}" data-action="effect-value" data-index="${index}" data-level="${level}" aria-label="效果 ${index + 1} ${level} 级数值" ${level === 0 && effect.operation !== "set" ? "readonly" : ""}></div>`).join("")}</div>`).join("");
+    html += node.effects.map((effect, index) => abilityForAttribute(effect.attribute) ? "" : `<div class="effect-card"><div class="line"><strong class="grow">效果 ${index + 1}</strong><button class="small-button danger-button" data-action="delete-effect" data-index="${index}" ${node.effects.length === 1 ? "disabled" : ""} aria-label="删除效果">×</button></div><div class="field"><label>属性</label><select data-action="effect-attribute" data-index="${index}" aria-label="效果 ${index + 1} 属性">${options(state.attributes.filter((a) => !abilityForAttribute(a.id)).map((a) => a.id), effect.attribute, Object.fromEntries(state.attributes.map((a) => [a.id, a.name])))}</select></div><div class="field"><label>计算方式</label><select data-action="effect-operation" data-index="${index}" aria-label="效果 ${index + 1} 计算方式">${options(["add", "multiply", "set"], effect.operation, {add: "增加数值", multiply: "乘以倍率", set: "设置基础值"})}</select></div>${effect.values.map((value, level) => `<div class="effect-value-row"><label>${level === 0 ? "未升级" : `${level} 级`}</label><input type="number" step="any" value="${escapeHtml(value)}" data-action="effect-value" data-index="${index}" data-level="${level}" aria-label="效果 ${index + 1} ${level} 级数值" ${level === 0 && effect.operation !== "set" ? "readonly" : ""}></div>`).join("")}</div>`).join("");
   }
+    html += !isSkill ? renderAbilities(node, true) : "";
   $("#inspector").innerHTML = html + "</div>";
 }
 function openPreview() {
@@ -557,17 +597,29 @@ function setCurrentField(input) {
   if (!target) return;
   let value = input.type === "checkbox" ? input.checked : input.type === "number" || input.type === "range" ? Number(input.value) : input.value;
   if (input.type === "number" && input.value.trim() === "") value = NaN;
+  if (scope === "node" && input.dataset.field === "name" && autoIdNodes.has(target) && value !== target.name && value.trim()) {
+    const suggestion = UpgradeEditor.suggestId(documentData(), target, value);
+    if (suggestion.id) {
+      const previousId = target.id;
+      UpgradeEditor.renameId(documentData(), target, suggestion.id);
+      if (state.baseUpgrade === previousId) state.baseUpgrade = suggestion.id;
+      state.node = suggestion.id;
+    } else if (suggestion.untranslated) showToast(`名称中的“${suggestion.untranslated}”未收录，请手动填写英文 ID`, true);
+    else showToast("名称无法生成有效 ID，请手动填写英文 ID", true);
+  }
   if (scope === "node" && input.dataset.field === "id") {
-    if (!/^[a-z][a-z0-9_]{0,63}$/.test(value) || documentData().upgrades.some((node) => node !== target && node.id === value)) {
-      showToast("ID 须以小写字母开头，仅含小写字母、数字和下划线，且不能重复", true); render(); return;
+    const previousId = target.id;
+    const id = UpgradeEditor.normalizeId(value);
+    if (!id) {
+      showToast("ID 须以英文字母开头，最多 64 字符，且不能包含中文", true); render(); return;
     }
-    for (const node of documentData().upgrades)
-      for (const requirement of UpgradeEditor.requirements(node)) if (requirement.id === target.id) requirement.id = value;
-    if (state.baseUpgrade === target.id) state.baseUpgrade = value;
-    state.node = value;
+    if (!UpgradeEditor.renameId(documentData(), target, id)) { showToast(`ID“${id}”已存在`, true); render(); return; }
+    autoIdNodes.delete(target);
+    if (state.baseUpgrade === previousId) state.baseUpgrade = id;
+    state.node = id;
   }
   if (scope === "base-upgrade") target.effects[0].values[0] = value;
-  else target[input.dataset.field] = value;
+  else if (scope !== "node" || input.dataset.field !== "id") target[input.dataset.field] = value;
   if (scope === "group" && input.dataset.field === "useConfiguredSpeed" && value && !positive(target.configuredSpeed)) {
     const references = speedReferences(target);
     if (references.length === 1) target.configuredSpeed = references[0].speed;
@@ -629,7 +681,7 @@ function handleAction(button) {
   else if (action === "add-node" || action === "add-child-node") {
     const result = UpgradeEditor.create(documentData(), state.track, action === "add-child-node" ? currentNode() : null);
     if (result.error) { showToast(result.error, true); return; }
-    documentData().upgrades.push(result.node); state.node = result.node.id; markDirty();
+    documentData().upgrades.push(result.node); autoIdNodes.add(result.node); state.node = result.node.id; markDirty();
   } else if (action === "delete-node") {
     const node = currentNode();
     const children = documentData().upgrades.filter((item) => UpgradeEditor.requirements(item).some((r) => r.id === node.id));
@@ -645,6 +697,15 @@ function handleAction(button) {
     node.prerequisites.push({id: parent.id, level: 1}); updatePrerequisiteRow(node); markDirty();
   } else if (action === "delete-prerequisite") {
     currentNode().prerequisites.splice(index, 1); updatePrerequisiteRow(currentNode()); markDirty();
+  } else if (action === "add-ability" || action === "remove-ability") {
+    const upgrade = button.dataset.owner === "node";
+    const owner = upgrade ? currentNode() : documentData().monsters[state.monster];
+    const id = action === "add-ability" ? $(`#${button.dataset.owner}-ability-picker`).value : button.dataset.id;
+    const definition = state.abilityDefinitions.find((d) => d.id === id);
+    if (!definition) return;
+    if (action === "add-ability") CombatAbilityEditor.mount(owner, definition, upgrade);
+    else CombatAbilityEditor.remove(owner, definition, upgrade);
+    markDirty();
   } else if (action === "add-effect") {
     currentNode().effects.push({attribute: state.attributes[0].id, operation: "add", values: [0, ...currentNode().costs.map(() => 1)]}); markDirty();
   } else if (action === "delete-effect") {
@@ -697,6 +758,11 @@ function handleAction(button) {
     node.costs.pop(); for (const effect of node.effects) effect.values.pop(); markDirty();
   } else return;
   render();
+  if (action === "add-node" || action === "add-child-node") {
+    const nameInput = $("#inspector [data-scope='node'][data-field='name']");
+    nameInput.focus();
+    nameInput.select();
+  }
   if (action === "select-monster" && matchMedia("(max-width: 850px)").matches)
     $(".monster-mobile-portrait").scrollIntoView({behavior: "smooth", block: "start"});
 }
@@ -727,6 +793,10 @@ document.addEventListener("change", (event) => {
     markDirty(); render(); return;
   }
   if (input.dataset.scope) { setCurrentField(input); return; }
+  if (input.dataset.action === "ability-parameter") {
+    documentData().monsters[state.monster].abilities[Number(input.dataset.index)][input.dataset.field] = input.value.trim() === "" ? NaN : Number(input.value);
+    markDirty(); render(); return;
+  }
   if (input.dataset.action === "type-at") { currentGroup().types[Number(input.dataset.index)] = input.value; markDirty(); render(); return; }
   if (input.dataset.action?.startsWith("effect-")) {
     const effect = currentNode().effects[Number(input.dataset.index)];

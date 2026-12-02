@@ -24,7 +24,7 @@
  ****************************************************************************/
 
 #include "main.h"
-#include "AppDelegate.h"
+#include "App/AppDelegate.h"
 #include "platform/Application.h"
 
 // Uncomment to enable win32 console

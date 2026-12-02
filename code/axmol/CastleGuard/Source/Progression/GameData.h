@@ -1,0 +1,112 @@
+#pragma once
+
+#include "Campaign/CampaignProgressionModel.h"
+#include "Campaign/CampaignReward.h"
+#include "Battle/CombatDamage.h"
+#include "Progression/EconomyModel.h"
+#include "Progression/ProgressionModel.h"
+#include "Progression/ProgressionTypes.h"
+
+#include <array>
+#include <string>
+#include <vector>
+
+#ifndef CG_DEBUG_TOOLS
+#define CG_DEBUG_TOOLS 1
+#endif
+
+struct CampaignBattleSupplies
+{
+    bool wallKit = false;
+    bool manaCharm = false;
+};
+
+#if CG_DEBUG_TOOLS
+struct DebugPlayerData
+{
+    int coins = 0;
+    int crystals = 0;
+    int highestClearedStage = 0;
+    int highestRewardedStage = 0;
+    int wallKitStock = 0;
+    int manaCharmStock = 0;
+    std::vector<int> upgradeLevels;
+    std::array<bool, static_cast<size_t>(SkillId::Count)> skillUnlocked{};
+};
+#endif
+
+// 跨平台玩家数据入口。钱包、升级与技能解锁统一持久化；局内临时状态仍由场景管理。
+class GameData
+{
+public:
+    static GameData& getInstance();
+
+    GameData(const GameData&)            = delete;
+    GameData& operator=(const GameData&) = delete;
+
+    void startRun();
+    void abandonRun();
+    bool recordKill(int coins = EconomyModel::COINS_PER_KILL);
+    void checkpointRun();
+    void rewindToCheckpoint();
+    SettlementSummary settleRun(bool victory, int stage, int stageCount, int clearCrystalReward);
+    SettlementSummary settleEndlessRun();
+    SettlementSummary settlePracticeRun(bool victory);
+    std::vector<SkillId> beginStage(int stage);
+    int nextStage(int stageCount) const { return _campaign.nextStage(stageCount); }
+    int highestClearedStage() const { return _campaign.highestClearedStage(); }
+    int pendingCampaignRewardStage() const { return _campaign.pendingRewardStage(); }
+    CampaignRewardContext campaignRewardContext(int stage) const;
+    bool claimCampaignReward(int stage, CampaignRewardId id);
+    CampaignBattleSupplies consumeCampaignSupplies();
+    int wallKitStock() const { return _wallKitStock; }
+    int manaCharmStock() const { return _manaCharmStock; }
+
+    const std::vector<UpgradeDefinition>& upgradeDefinitions() const { return _upgrades; }
+    const std::vector<UpgradeAttribute>& upgradeAttributes() const { return _attributes; }
+    const UpgradeDefinition& upgradeDefinition(UpgradeId id) const;
+    const SkillDefinition& skillDefinition(SkillId id) const;
+    int upgradeLevel(UpgradeId id) const;
+    bool upgradePrerequisiteMet(UpgradeId id) const;
+    bool skillPrerequisiteMet(SkillId id) const;
+    bool isSkillUnlocked(SkillId id) const;
+    PurchaseResult purchaseUpgrade(UpgradeId id);
+    PurchaseResult unlockSkill(SkillId id);
+
+    int arrowDamage() const;
+    float fireIntervalMultiplier() const;
+    int multiShotCount() const;
+    int wallMaxHealth() const;
+    int wallArmor() const;
+    DamageReflection wallReflection() const;
+    CombatAbilities wallAbilities() const;
+    float knockbackDistance() const;
+    float criticalChance() const;
+    float manaRegenBonus() const;
+    float spellManaCostMultiplier() const;
+
+#if CG_DEBUG_TOOLS
+    DebugPlayerData debugPlayerData() const;
+    void debugApplyPlayerData(const DebugPlayerData& data);
+    void debugResetPlayerData();
+#endif
+
+    const EconomyModel& economy() const { return _economy; }
+
+private:
+    GameData();
+
+    void loadCatalog();
+    void load();
+    void save() const;
+    float upgradeValue(UpgradeId id) const;
+
+    EconomyModel _economy;
+    ProgressionModel _progression;
+    CampaignProgressionModel _campaign;
+    int _wallKitStock = 0;
+    int _manaCharmStock = 0;
+    std::vector<UpgradeDefinition> _upgrades;
+    std::vector<UpgradeAttribute> _attributes;
+    std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> _skills;
+};

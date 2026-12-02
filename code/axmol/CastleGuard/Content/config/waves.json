@@ -9,15 +9,31 @@
           "name": "试探",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 4, "interval": 1.5 }
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.5
+            }
           ]
         },
         {
           "name": "第一次冲锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 5, "interval": 1.0, "formation": "column" },
-            { "type": "fast", "count": 1, "interval": 1.0, "delay": 5.0 }
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -30,18 +46,47 @@
           "name": "侧翼突袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 1, "from": "left" },
-            { "type": "fast", "count": 1, "from": "right", "delay": 4.5 },
-            { "type": "normal", "count": 4, "interval": 1.7, "delay": 2.5 }
+            {
+              "type": "fast",
+              "count": 1,
+              "from": "left"
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "from": "right",
+              "delay": 4.5
+            },
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.7,
+              "delay": 2.5
+            }
           ]
         },
         {
           "name": "远程压制",
           "restAfter": 2.5,
           "groups": [
-            { "type": "ranged", "count": 2, "interval": 2.0 },
-            { "type": "normal", "count": 5, "interval": 0.75, "delay": 2.0, "formation": "row" },
-            { "type": "ranged", "count": 2, "interval": 2.5, "delay": 7.0 }
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2
+            },
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 0.75,
+              "delay": 2,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -54,27 +99,70 @@
           "name": "铁壁",
           "restAfter": 2.5,
           "groups": [
-            { "type": "shield", "count": 1, "interval": 2.5 },
-            { "type": "normal", "count": 12, "interval": 0.75, "delay": 1.0, "formation": "row" },
-            { "type": "shield", "count": 1, "interval": 3.0, "delay": 7.0 }
+            {
+              "type": "shield",
+              "count": 1,
+              "interval": 2.5
+            },
+            {
+              "type": "normal",
+              "count": 12,
+              "interval": 0.75,
+              "delay": 1,
+              "formation": "row"
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "interval": 3,
+              "delay": 7
+            }
           ]
         },
         {
           "name": "敢死队",
           "restAfter": 2.5,
           "groups": [
-            { "type": "bomber", "count": 3, "interval": 1.4 },
-            { "type": "fast", "count": 3, "interval": 0.8, "delay": 2.0 },
-            { "type": "bomber", "count": 2, "interval": 1.2, "delay": 6.0 },
-            { "type": "shield", "count": 1, "interval": 3.0, "delay": 4.0 }
+            {
+              "type": "bomber",
+              "count": 3,
+              "interval": 1.4
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 0.8,
+              "delay": 2
+            },
+            {
+              "type": "bomber",
+              "count": 2,
+              "interval": 1.2,
+              "delay": 6
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "interval": 3,
+              "delay": 4
+            }
           ]
         },
         {
           "name": "分裂增殖",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "splitter", "count": 3, "interval": 1.7 },
-            { "type": "fast", "count": 3, "interval": 0.85, "delay": 3.0 }
+            {
+              "type": "splitter",
+              "count": 3,
+              "interval": 1.7
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 0.85,
+              "delay": 3
+            }
           ]
         }
       ]
@@ -87,27 +175,70 @@
           "name": "空袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "flyer", "count": 4, "interval": 2.0 },
-            { "type": "normal", "count": 8, "interval": 0.75, "delay": 2.0 },
-            { "type": "flyer", "count": 3, "interval": 2.5, "delay": 7.0 }
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 2
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.75,
+              "delay": 2
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         },
         {
           "name": "支援编队",
           "restAfter": 2.5,
           "groups": [
-            { "type": "shield", "count": 3, "interval": 2.0 },
-            { "type": "healer", "count": 2, "interval": 3.0, "delay": 2.0 },
-            { "type": "normal", "count": 8, "interval": 0.75, "delay": 1.0, "formation": "column" }
+            {
+              "type": "shield",
+              "count": 3,
+              "interval": 2
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 3,
+              "delay": 2
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.75,
+              "delay": 1,
+              "formation": "column"
+            }
           ]
         },
         {
           "name": "幽灵夜行",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "ghost", "count": 5, "interval": 1.3 },
-            { "type": "rager", "count": 2, "interval": 2.2, "delay": 4.0 },
-            { "type": "normal", "count": 5, "interval": 0.85, "delay": 2.0 }
+            {
+              "type": "ghost",
+              "count": 5,
+              "interval": 1.3
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 4
+            },
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 0.85,
+              "delay": 2
+            }
           ]
         }
       ]
@@ -120,35 +251,85 @@
           "name": "裂潮",
           "restAfter": 2.5,
           "groups": [
-            { "type": "splitter", "count": 5, "interval": 1.5 },
-            { "type": "fast", "count": 6, "interval": 0.65, "delay": 3.0 }
+            {
+              "type": "splitter",
+              "count": 5,
+              "interval": 1.5
+            },
+            {
+              "type": "fast",
+              "count": 6,
+              "interval": 0.65,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "狂暴幽影",
           "restAfter": 2.5,
           "groups": [
-            { "type": "ghost", "count": 6, "interval": 1.2 },
-            { "type": "rager", "count": 4, "interval": 1.8, "delay": 3.0 },
-            { "type": "normal", "count": 6, "interval": 0.8, "delay": 1.0 }
+            {
+              "type": "ghost",
+              "count": 6,
+              "interval": 1.2
+            },
+            {
+              "type": "rager",
+              "count": 4,
+              "interval": 1.8,
+              "delay": 3
+            },
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 0.8,
+              "delay": 1
+            }
           ]
         },
         {
           "name": "护符与召唤",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "aegis", "count": 5, "interval": 1.5 },
-            { "type": "summoner", "count": 2, "interval": 4.0, "delay": 3.0 },
-            { "type": "normal", "count": 6, "interval": 0.8, "delay": 1.0 }
+            {
+              "type": "aegis",
+              "count": 5,
+              "interval": 1.5
+            },
+            {
+              "type": "summoner",
+              "count": 2,
+              "interval": 4,
+              "delay": 3
+            },
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 0.8,
+              "delay": 1
+            }
           ]
         },
         {
           "name": "Boss 降临",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 6, "interval": 1.0, "delay": 4.0 },
-            { "type": "fast", "count": 4, "interval": 0.8, "delay": 9.0 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1,
+              "delay": 4
+            },
+            {
+              "type": "fast",
+              "count": 4,
+              "interval": 0.8,
+              "delay": 9
+            }
           ]
         }
       ]
@@ -161,25 +342,66 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 4, "interval": 1.2 },
-            { "type": "fast", "count": 2, "interval": 1.4, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.2
+            },
+            {
+              "type": "fast",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "types": ["normal", "fast", "normal", "shield", "normal", "fast"], "interval": 0.95, "formation": "column" },
-            { "type": "ranged", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "types": [
+                "normal",
+                "fast",
+                "normal",
+                "shield",
+                "normal",
+                "fast"
+              ],
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "formation": "row" },
-            { "type": "fast", "count": 3, "interval": 1.2, "delay": 2, "from": "right" },
-            { "type": "shield", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 7,
+              "formation": "row"
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -192,25 +414,68 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 5, "interval": 1.1 },
-            { "type": "fast", "count": 3, "interval": 1.25, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1.1
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "ranged", "count": 3, "interval": 2.2 },
-            { "types": ["normal", "fast", "normal", "ranged", "normal", "shield", "normal"], "delay": 2, "formation": "row", "useConfiguredSpeed": true, "configuredSpeed": 70 }
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2
+            },
+            {
+              "types": [
+                "normal",
+                "fast",
+                "normal",
+                "ranged",
+                "normal",
+                "shield",
+                "normal"
+              ],
+              "delay": 2,
+              "formation": "row",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 4, "interval": 1.1, "from": "left" },
-            { "type": "normal", "count": 7, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "shield", "count": 1, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 4,
+              "interval": 1.1,
+              "from": "left"
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -223,26 +488,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "fast", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "fast",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "formation": "row" },
-            { "type": "ranged", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "shield", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 7,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "fast", "count": 4, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "ranged", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "fast",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -255,27 +559,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.05 },
-            { "type": "fast", "count": 4, "interval": 1.1, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.05
+            },
+            {
+              "type": "fast",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "ranged", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "shield", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "fast", "count": 3, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "fast", "count": 2, "interval": 1.1, "delay": 4, "from": "right" },
-            { "type": "ranged", "count": 3, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "fast",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "right"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -288,35 +638,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "fast", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "fast",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "ranged", "count": 3, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 0.9, "formation": "column" },
-            { "type": "shield", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "fast", "count": 2, "interval": 1.1, "delay": 3, "from": "left" },
-            { "type": "fast", "count": 2, "interval": 1.1, "delay": 5, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "fast",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "left"
+            },
+            {
+              "type": "fast",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 6, "interval": 1, "delay": 3 },
-            { "type": "ranged", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -329,25 +733,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 4, "interval": 1.2 },
-            { "type": "ghost", "count": 2, "interval": 1.4, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.2
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 0.95, "formation": "column" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "formation": "row" },
-            { "type": "ghost", "count": 3, "interval": 1.2, "delay": 2, "from": "left" },
-            { "type": "splitter", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 7,
+              "formation": "row"
+            },
+            {
+              "type": "ghost",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "splitter",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -360,25 +799,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 5, "interval": 1.1 },
-            { "type": "ghost", "count": 3, "interval": 1.25, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1.1
+            },
+            {
+              "type": "ghost",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "healer", "count": 2, "interval": 2.2 },
-            { "type": "normal", "count": 7, "delay": 2, "formation": "row" }
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "ghost", "count": 4, "interval": 1.1, "from": "right" },
-            { "type": "normal", "count": 7, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "splitter", "count": 1, "delay": 5 }
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.1,
+              "from": "right"
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "splitter",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -391,26 +864,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "ghost", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "formation": "row" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 2 },
-            { "type": "splitter", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 7,
+              "formation": "row"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "splitter",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "ghost", "count": 4, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "healer", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -423,27 +935,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.05 },
-            { "type": "ghost", "count": 4, "interval": 1.1, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.05
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 2 },
-            { "type": "splitter", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "splitter",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "ghost", "count": 3, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "ghost", "count": 2, "interval": 1.1, "delay": 4, "from": "left" },
-            { "type": "healer", "count": 2, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "ghost",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "left"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -456,35 +1014,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "ghost", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 0.9, "formation": "column" },
-            { "type": "splitter", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "ghost", "count": 2, "interval": 1.1, "delay": 3, "from": "right" },
-            { "type": "ghost", "count": 2, "interval": 1.1, "delay": 5, "from": "left" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "splitter",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "right"
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 6, "interval": 1, "delay": 3 },
-            { "type": "healer", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -497,25 +1109,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 4, "interval": 1.2 },
-            { "type": "bomber", "count": 2, "interval": 1.4, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.2
+            },
+            {
+              "type": "bomber",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 0.95, "formation": "column" },
-            { "type": "rager", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "formation": "row" },
-            { "type": "bomber", "count": 3, "interval": 1.2, "delay": 2, "from": "right" },
-            { "type": "shield", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 7,
+              "formation": "row"
+            },
+            {
+              "type": "bomber",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -528,25 +1175,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 5, "interval": 1.1 },
-            { "type": "bomber", "count": 3, "interval": 1.25, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1.1
+            },
+            {
+              "type": "bomber",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "rager", "count": 3, "interval": 2.2 },
-            { "type": "normal", "count": 7, "delay": 2, "formation": "row" }
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 2.2
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "bomber", "count": 4, "interval": 1.1, "from": "left" },
-            { "type": "normal", "count": 7, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "shield", "count": 1, "delay": 5 }
+            {
+              "type": "bomber",
+              "count": 4,
+              "interval": 1.1,
+              "from": "left"
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -559,26 +1240,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "bomber", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "bomber",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "formation": "row" },
-            { "type": "rager", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "shield", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 7,
+              "formation": "row"
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "shield",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "bomber", "count": 4, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "rager", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "bomber",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -591,27 +1311,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.05 },
-            { "type": "bomber", "count": 4, "interval": 1.1, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.05
+            },
+            {
+              "type": "bomber",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "rager", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "shield", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "bomber", "count": 3, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "bomber", "count": 2, "interval": 1.1, "delay": 4, "from": "right" },
-            { "type": "rager", "count": 3, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "bomber",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "bomber",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "right"
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -624,35 +1390,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "bomber", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "bomber",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "rager", "count": 3, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 0.9, "formation": "column" },
-            { "type": "shield", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "bomber", "count": 2, "interval": 1.1, "delay": 3, "from": "left" },
-            { "type": "bomber", "count": 2, "interval": 1.1, "delay": 5, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "bomber",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "left"
+            },
+            {
+              "type": "bomber",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 6, "interval": 1, "delay": 3 },
-            { "type": "rager", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -665,25 +1485,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 5, "interval": 1.2 },
-            { "type": "flyer", "count": 2, "interval": 1.4, "delay": 2, "from": "right" }
+            {
+              "type": "fast",
+              "count": 5,
+              "interval": 1.2
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 7, "interval": 0.95, "formation": "column" },
-            { "type": "ranged", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "type": "fast",
+              "count": 7,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "formation": "row" },
-            { "type": "flyer", "count": 3, "interval": 1.2, "delay": 2, "from": "left" },
-            { "type": "aegis", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "aegis",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -696,25 +1551,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 6, "interval": 1.1 },
-            { "type": "flyer", "count": 3, "interval": 1.25, "delay": 2, "from": "left" }
+            {
+              "type": "fast",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "ranged", "count": 3, "interval": 2.2 },
-            { "type": "fast", "count": 8, "delay": 2, "formation": "row" }
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2
+            },
+            {
+              "type": "fast",
+              "count": 8,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "flyer", "count": 4, "interval": 1.1, "from": "right" },
-            { "type": "fast", "count": 8, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "aegis", "count": 1, "delay": 5 }
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.1,
+              "from": "right"
+            },
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "aegis",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -727,26 +1616,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 7, "interval": 1.1 },
-            { "type": "flyer", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "fast",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "formation": "row" },
-            { "type": "ranged", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "aegis", "count": 1, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "aegis",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "flyer", "count": 4, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "ranged", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -759,27 +1687,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "interval": 1.05 },
-            { "type": "flyer", "count": 4, "interval": 1.1, "delay": 2, "from": "left" }
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 1.05
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "formation": "row" },
-            { "type": "ranged", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "aegis", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "flyer", "count": 3, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "flyer", "count": 2, "interval": 1.1, "delay": 4, "from": "left" },
-            { "type": "ranged", "count": 3, "interval": 2.3, "delay": 6 }
+            {
+              "type": "fast",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "left"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -792,35 +1766,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 7, "interval": 1.1 },
-            { "type": "flyer", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "fast",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "formation": "row" },
-            { "type": "ranged", "count": 3, "interval": 2.2, "delay": 2 }
+            {
+              "type": "fast",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "ranged",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "aegis", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "flyer", "count": 2, "interval": 1.1, "delay": 3, "from": "right" },
-            { "type": "flyer", "count": 2, "interval": 1.1, "delay": 5, "from": "left" }
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "right"
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "fast", "count": 7, "interval": 1, "delay": 3 },
-            { "type": "ranged", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "fast",
+              "count": 7,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -833,25 +1861,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 5, "interval": 1.2 },
-            { "type": "splitter", "count": 2, "interval": 1.4, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1.2
+            },
+            {
+              "type": "splitter",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 0.95, "formation": "column" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 3 }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "splitter", "count": 3, "interval": 1.2, "delay": 2, "from": "right" },
-            { "type": "ghost", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "splitter",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "ghost",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -864,25 +1927,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "splitter", "count": 3, "interval": 1.25, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "splitter",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "summoner", "count": 1, "interval": 2.2 },
-            { "type": "normal", "count": 8, "delay": 2, "formation": "row" }
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "splitter", "count": 4, "interval": 1.1, "from": "left" },
-            { "type": "normal", "count": 8, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "ghost", "count": 1, "delay": 5 }
+            {
+              "type": "splitter",
+              "count": 4,
+              "interval": 1.1,
+              "from": "left"
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "ghost",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -895,26 +1992,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.1 },
-            { "type": "splitter", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "splitter",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 2 },
-            { "type": "ghost", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "ghost",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "splitter", "count": 4, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "summoner", "count": 1, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "splitter",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -927,27 +2063,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 1.05 },
-            { "type": "splitter", "count": 4, "interval": 1.1, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1.05
+            },
+            {
+              "type": "splitter",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 2 },
-            { "type": "ghost", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "splitter", "count": 3, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "splitter", "count": 2, "interval": 1.1, "delay": 4, "from": "right" },
-            { "type": "summoner", "count": 1, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "splitter",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "splitter",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "right"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -960,35 +2142,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.1 },
-            { "type": "splitter", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "splitter",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "ghost", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "splitter", "count": 2, "interval": 1.1, "delay": 3, "from": "left" },
-            { "type": "splitter", "count": 2, "interval": 1.1, "delay": 5, "from": "right" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "splitter",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "left"
+            },
+            {
+              "type": "splitter",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 7, "interval": 1, "delay": 3 },
-            { "type": "summoner", "count": 1, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -1001,25 +2237,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 5, "interval": 1.2 },
-            { "type": "shield", "count": 2, "interval": 1.4, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1.2
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 0.95, "formation": "column" },
-            { "type": "aegis", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "shield", "count": 3, "interval": 1.2, "delay": 2, "from": "left" },
-            { "type": "rager", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "shield",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "rager",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1032,25 +2303,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.1 },
-            { "type": "shield", "count": 3, "interval": 1.25, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.1
+            },
+            {
+              "type": "shield",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "aegis", "count": 3, "interval": 2.2 },
-            { "type": "normal", "count": 8, "delay": 2, "formation": "row" }
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "shield", "count": 4, "interval": 1.1, "from": "right" },
-            { "type": "normal", "count": 8, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "rager", "count": 1, "delay": 5 }
+            {
+              "type": "shield",
+              "count": 4,
+              "interval": 1.1,
+              "from": "right"
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "rager",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1063,26 +2368,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.1 },
-            { "type": "shield", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "shield",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "formation": "row" },
-            { "type": "aegis", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "rager", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 8,
+              "formation": "row"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "rager",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "shield", "count": 4, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "aegis", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "shield",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1095,27 +2439,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 1.05 },
-            { "type": "shield", "count": 4, "interval": 1.1, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1.05
+            },
+            {
+              "type": "shield",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "aegis", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "rager", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "shield", "count": 3, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "shield", "count": 2, "interval": 1.1, "delay": 4, "from": "left" },
-            { "type": "aegis", "count": 3, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "shield",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "left"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -1128,35 +2518,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.1 },
-            { "type": "shield", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "shield",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "aegis", "count": 3, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.9, "formation": "column" },
-            { "type": "rager", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "shield", "count": 2, "interval": 1.1, "delay": 3, "from": "right" },
-            { "type": "shield", "count": 2, "interval": 1.1, "delay": 5, "from": "left" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "right"
+            },
+            {
+              "type": "shield",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 7, "interval": 1, "delay": 3 },
-            { "type": "aegis", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -1169,25 +2613,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.2 },
-            { "type": "ghost", "count": 2, "interval": 1.4, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.2
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.95, "formation": "column" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 3 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "ghost", "count": 3, "interval": 1.2, "delay": 2, "from": "right" },
-            { "type": "aegis", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "ghost",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "aegis",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1200,25 +2679,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.1 },
-            { "type": "ghost", "count": 3, "interval": 1.25, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "ghost",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "summoner", "count": 1, "interval": 2.2 },
-            { "type": "normal", "count": 9, "delay": 2, "formation": "row" }
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2
+            },
+            {
+              "type": "normal",
+              "count": 9,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "ghost", "count": 4, "interval": 1.1, "from": "left" },
-            { "type": "normal", "count": 9, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "aegis", "count": 1, "delay": 5 }
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.1,
+              "from": "left"
+            },
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "aegis",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1231,26 +2744,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 1.1 },
-            { "type": "ghost", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1.1
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 2 },
-            { "type": "aegis", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "aegis",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "interval": 0.9, "formation": "column" },
-            { "type": "ghost", "count": 4, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "summoner", "count": 1, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 10,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1263,27 +2815,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 1.05 },
-            { "type": "ghost", "count": 4, "interval": 1.1, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 1.05
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "formation": "row" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 2 },
-            { "type": "aegis", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 10,
+              "formation": "row"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "interval": 0.9, "formation": "column" },
-            { "type": "ghost", "count": 3, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "ghost", "count": 2, "interval": 1.1, "delay": 4, "from": "right" },
-            { "type": "summoner", "count": 1, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 10,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "ghost",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "right"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -1296,35 +2894,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 1.1 },
-            { "type": "ghost", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1.1
+            },
+            {
+              "type": "ghost",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "formation": "row" },
-            { "type": "summoner", "count": 1, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 10,
+              "formation": "row"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "aegis", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "ghost", "count": 2, "interval": 1.1, "delay": 3, "from": "left" },
-            { "type": "ghost", "count": 2, "interval": 1.1, "delay": 5, "from": "right" }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "left"
+            },
+            {
+              "type": "ghost",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 8, "interval": 1, "delay": 3 },
-            { "type": "summoner", "count": 1, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -1337,25 +2989,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 6, "interval": 1.2 },
-            { "type": "flyer", "count": 2, "interval": 1.4, "delay": 2, "from": "right" }
+            {
+              "type": "fast",
+              "count": 6,
+              "interval": 1.2
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "interval": 0.95, "formation": "column" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "formation": "row" },
-            { "type": "flyer", "count": 3, "interval": 1.2, "delay": 2, "from": "left" },
-            { "type": "ranged", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "ranged",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1368,25 +3055,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 7, "interval": 1.1 },
-            { "type": "flyer", "count": 3, "interval": 1.25, "delay": 2, "from": "left" }
+            {
+              "type": "fast",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "healer", "count": 2, "interval": 2.2 },
-            { "type": "fast", "count": 9, "delay": 2, "formation": "row" }
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2
+            },
+            {
+              "type": "fast",
+              "count": 9,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "flyer", "count": 4, "interval": 1.1, "from": "right" },
-            { "type": "fast", "count": 9, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "ranged", "count": 1, "delay": 5 }
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.1,
+              "from": "right"
+            },
+            {
+              "type": "fast",
+              "count": 9,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "ranged",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1399,26 +3120,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "interval": 1.1 },
-            { "type": "flyer", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 1.1
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "formation": "row" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 2 },
-            { "type": "ranged", "count": 1, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "ranged",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 10, "interval": 0.9, "formation": "column" },
-            { "type": "flyer", "count": 4, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "healer", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 10,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1431,27 +3191,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "interval": 1.05 },
-            { "type": "flyer", "count": 4, "interval": 1.1, "delay": 2, "from": "left" }
+            {
+              "type": "fast",
+              "count": 9,
+              "interval": 1.05
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 10, "formation": "row" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 2 },
-            { "type": "ranged", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "fast",
+              "count": 10,
+              "formation": "row"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 10, "interval": 0.9, "formation": "column" },
-            { "type": "flyer", "count": 3, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "flyer", "count": 2, "interval": 1.1, "delay": 4, "from": "left" },
-            { "type": "healer", "count": 2, "interval": 2.3, "delay": 6 }
+            {
+              "type": "fast",
+              "count": 10,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "flyer",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "left"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -1464,35 +3270,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 8, "interval": 1.1 },
-            { "type": "flyer", "count": 4, "interval": 1.2, "delay": 2, "from": "right" }
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 1.1
+            },
+            {
+              "type": "flyer",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 10, "formation": "row" },
-            { "type": "healer", "count": 2, "interval": 2.2, "delay": 2 }
+            {
+              "type": "fast",
+              "count": 10,
+              "formation": "row"
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "fast", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "ranged", "count": 2, "interval": 2.3, "delay": 2 },
-            { "type": "flyer", "count": 2, "interval": 1.1, "delay": 3, "from": "right" },
-            { "type": "flyer", "count": 2, "interval": 1.1, "delay": 5, "from": "left" }
+            {
+              "type": "fast",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "right"
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "fast", "count": 8, "interval": 1, "delay": 3 },
-            { "type": "healer", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "fast",
+              "count": 8,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]
@@ -1505,25 +3365,60 @@
           "name": "斥候",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 6, "interval": 1.2 },
-            { "type": "rager", "count": 2, "interval": 1.4, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 6,
+              "interval": 1.2
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 1.4,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "交锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 0.95, "formation": "column" },
-            { "type": "aegis", "count": 2, "interval": 2.2, "delay": 3 }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 0.95,
+              "formation": "column"
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 3
+            }
           ]
         },
         {
           "name": "突围",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "rager", "count": 3, "interval": 1.2, "delay": 2, "from": "right" },
-            { "type": "summoner", "count": 1, "interval": 2.5, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.5,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1536,25 +3431,59 @@
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 7, "interval": 1.1 },
-            { "type": "rager", "count": 3, "interval": 1.25, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 7,
+              "interval": 1.1
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 1.25,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "远袭",
           "restAfter": 2.5,
           "groups": [
-            { "type": "aegis", "count": 3, "interval": 2.2 },
-            { "type": "normal", "count": 9, "delay": 2, "formation": "row" }
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2
+            },
+            {
+              "type": "normal",
+              "count": 9,
+              "delay": 2,
+              "formation": "row"
+            }
           ]
         },
         {
           "name": "追击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "rager", "count": 4, "interval": 1.1, "from": "left" },
-            { "type": "normal", "count": 9, "interval": 0.95, "delay": 2, "formation": "column" },
-            { "type": "summoner", "count": 1, "delay": 5 }
+            {
+              "type": "rager",
+              "count": 4,
+              "interval": 1.1,
+              "from": "left"
+            },
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.95,
+              "delay": 2,
+              "formation": "column"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1567,26 +3496,65 @@
           "name": "合流",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 1.1 },
-            { "type": "rager", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1.1
+            },
+            {
+              "type": "rager",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "压阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "formation": "row" },
-            { "type": "aegis", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "summoner", "count": 1, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 9,
+              "formation": "row"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "围攻",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "interval": 0.9, "formation": "column" },
-            { "type": "rager", "count": 4, "interval": 1.1, "delay": 2, "from": "right" },
-            { "type": "aegis", "count": 2, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 10,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "rager",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         }
       ]
@@ -1599,27 +3567,73 @@
           "name": "前压",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 1.05 },
-            { "type": "rager", "count": 4, "interval": 1.1, "delay": 2, "from": "right" }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 1.05
+            },
+            {
+              "type": "rager",
+              "count": 4,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "夹击",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "formation": "row" },
-            { "type": "aegis", "count": 3, "interval": 2.2, "delay": 2 },
-            { "type": "summoner", "count": 1, "interval": 2.3, "delay": 5 }
+            {
+              "type": "normal",
+              "count": 10,
+              "formation": "row"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.3,
+              "delay": 5
+            }
           ]
         },
         {
           "name": "攻城",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "interval": 0.9, "formation": "column" },
-            { "type": "rager", "count": 3, "interval": 1.1, "delay": 2, "from": "left" },
-            { "type": "rager", "count": 2, "interval": 1.1, "delay": 4, "from": "right" },
-            { "type": "aegis", "count": 3, "interval": 2.3, "delay": 6 }
+            {
+              "type": "normal",
+              "count": 10,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "rager",
+              "count": 3,
+              "interval": 1.1,
+              "delay": 2,
+              "from": "left"
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 4,
+              "from": "right"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.3,
+              "delay": 6
+            }
           ]
         }
       ]
@@ -1632,35 +3646,89 @@
           "name": "前锋",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 8, "interval": 1.1 },
-            { "type": "rager", "count": 4, "interval": 1.2, "delay": 2, "from": "left" }
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1.1
+            },
+            {
+              "type": "rager",
+              "count": 4,
+              "interval": 1.2,
+              "delay": 2,
+              "from": "left"
+            }
           ]
         },
         {
           "name": "护卫",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 10, "formation": "row" },
-            { "type": "aegis", "count": 3, "interval": 2.2, "delay": 2 }
+            {
+              "type": "normal",
+              "count": 10,
+              "formation": "row"
+            },
+            {
+              "type": "aegis",
+              "count": 3,
+              "interval": 2.2,
+              "delay": 2
+            }
           ]
         },
         {
           "name": "冲阵",
           "restAfter": 2.5,
           "groups": [
-            { "type": "normal", "count": 9, "interval": 0.9, "formation": "column" },
-            { "type": "summoner", "count": 1, "interval": 2.3, "delay": 2 },
-            { "type": "rager", "count": 2, "interval": 1.1, "delay": 3, "from": "left" },
-            { "type": "rager", "count": 2, "interval": 1.1, "delay": 5, "from": "right" }
+            {
+              "type": "normal",
+              "count": 9,
+              "interval": 0.9,
+              "formation": "column"
+            },
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 2.3,
+              "delay": 2
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 3,
+              "from": "left"
+            },
+            {
+              "type": "rager",
+              "count": 2,
+              "interval": 1.1,
+              "delay": 5,
+              "from": "right"
+            }
           ]
         },
         {
           "name": "首领",
-          "restAfter": 3.0,
+          "restAfter": 3,
           "groups": [
-            { "type": "boss", "count": 1 },
-            { "type": "normal", "count": 8, "interval": 1, "delay": 3 },
-            { "type": "aegis", "count": 2, "interval": 2.5, "delay": 7 }
+            {
+              "type": "boss",
+              "count": 1
+            },
+            {
+              "type": "normal",
+              "count": 8,
+              "interval": 1,
+              "delay": 3
+            },
+            {
+              "type": "aegis",
+              "count": 2,
+              "interval": 2.5,
+              "delay": 7
+            }
           ]
         }
       ]

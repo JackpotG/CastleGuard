@@ -1,3 +1,9 @@
+# Global Code Work
+
+- For every code-related task, read and apply `/Users/mac/.codex/skills/code-development/SKILL.md` before analyzing or editing code.
+- Give each class and method one coherent reason to change. Move related state and behavior together behind an intentional API.
+- For a comprehensive structural refactor, inventory responsibilities, complete the named boundaries, verify them, and explicitly report anything unfinished.
+
 # CastleGuard —— 项目指令（迁移自 Kimi Chat 项目）
 
 本项目是以复刻优化《Defender II》为主线的游戏开发学习项目，按 Axmol（微信小游戏）→ Unity → UE 三引擎串行推进。请始终以项目文件中的上下文文档和开发清单为准回答问题；回答侧重"教会我"而非替我做完，代码要解释关键概念；当前阶段以开发清单中未勾选的最早任务为准。

@@ -1,0 +1,42 @@
+#pragma once
+
+#include "Progression/ProgressionTypes.h"
+
+struct PlayerSaveSnapshot
+{
+    int version = 0;
+    int coins = 0;
+    int crystals = 0;
+    int highestClearedStage = 0;
+    int highestRewardedStage = 0;
+    int wallKitStock = 0;
+    int manaCharmStock = 0;
+    std::vector<int> upgradeLevels;
+    std::array<bool, static_cast<size_t>(SkillId::Count)> skillUnlocked{};
+};
+
+// 存档后端只处理整数键值；格式和旧版本迁移由 PlayerSaveStore 负责。
+class PlayerSaveStorage
+{
+public:
+    virtual ~PlayerSaveStorage() = default;
+    virtual int read(const char* key, int fallback) const = 0;
+    virtual void write(const char* key, int value) = 0;
+    virtual void flush() = 0;
+};
+
+PlayerSaveStorage& platformPlayerSaveStorage();
+
+class PlayerSaveStore
+{
+public:
+    explicit PlayerSaveStore(PlayerSaveStorage& storage) : _storage(storage) {}
+
+    PlayerSaveSnapshot load(const std::vector<UpgradeDefinition>& upgrades,
+                            const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills) const;
+    void save(const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
+              const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills);
+
+private:
+    PlayerSaveStorage& _storage;
+};

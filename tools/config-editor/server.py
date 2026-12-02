@@ -43,6 +43,7 @@ STATIC_FILES = {
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/upgrade-editor.js": ("upgrade-editor.js", "text/javascript; charset=utf-8"),
+    "/combat-abilities.js": ("combat-abilities.js", "text/javascript; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/preview-model.js": ("preview-model.js", "text/javascript; charset=utf-8"),
     "/monster-visual.js": ("monster-visual.js", "text/javascript; charset=utf-8"),
@@ -63,7 +64,35 @@ def valid_number(value, minimum, maximum, integer=False):
             math.isfinite(value))
 
 
-def validate_monsters(data):
+def validate_combat_abilities(owner, definitions, upgrade=False):
+    if not isinstance(owner, dict):
+        raise ValueError("能力所属对象格式无效")
+    abilities = owner.get("abilities", [])
+    if not isinstance(abilities, list):
+        raise ValueError("能力须为列表")
+    seen = set()
+    for ability in abilities:
+        definition = next((d for d in definitions if isinstance(ability, dict) and d["id"] == ability.get("id")), None)
+        if definition is None or ability["id"] in seen:
+            raise ValueError("能力无效或重复挂载")
+        seen.add(ability["id"])
+        allowed = {"id"} if upgrade else {"id", *(p["key"] for p in definition["parameters"])}
+        if set(ability) - allowed:
+            raise ValueError("能力参数无效")
+        if not upgrade:
+            for parameter in definition["parameters"]:
+                if not valid_number(ability.get(parameter["key"], 0), parameter["minimum"], parameter["maximum"]):
+                    raise ValueError(f"{parameter['name']} 超出允许范围")
+    if upgrade and "abilities" in owner:
+        for effect in owner.get("effects", []):
+            if not isinstance(effect, dict):
+                raise ValueError("能力效果格式无效")
+            definition = next((d for d in definitions if any(p["attribute"] == effect.get("attribute") for p in d["parameters"])), None)
+            if definition and definition["id"] not in seen:
+                raise ValueError("反伤数值须先挂载反伤能力")
+
+
+def validate_monsters(data, definitions):
     if not valid_number(data.get("baseSpeed"), 1, 500):
         raise ValueError("基础移速须在 1–500 之间")
     if not valid_number(data.get("baseBodyRadius"), 4, 48):
@@ -76,6 +105,12 @@ def validate_monsters(data):
             raise ValueError(f"{monster_id} 属性格式无效")
         for field, limits in MONSTER_FIELD_LIMITS.items():
             if not valid_number(attributes.get(field), *limits):
+                raise ValueError(f"{monster_id} 的 {field} 超出游戏允许范围")
+        validate_combat_abilities(attributes, definitions)
+        if "abilities" in attributes and any(field in attributes for field in ("reflectionFlat", "reflectionRatio", "reflectionIncomingRatio")):
+            raise ValueError("不能混用旧反伤字段和能力挂载")
+        for field, maximum in (("reflectionFlat", 99999), ("reflectionRatio", 10), ("reflectionIncomingRatio", 10)):
+            if not valid_number(attributes.get(field, 0), 0, maximum):
                 raise ValueError(f"{monster_id} 的 {field} 超出游戏允许范围")
         if attributes["stopRatioMax"] < attributes["stopRatioMin"]:
             raise ValueError(f"{monster_id} 的驻足上限不能小于下限")
@@ -216,7 +251,12 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 ):
                     raise ValueError("Missing upgrades or skills")
                 if self.path == "/api/monsters":
-                    validate_monsters(data)
+                    schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
+                    validate_monsters(data, schema["abilities"])
+                if self.path == "/api/tree":
+                    schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
+                    for node in data["upgrades"]:
+                        validate_combat_abilities(node, schema["abilities"], upgrade=True)
                 body = (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
                 self.send_json(400, {"error": str(error)})

@@ -23,7 +23,7 @@
  THE SOFTWARE.
  ****************************************************************************/
 
-#include "AppDelegate.h"
+#include "App/AppDelegate.h"
 
 #include <stdlib.h>
 #include <stdio.h>

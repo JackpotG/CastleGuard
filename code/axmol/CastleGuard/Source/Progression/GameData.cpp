@@ -1,0 +1,437 @@
+#include "Progression/GameData.h"
+#include "Progression/PlayerSaveStore.h"
+#include "Progression/SaturatingInt.h"
+
+#include "axmol.h"
+#include "rapidjson/document.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <limits>
+#include <set>
+#include <utility>
+
+namespace
+{
+constexpr const char* CATALOG_PATH = "config/upgrades.json";
+}
+GameData& GameData::getInstance()
+{
+    static GameData instance;
+    return instance;
+}
+
+GameData::GameData()
+{
+    loadCatalog();
+    load();
+}
+
+void GameData::loadCatalog()
+{
+    _upgrades = {
+        UpgradeDefinition{UpgradeId::ArrowDamage, "arrow_damage", "力量", "提高每支箭的基础伤害", Currency::Coins,
+                          {8, 18, 34, 58, 90}, {1, 2, 3, 4, 5, 6}, UpgradeId::None, 0, 0, 0.32f, UpgradeTrack::Bow},
+        UpgradeDefinition{UpgradeId::FireRate, "fire_rate", "敏捷", "缩短两次射击的间隔", Currency::Coins,
+                          {10, 22, 40, 65, 100},
+                          {1.0f, 0.9166667f, 0.8333333f, 0.7611111f, 0.6944444f, 0.6388889f},
+                          UpgradeId::None, 0, 0, 0.76f, UpgradeTrack::Bow},
+        UpgradeDefinition{UpgradeId::MultiShot, "multi_shot", "多重箭", "一次射出更多箭矢", Currency::Coins,
+                          {45, 120}, {1, 2, 3}, UpgradeId::FireRate, 2, 1, 0.76f, UpgradeTrack::Bow},
+        UpgradeDefinition{UpgradeId::WallHealth, "wall_health", "坚固城墙", "提高每局城墙生命上限", Currency::Coins,
+                          {12, 26, 45, 70, 105}, {100, 120, 140, 160, 180, 200}},
+        UpgradeDefinition{UpgradeId::HeavyStrike, "heavy_strike", "强力一击", "箭矢击退距离翻倍", Currency::Crystals,
+                          {4}, {36, 72}, UpgradeId::ArrowDamage, 5, 1, 0.45f, UpgradeTrack::Bow},
+        UpgradeDefinition{UpgradeId::Precision, "precision", "鹰眼", "箭矢获得暴击概率", Currency::Crystals,
+                          {3}, {0, 0.12f}, UpgradeId::ArrowDamage, 3, 1, 0.19f, UpgradeTrack::Bow},
+        UpgradeDefinition{UpgradeId::ManaFlow, "mana_flow", "法力回路", "每秒额外回复法力", Currency::Crystals,
+                          {3}, {0, 1.5f}, UpgradeId::None, 0, 0, 0.27f, UpgradeTrack::Magic},
+        UpgradeDefinition{UpgradeId::WallArmor, "wall_armor", "城墙护甲", "每次受击减少伤害", Currency::Coins,
+                          {20, 45, 80}, {0, 1, 2, 3}},
+        UpgradeDefinition{UpgradeId::SpellEfficiency, "spell_efficiency", "奥术专注", "降低施放法术所需法力", Currency::Coins,
+                          {18, 42, 80}, {1.0f, 0.9f, 0.8f, 0.7f}, UpgradeId::None, 0, 0, 0.73f,
+                          UpgradeTrack::Magic},
+    };
+    _skills = {
+        SkillDefinition{SkillId::Fireball, "fireball", "火球", "范围爆炸伤害", 0, false, 3,
+                        0, 0.5f, SkillId::Count},
+        SkillDefinition{SkillId::Freeze, "freeze", "冰冻", "范围减速控制", 0, false, 4,
+                        1, 0.27f, SkillId::Fireball},
+        SkillDefinition{SkillId::ArrowRain, "arrow_rain", "箭雨", "持续覆盖一片区域", 0, false, 5,
+                        2, 0.27f, SkillId::Freeze},
+        SkillDefinition{SkillId::Lightning, "lightning", "闪电", "点杀主目标并麻痹周围敌人", 5, false, 0,
+                        1, 0.73f, SkillId::Fireball},
+    };
+
+    _attributes = defaultUpgradeAttributes();
+    if (!parseUpgradeAttributes(ax::FileUtils::getInstance()->getStringFromFile("config/upgrade-attributes.json"), _attributes))
+        AXLOGW("[Progression][Research] invalid attribute schema, using built-in defaults");
+    for (auto& definition : _upgrades)
+        definition.effects = {{definition.key, "set", definition.values}};
+    migrateLegacyUpgradeLayout(_upgrades);
+
+    const std::string text = ax::FileUtils::getInstance()->getStringFromFile(CATALOG_PATH);
+    rapidjson::Document doc;
+    doc.Parse(text.c_str());
+    if (text.empty() || doc.HasParseError() || !doc.IsObject())
+    {
+        AXLOGW("[Progression][Research] config invalid, using built-in catalog: {}", CATALOG_PATH);
+        return;
+    }
+
+    std::string upgradeError;
+    if (!parseUpgradeCatalog(text, _upgrades, &upgradeError, _attributes))
+        AXLOGW("[Progression][Research] invalid upgrade tree: {}, using built-in defaults", upgradeError);
+
+    if (!parseSkillCatalog(text, _skills))
+        AXLOGW("[Progression][Research] invalid skill tree, using built-in defaults");
+    AXLOGI("[Progression][Research] catalog loaded: {} upgrades, {} skills", _upgrades.size(), _skills.size());
+}
+
+void GameData::load()
+{
+    const auto snapshot = PlayerSaveStore(platformPlayerSaveStorage()).load(_upgrades, _skills);
+    _economy = EconomyModel(snapshot.coins, snapshot.crystals);
+    _campaign = CampaignProgressionModel(snapshot.highestClearedStage, snapshot.highestRewardedStage);
+    _wallKitStock = snapshot.wallKitStock;
+    _manaCharmStock = snapshot.manaCharmStock;
+    _progression = ProgressionModel();
+    for (size_t i = 0; i < _upgrades.size(); ++i)
+        _progression.setUpgradeLevel(_upgrades[i].id, snapshot.upgradeLevels[i]);
+    for (const auto& definition : _skills)
+        _progression.setSkillUnlocked(definition.id, snapshot.skillUnlocked[static_cast<size_t>(definition.id)]);
+    AXLOGI("[Campaign] save loaded: version={}, highestClearedStage={}, highestRewardedStage={}, "
+           "coins={}, crystals={}", snapshot.version, _campaign.highestClearedStage(),
+           _campaign.highestRewardedStage(), _economy.totalCoins(), _economy.totalCrystals());
+}
+
+void GameData::save() const
+{
+    PlayerSaveSnapshot snapshot;
+    snapshot.coins = _economy.totalCoins();
+    snapshot.crystals = _economy.totalCrystals();
+    snapshot.highestClearedStage = _campaign.highestClearedStage();
+    snapshot.highestRewardedStage = _campaign.highestRewardedStage();
+    snapshot.wallKitStock = _wallKitStock;
+    snapshot.manaCharmStock = _manaCharmStock;
+    snapshot.upgradeLevels.reserve(_upgrades.size());
+    for (const auto& definition : _upgrades)
+        snapshot.upgradeLevels.push_back(_progression.upgradeLevel(definition.id));
+    for (const auto& definition : _skills)
+        snapshot.skillUnlocked[static_cast<size_t>(definition.id)] = _progression.isSkillUnlocked(definition.id);
+    PlayerSaveStore(platformPlayerSaveStorage()).save(snapshot, _upgrades, _skills);
+    AXLOGI("[Campaign] save committed: highestClearedStage={}, highestRewardedStage={}, coins={}, "
+           "crystals={}", _campaign.highestClearedStage(), _campaign.highestRewardedStage(),
+           _economy.totalCoins(), _economy.totalCrystals());
+}
+
+const UpgradeDefinition& GameData::upgradeDefinition(UpgradeId id) const
+{
+    static const UpgradeDefinition invalid{UpgradeId::None};
+    const size_t index = static_cast<size_t>(id);
+    return index < _upgrades.size() ? _upgrades[index] : invalid;
+}
+
+const SkillDefinition& GameData::skillDefinition(SkillId id) const
+{
+    const size_t index = std::min(static_cast<size_t>(id), _skills.size() - 1);
+    return _skills[index];
+}
+
+int GameData::upgradeLevel(UpgradeId id) const
+{
+    return _progression.upgradeLevel(id);
+}
+
+bool GameData::upgradePrerequisiteMet(UpgradeId id) const
+{
+    return _progression.meetsUpgradePrerequisite(upgradeDefinition(id), _campaign.highestClearedStage() + 1);
+}
+
+bool GameData::skillPrerequisiteMet(SkillId id) const
+{
+    return _progression.meetsSkillPrerequisites(skillDefinition(id));
+}
+
+bool GameData::isSkillUnlocked(SkillId id) const
+{
+    return _progression.isSkillUnlocked(id);
+}
+
+PurchaseResult GameData::purchaseUpgrade(UpgradeId id)
+{
+    auto result = _progression.purchaseUpgrade(_economy, upgradeDefinition(id), _campaign.highestClearedStage() + 1);
+    if (result.purchased())
+    {
+        save();
+        AXLOGI("[Progression][Research] upgrade purchased: key={}, level={}, cost={}", upgradeDefinition(id).key,
+               upgradeLevel(id), result.cost);
+    }
+    return result;
+}
+
+PurchaseResult GameData::unlockSkill(SkillId id)
+{
+    auto result = _progression.unlockSkill(_economy, skillDefinition(id));
+    if (result.purchased())
+    {
+        save();
+        AXLOGI("[Progression][Research] skill unlocked: key={}, cost={}", skillDefinition(id).key, result.cost);
+    }
+    return result;
+}
+
+CampaignRewardContext GameData::campaignRewardContext(int stage) const
+{
+    CampaignRewardContext context;
+    context.stage = std::max(1, stage);
+    return context;
+}
+
+bool GameData::claimCampaignReward(int stage, CampaignRewardId id)
+{
+    if (id >= CampaignRewardId::Count || stage != _campaign.pendingRewardStage())
+    {
+        AXLOGW("[GameModes][CampaignReward] claim rejected: stage={}, pending={}", stage,
+               _campaign.pendingRewardStage());
+        return false;
+    }
+
+    const auto grant = CampaignRewardModel::grant(id, stage);
+    _economy.grantCoins(grant.coins);
+    _economy.grantCrystals(grant.crystals);
+    _wallKitStock = addClamped(_wallKitStock, grant.wallKits);
+    _manaCharmStock = addClamped(_manaCharmStock, grant.manaCharms);
+    if (!_campaign.claimRewardStage(stage))
+    {
+        return false;
+    }
+    save();
+    AXLOGI("[CampaignBalance][Reward] claimed: stage={}, reward={}, coins={}, crystals={}, wallKits={}, manaCharms={}",
+           stage, CampaignRewardModel::definition(id).key, grant.coins, grant.crystals,
+           grant.wallKits, grant.manaCharms);
+    return true;
+}
+
+CampaignBattleSupplies GameData::consumeCampaignSupplies()
+{
+    CampaignBattleSupplies result{_wallKitStock > 0, _manaCharmStock > 0};
+    if (result.wallKit) --_wallKitStock;
+    if (result.manaCharm) --_manaCharmStock;
+    if (result.wallKit || result.manaCharm)
+    {
+        save();
+        AXLOGI("[CampaignBalance][Supply] consumed: wallKit={}, manaCharm={}, stock={}/{}",
+               result.wallKit, result.manaCharm, _wallKitStock, _manaCharmStock);
+    }
+    return result;
+}
+
+std::vector<SkillId> GameData::beginStage(int stage)
+{
+    auto unlocked = _progression.unlockSkillsForStage(stage, _skills);
+    if (!unlocked.empty())
+    {
+        save();
+        for (const auto id : unlocked)
+        {
+            AXLOGI("[Campaign] stage milestone unlocked skill: stage={}, key={}", stage,
+                   skillDefinition(id).key);
+        }
+    }
+    return unlocked;
+}
+
+float GameData::upgradeValue(UpgradeId id) const
+{
+    const auto index = static_cast<size_t>(id);
+    return index < _attributes.size() ? evaluateUpgradeAttribute(_attributes[index], _upgrades, _progression) : 0;
+}
+
+int GameData::arrowDamage() const
+{
+    return static_cast<int>(std::lround(upgradeValue(UpgradeId::ArrowDamage)));
+}
+
+float GameData::fireIntervalMultiplier() const
+{
+    return upgradeValue(UpgradeId::FireRate);
+}
+
+int GameData::multiShotCount() const
+{
+    return static_cast<int>(std::lround(upgradeValue(UpgradeId::MultiShot)));
+}
+
+int GameData::wallMaxHealth() const
+{
+    return static_cast<int>(std::lround(upgradeValue(UpgradeId::WallHealth)));
+}
+
+int GameData::wallArmor() const
+{
+    return static_cast<int>(std::lround(upgradeValue(UpgradeId::WallArmor)));
+}
+
+DamageReflection GameData::wallReflection() const
+{
+    return wallAbilities().reflection();
+}
+
+CombatAbilities GameData::wallAbilities() const
+{
+    return evaluateUpgradeAbilities(_attributes, _upgrades, _progression);
+}
+
+float GameData::knockbackDistance() const
+{
+    return upgradeValue(UpgradeId::HeavyStrike);
+}
+
+float GameData::criticalChance() const
+{
+    return upgradeValue(UpgradeId::Precision);
+}
+
+float GameData::manaRegenBonus() const
+{
+    return upgradeValue(UpgradeId::ManaFlow);
+}
+
+float GameData::spellManaCostMultiplier() const
+{
+    return upgradeValue(UpgradeId::SpellEfficiency);
+}
+
+#if CG_DEBUG_TOOLS
+DebugPlayerData GameData::debugPlayerData() const
+{
+    DebugPlayerData result;
+    result.coins               = _economy.totalCoins();
+    result.crystals            = _economy.totalCrystals();
+    result.highestClearedStage = _campaign.highestClearedStage();
+    result.highestRewardedStage = _campaign.highestRewardedStage();
+    result.wallKitStock = _wallKitStock;
+    result.manaCharmStock = _manaCharmStock;
+    result.upgradeLevels.resize(_upgrades.size());
+    for (size_t i = 0; i < result.upgradeLevels.size(); ++i)
+    {
+        result.upgradeLevels[i] = _progression.upgradeLevel(static_cast<UpgradeId>(i));
+    }
+    for (size_t i = 0; i < result.skillUnlocked.size(); ++i)
+    {
+        result.skillUnlocked[i] = _progression.isSkillUnlocked(static_cast<SkillId>(i));
+    }
+    return result;
+}
+
+void GameData::debugApplyPlayerData(const DebugPlayerData& data)
+{
+    _economy.debugSetBalances(data.coins, data.crystals);
+    _campaign.setHighestClearedStage(data.highestClearedStage);
+    _campaign.setHighestRewardedStage(data.highestRewardedStage);
+    _wallKitStock = std::max(0, data.wallKitStock);
+    _manaCharmStock = std::max(0, data.manaCharmStock);
+    for (size_t i = 0; i < std::min(data.upgradeLevels.size(), _upgrades.size()); ++i)
+    {
+        const auto id         = static_cast<UpgradeId>(i);
+        const int maxLevel    = upgradeDefinition(id).maxLevel();
+        const int safeLevel   = std::clamp(data.upgradeLevels[i], 0, maxLevel);
+        _progression.setUpgradeLevel(id, safeLevel);
+    }
+    for (size_t i = 0; i < data.skillUnlocked.size(); ++i)
+    {
+        _progression.setSkillUnlocked(static_cast<SkillId>(i), data.skillUnlocked[i]);
+    }
+    save();
+    AXLOGI("[Sandbox] player data applied: coins={}, crystals={}, highestClearedStage={}, "
+           "highestRewardedStage={}, arrowDamage={}, multiShot={}, wallHP={}",
+           _economy.totalCoins(), _economy.totalCrystals(), _campaign.highestClearedStage(),
+           _campaign.highestRewardedStage(), arrowDamage(), multiShotCount(), wallMaxHealth());
+}
+
+void GameData::debugResetPlayerData()
+{
+    DebugPlayerData defaults;
+    defaults.upgradeLevels.resize(_upgrades.size());
+    for (size_t i = 0; i < defaults.skillUnlocked.size(); ++i)
+    {
+        defaults.skillUnlocked[i] = skillDefinition(static_cast<SkillId>(i)).defaultUnlocked;
+    }
+    debugApplyPlayerData(defaults);
+    AXLOGI("[Sandbox] player data reset to catalog defaults");
+}
+#endif
+
+void GameData::startRun()
+{
+    _economy.startRun();
+    AXLOGI("[Campaign][Economy] run started: bankCoins={}, bankCrystals={}", _economy.totalCoins(),
+           _economy.totalCrystals());
+}
+
+void GameData::abandonRun()
+{
+    const auto result = _economy.settle(false, 0);
+    if (result.committed)
+    {
+        save();
+        AXLOGI("[CampaignCity][Economy] run abandoned: coinsBanked={}, totalCoins={}, crystals={}",
+               result.coinsEarned, result.totalCoins, result.totalCrystals);
+    }
+}
+
+bool GameData::recordKill(int coins)
+{
+    return _economy.recordKill(coins);
+}
+
+void GameData::checkpointRun()
+{
+    _economy.checkpointRun();
+}
+
+void GameData::rewindToCheckpoint()
+{
+    _economy.rewindToCheckpoint();
+}
+
+SettlementSummary GameData::settleRun(bool victory, int stage, int stageCount, int clearCrystalReward)
+{
+    auto result = _economy.settle(victory, clearCrystalReward);
+    if (result.committed)
+    {
+        const bool advanced  = victory && _campaign.completeStage(stage, stageCount);
+        result.stageAdvanced = advanced;
+        save();
+        AXLOGI("[Campaign][Economy] run settled: stage={}, victory={}, advanced={}, kills={}, "
+               "coinsEarned={}, crystalsEarned={}", stage, victory, advanced, result.kills,
+               result.coinsEarned, result.crystalsEarned);
+    }
+    return result;
+}
+
+SettlementSummary GameData::settleEndlessRun()
+{
+    auto result = _economy.settle(false, 0);
+    if (result.committed)
+    {
+        save();
+        AXLOGI("[GameModes][Endless][Economy] run settled: kills={}, coinsEarned={}", result.kills,
+               result.coinsEarned);
+    }
+    return result;
+}
+
+SettlementSummary GameData::settlePracticeRun(bool victory)
+{
+    auto result = _economy.discardRun(victory);
+    if (result.committed)
+    {
+        AXLOGI("[DevelopmentMenu][Core] practice run discarded: victory={}, kills={}, bankCoins={}, "
+               "bankCrystals={}", victory, result.kills, result.totalCoins, result.totalCrystals);
+    }
+    return result;
+}

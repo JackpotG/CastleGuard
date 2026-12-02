@@ -1,0 +1,101 @@
+#include "Progression/PlayerSaveStore.h"
+
+#include "doctest/doctest.h"
+
+#include <map>
+
+namespace
+{
+class MemoryStorage final : public PlayerSaveStorage
+{
+public:
+    int read(const char* key, int fallback) const override
+    {
+        const auto it = values.find(key);
+        return it == values.end() ? fallback : it->second;
+    }
+
+    void write(const char* key, int value) override { values[key] = value; }
+    void flush() override { ++flushCount; }
+
+    std::map<std::string, int> values;
+    int flushCount = 0;
+};
+
+std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> skillDefinitions()
+{
+    std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> skills;
+    skills[0].id = SkillId::Fireball;
+    skills[0].key = "fireball";
+    skills[0].defaultUnlocked = true;
+    skills[1].id = SkillId::Freeze;
+    skills[1].key = "freeze";
+    skills[2].id = SkillId::ArrowRain;
+    skills[2].key = "arrow_rain";
+    skills[3].id = SkillId::Lightning;
+    skills[3].key = "lightning";
+    return skills;
+}
+}  // namespace
+
+TEST_SUITE("PlayerSaveStore")
+{
+    TEST_CASE("older saves keep earned rewards and clamp upgrade levels")
+    {
+        MemoryStorage storage;
+        storage.values = {{"cg.save.version", 3},
+                          {"cg.save.coins", 25},
+                          {"cg.save.crystals", 6},
+                          {"cg.save.campaign.highestClearedStage", 4},
+                          {"cg.save.upgrade.arrow_damage", 99},
+                          {"cg.save.skill.freeze", 1}};
+        UpgradeDefinition upgrade;
+        upgrade.id = UpgradeId::ArrowDamage;
+        upgrade.key = "arrow_damage";
+        upgrade.costs = {8, 18};
+        const auto snapshot = PlayerSaveStore(storage).load({upgrade}, skillDefinitions());
+
+        CHECK_EQ(snapshot.version, 3);
+        CHECK_EQ(snapshot.coins, 25);
+        CHECK_EQ(snapshot.crystals, 6);
+        CHECK_EQ(snapshot.highestClearedStage, 4);
+        CHECK_EQ(snapshot.highestRewardedStage, 4);
+        CHECK_EQ(snapshot.upgradeLevels[0], 2);
+        CHECK(snapshot.skillUnlocked[0]);
+        CHECK(snapshot.skillUnlocked[1]);
+        CHECK_EQ(snapshot.wallKitStock, 0);
+    }
+
+    TEST_CASE("current save preserves keys and values across round trip")
+    {
+        MemoryStorage storage;
+        UpgradeDefinition upgrade;
+        upgrade.id = UpgradeId::ArrowDamage;
+        upgrade.key = "arrow_damage";
+        upgrade.costs = {8, 18};
+        const auto skills = skillDefinitions();
+        PlayerSaveSnapshot saved;
+        saved.coins = 39;
+        saved.crystals = 7;
+        saved.highestClearedStage = 5;
+        saved.highestRewardedStage = 4;
+        saved.wallKitStock = 2;
+        saved.manaCharmStock = 1;
+        saved.upgradeLevels = {1};
+        saved.skillUnlocked[static_cast<size_t>(SkillId::Lightning)] = true;
+
+        PlayerSaveStore store(storage);
+        store.save(saved, {upgrade}, skills);
+        const auto loaded = store.load({upgrade}, skills);
+
+        CHECK_EQ(storage.values.at("cg.save.version"), 5);
+        CHECK_EQ(storage.values.at("cg.save.upgrade.arrow_damage"), 1);
+        CHECK_EQ(storage.values.at("cg.save.skill.lightning"), 1);
+        CHECK_EQ(storage.flushCount, 1);
+        CHECK_EQ(loaded.coins, saved.coins);
+        CHECK_EQ(loaded.highestRewardedStage, saved.highestRewardedStage);
+        CHECK_EQ(loaded.wallKitStock, saved.wallKitStock);
+        CHECK_EQ(loaded.manaCharmStock, saved.manaCharmStock);
+        CHECK(loaded.skillUnlocked[static_cast<size_t>(SkillId::Lightning)]);
+    }
+}

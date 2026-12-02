@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const {normalize, validate, validateLayout, create} = require('./upgrade-editor.js');
+const {normalize, validate, validateLayout, create, suggestId, normalizeId, renameId} = require('./upgrade-editor.js');
 const {plan} = require('./tree-position.js');
 const root = '../../code/axmol/CastleGuard/Content/config/';
 const data = () => normalize(JSON.parse(fs.readFileSync(new URL(root + 'upgrades.json', `file://${__filename}`))));
@@ -22,6 +22,39 @@ test('new child uses a free position, unique ID, and neutral initial effect', ()
   assert.equal(validate(draft, attributes), '');
   assert.notEqual(create(draft, 'bow', node).node.id, node.id);
   node.effects.push({attribute:'fire_rate', operation:'multiply', values:[1,.8]});
+  assert.equal(validate(draft, attributes), '');
+});
+test('new node names produce unique English IDs and keep prerequisites linked', () => {
+  const draft = data();
+  const parent = create(draft, 'bow', draft.upgrades[2]).node;
+  draft.upgrades.push(parent);
+  const child = create(draft, 'bow', parent).node;
+  draft.upgrades.push(child);
+  assert.deepEqual(suggestId(draft, parent, '火球强化'), {id: 'fireball_boost'});
+  assert.equal(renameId(draft, parent, 'fireball_boost'), true);
+  assert.equal(child.prerequisites[0].id, 'fireball_boost');
+  assert.deepEqual(suggestId(draft, child, '火球强化'), {id: 'fireball_boost_2'});
+  assert.deepEqual(suggestId(draft, child, 'Fireball Boost'), {id: 'fireball_boost_2'});
+  assert.deepEqual(suggestId(draft, child, '尖刺防御'), {id: 'spike_defense'});
+  assert.deepEqual(suggestId(draft, child, '未知的魔法'), {untranslated: '未知的'});
+  assert.equal(renameId(draft, child, 'fireball_boost'), false);
+  assert.equal(suggestId(draft, child, '火球'.repeat(20)).id.length <= 64, true);
+  assert.equal(validate(draft, attributes), '');
+});
+test('manual English phrases normalize before ID validation and reference updates', () => {
+  const draft = normalize({upgrades: [], skills: []});
+  const parent = create(draft, 'bow').node;
+  draft.upgrades.push(parent);
+  const child = create(draft, 'bow', parent).node;
+  draft.upgrades.push(child);
+  assert.equal(normalizeId('Thorn Armor'), 'thorn_armor');
+  assert.equal(normalizeId('**Thorn Armor'), 'thorn_armor');
+  assert.equal(normalizeId('  THORN---ARMOR  '), 'thorn_armor');
+  assert.equal(normalizeId('尖刺防御'), null);
+  assert.equal(normalizeId('123 Thorn'), null);
+  assert.equal(normalizeId('***'), null);
+  assert.equal(renameId(draft, parent, normalizeId('**Thorn Armor')), true);
+  assert.equal(child.prerequisites[0].id, 'thorn_armor');
   assert.equal(validate(draft, attributes), '');
 });
 test('broken references, duplicate setters and non-neutral locked effects are rejected', () => {
@@ -111,4 +144,53 @@ test('active spells use the same layout limits, presets and earlier-parent rule'
   assert.deepEqual(plan(nodes,nodes[1],'parent-align'),{updates:[['later',.5]]});
   nodes[1].treeRow=17; assert.match(validateLayout(nodes),/位置/);
   nodes[1].treeRow=0; nodes[1].treeX=.8; assert.match(validateLayout(nodes),/前置/);
+});
+
+test('optional reflection mounts, upgrades, roundtrips and removes without changing armor', () => {
+  const abilities = require('./combat-abilities.js');
+  const definitions = JSON.parse(fs.readFileSync(new URL(root + 'upgrade-attributes.json', `file://${__filename}`))).abilities;
+  const definition = definitions[0];
+  const draft = data();
+  const node = create(draft, 'defense', null).node;
+  draft.upgrades = [node];
+  const ordinary = structuredClone(node.effects);
+  assert.equal(abilities.mount(node, definition, true), true);
+  assert.equal(abilities.mount(node, definition, true), false);
+  node.effects.find((e) => e.attribute === 'reflection_flat').values[1] = 3;
+  assert.equal(validate(draft, attributes, definitions), '');
+  const saved = normalize(JSON.parse(JSON.stringify(draft)), definitions);
+  assert.deepEqual(saved.upgrades[0], node);
+  assert.equal(node.abilities[0].id, 'damage_reflection');
+  assert.equal(node.effects.find((e) => e.attribute === 'reflection_flat').values[1], 3);
+  abilities.remove(node, definition, true);
+  assert.deepEqual(node.effects, ordinary);
+  assert.deepEqual(node.abilities, []);
+  assert.equal(validate(draft, attributes, definitions), '');
+});
+
+test('legacy reflection migrates and malformed attachments cannot be saved', () => {
+  const abilities = require('./combat-abilities.js');
+  const definitions = JSON.parse(fs.readFileSync(new URL(root + 'upgrade-attributes.json', `file://${__filename}`))).abilities;
+  const draft = data();
+  const thorn = draft.upgrades.find((n) => n.id === 'thorn_armor');
+  delete thorn.abilities;
+  normalize(draft, definitions);
+  assert.deepEqual(thorn.abilities, [{id:'damage_reflection'}]);
+  assert.equal(thorn.effects.find((e) => e.attribute === 'reflection_incoming_ratio').values.length, thorn.costs.length + 1);
+  thorn.abilities = [];
+  assert.match(validate(draft, attributes, definitions), /先挂载/);
+  thorn.abilities = [{id:'damage_reflection'}, {id:'damage_reflection'}];
+  assert.match(validate(draft, attributes, definitions), /重复/);
+  const monster = {reflectionFlat: 2, reflectionRatio: .5, reflectionIncomingRatio: .25};
+  abilities.normalizeMonster(monster);
+  assert.deepEqual(monster, {abilities:[{id:'damage_reflection', flat:2, ratio:.5, incomingRatio:.25}]});
+  assert.equal(abilities.validateSlots(monster, definitions), '');
+  abilities.remove(monster, definitions[0]);
+  assert.deepEqual(monster, {abilities:[]});
+  abilities.mount(monster, definitions[0]);
+  monster.abilities[0].flat = 0;
+  assert.equal(monster.abilities.length, 1);
+  assert.equal(abilities.validateSlots(monster, definitions), '');
+  monster.abilities[0].ratio = 11;
+  assert.match(abilities.validateSlots(monster, definitions), /超出/);
 });
