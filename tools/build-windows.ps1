@@ -94,7 +94,9 @@ if ($Platform -eq 'wasm') {
     return
 }
 
-if ($Action -in @('all', 'configure')) {
+$needsDesktopConfigure = $Action -in @('build', 'run') -and
+    !(Test-Path (Join-Path $buildRoot 'build.ninja') -PathType Leaf)
+if ($Action -in @('all', 'configure') -or $needsDesktopConfigure) {
     Invoke-BuildCommand -Name 'configure' -Arguments @(
         '-S', $projectRoot,
         '-B', $buildRoot,

@@ -46,14 +46,20 @@ def runtime_path():
              '-sSINGLE_FILE=1', '-sFILESYSTEM=0', '-sALLOW_MEMORY_GROWTH=1', '-sENVIRONMENT=web,node',
              '-sEXPORTED_FUNCTIONS=_treeRoute,_malloc,_free']
     digest = hashlib.sha256((' '.join(flags)).encode() + b''.join(p.read_bytes() for p in sources)).hexdigest()[:20]
-    target = ROOT / 'tmp/config-editor' / f'tree-router-{digest}.js'
+    target = ROOT / 'tmp/config-editor' / f'tree-router-v2-{digest}.js'
     with LOCK:
         if not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix='cg-tree-router-', dir=target.parent) as directory:
                 output = Path(directory) / 'runtime.js'
                 run_compiler([str(sources[1]), str(sources[2]), '-I', str(SOURCE), *flags, '-o', str(output)])
-                os.replace(output, target)
+                # A fresh file inherits the cache directory's permissions on Windows.
+                staged = target.parent / f'{Path(directory).name}.js'
+                try:
+                    shutil.copyfile(output, staged)
+                    os.replace(staged, target)
+                finally:
+                    staged.unlink(missing_ok=True)
     return target
 
 

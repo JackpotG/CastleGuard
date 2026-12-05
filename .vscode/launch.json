@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "CastleGuard 游戏（Windows）",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/code/axmol/CastleGuard/build-win/bin/CastleGuard/CastleGuard.exe",
+            "cwd": "${workspaceFolder}/code/axmol/CastleGuard/Content",
+            "preLaunchTask": "CastleGuard: build Windows game"
+        },
+        {
+            "name": "策划配置工作台",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/tools/config-editor/server.py",
+            "cwd": "${workspaceFolder}",
+            "args": ["--port", "0"],
+            "console": "internalConsole",
+            "redirectOutput": true,
+            "serverReadyAction": {
+                "pattern": "CastleGuard config editor: (http://127\\.0\\.0\\.1:\\d+)",
+                "uriFormat": "%s/planner",
+                "action": "openExternally"
+            }
+        }
+    ]
+}

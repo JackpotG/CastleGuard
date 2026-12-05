@@ -1,0 +1,4 @@
+{
+    "cmake.sourceDirectory": "${workspaceFolder}/code/axmol/CastleGuard",
+    "cmake.configureOnOpen": false
+}

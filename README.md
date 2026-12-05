@@ -3,6 +3,7 @@
 > 以复刻并优化经典塔防手游《Defender II》（守卫者2）为主线，系统学习游戏开发：引擎、渲染、开发流程与独立游戏制作。
 
 - 配置开发环境、构建和运行，读[项目启动指南](docs/configuration/项目启动指南.md)。
+- 在 Windows 上用 VS Code 打开仓库根目录，从「运行和调试」启动游戏或策划工作台。[VS Code 启动步骤](docs/configuration/项目启动指南.md#从-vs-code-启动windows)
 - 查看当前任务与优先级，读[项目状态与任务索引](docs/00-项目状态与任务索引.md)和[第一阶段执行清单](docs/03-第一阶段-Cocos开发清单.md)。
 - 查找环境问题和历史验收记录，读[环境搭建与工具链](docs/04-环境搭建与工具链.md)。
 - 使用或维护 Codex 项目管理规则，读[项目管理 skill](tools/codex-skills/castleguard-project-management/SKILL.md)。

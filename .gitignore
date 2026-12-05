@@ -13,6 +13,7 @@ tools/wechat/wx-transformer/wx-transformer-*
 tools/wechat/capability-sdk/
 
 # ---- C++ 构建产物 ----
+/build/
 code/axmol/*/build/
 code/axmol/*/build-*/
 code/axmol/*/run.bat
@@ -35,7 +36,11 @@ code/axmol/*/build_wasm/
 .DS_Store
 *.swp
 .idea/
-.vscode/
+.vscode/*
+!/.vscode/extensions.json
+!/.vscode/launch.json
+!/.vscode/settings.json
+!/.vscode/tasks.json
 **/__pycache__/
 *.py[cod]
 
