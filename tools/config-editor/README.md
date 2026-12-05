@@ -1,11 +1,11 @@
 # CastleGuard 配置工具
 
-推荐双击仓库根目录的 **游戏策划配置.app**，通过独立窗口工作台进入各个工具。首次拉取后可双击 **游戏策划配置.command** 自动生成并打开应用。桌面应用的构建和退出行为见 `../planner-app/README.md`。
+macOS 可双击仓库根目录的 **游戏策划配置.app**，通过独立窗口工作台进入各个工具。首次拉取后可双击 **游戏策划配置.command** 自动生成并打开应用。桌面应用的构建和退出行为见 `../planner-app/README.md`。Windows 当前使用下方的本地浏览器入口。
 
 在仓库根目录运行：
 
-```bash
-python3 tools/config-editor/server.py
+```powershell
+python tools/config-editor/server.py
 ```
 
 浏览器打开 `http://127.0.0.1:8780`。顶部可切换关卡、技能树和基础数值，左侧选择编辑对象，中间查看总览，右侧修改详细属性。顶部“保存配置”直接写入当前分类对应的源文件：
@@ -16,7 +16,7 @@ python3 tools/config-editor/server.py
 
 `http://127.0.0.1:8780/planner` 是统一工作台入口，`#levels`、`#tree/bow`、`#tree/magic`、`#tree/defense`、`#tree/spells`、`#balance` 可以直接进入相应工具。返回工作台和切换工具保留当前草稿，`⌘S` / `Ctrl+S` 保存当前工具。
 
-顶部“打开游戏”可从任一工具打开 macOS 桌面游戏，检查已保存配置的实际效果。先保存所有工具中的修改，再点击；按钮会更新桌面游戏及资源、完成签名校验，然后通过系统应用启动服务打开游戏。准备期间按钮不可重复点击，多配置窗口也不会同时构建同一游戏。若游戏已经运行，请先退出再打开，以重新载入配表；不会自动结束现有游戏或清空存档。
+顶部“打开游戏”目前只负责 macOS 桌面应用的构建、签名与启动。Windows 上先保存配置，再在仓库根目录运行 `powershell -ExecutionPolicy Bypass -File tools/build-windows.ps1 -Action run`；它会增量构建并启动 `build-win/bin/CastleGuard/CastleGuard.exe`。若游戏已经运行，请先退出再重新启动，以重新载入配表；不会自动清空存档。
 
 此入口复用 `code/axmol/CastleGuard/build` 中已配置的桌面构建环境，缺失时按 `docs/04-环境搭建与工具链.md` 完成首次桌面配置。构建使用缓存中的工具绝对路径，支持从 Finder 打开配置 App 后使用。只修改 JSON 时也会执行 `CastleGuard_prepare` 目标，保证资源复制后重新签名；准备失败、资源不一致或超时均不会打开旧游戏。启动记录位于系统临时目录，错误提示会给出记录位置；服务日志使用 `[PlannerGame]` 前缀。退出配置 App 会取消其尚未完成的游戏准备，已经打开的游戏独立运行。
 
@@ -61,10 +61,10 @@ ID 是存档身份；修改 ID 会使用独立的等级记录。删除仍被引�
 服务测试：
 
 ```bash
-python3 -m unittest discover -s tools/config-editor -p 'test_*.py'
+python -m unittest discover -s tools/config-editor -p 'test_*.py'
 node --test tools/config-editor/test_*.cjs
 ```
 
 技能树连线采用“派生合并、接入拆分”：同一父节点的分支可共用主干，同层间的横线优先对齐到统一高度，不同来源保持独立线段，多项前置分别接入目标的不同位置。多前置入口上方保留空隙，避免同高横线连成一整条。跨层连线分别对齐引出和接入位置的层间高度，中段绕开节点、文字和已有线路；拥挤时保留独立避障通道，接入位置仍保持拆分。窄屏或窗口尺寸变化时按实际像素重新计算。若固定位置的密集依赖仍有无法绕开的交汇，绘制时在其中一条线上留出断口，表示两者不相连。
 
-连线路径的唯一实现是游戏的 `Source/UI/TreeConnectionRouter.cpp`。工具首次加载时使用仓库自带的 emsdk 编译同一份源码，生成的浏览器模块缓存到系统临时目录，不加入 Git；源码变更会自动重新构建。可手动执行 `python3 tools/config-editor/build_tree_router.py` 检查构建，或通过 `CG_EMXX` 指定其他 Emscripten 编译器路径。修改工具服务路由后需重启服务。
+连线路径的唯一实现是游戏的 `Source/UI/TreeConnectionRouter.cpp`。工具首次加载时用项目内的 emsdk 编译同一份源码，并将生成的浏览器模块缓存到仓库忽略的 `tmp/config-editor/`。源码变更会触发重编译。可执行 `python tools/config-editor/build_tree_router.py` 检查构建，或通过 `CG_EMXX` 指定编译器路径。Windows 直接调用 `em++.py`，以保留传给编译器的参数。修改工具服务路由后需重启服务。

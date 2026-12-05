@@ -304,6 +304,8 @@ def main():
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop_server)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, stop_server)
     try:
         # Port 0 lets the OS choose a free port without a probe/bind race.
         if args.ready_file:

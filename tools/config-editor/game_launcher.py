@@ -1,6 +1,6 @@
-"""Prepare the saved game resources, then hand GUI startup to macOS."""
+"""Prepare saved game resources, then hand GUI startup to the desktop OS."""
 
-import fcntl
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -9,6 +9,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 
 class GameLaunchError(Exception):
@@ -31,18 +36,54 @@ class GameLauncher:
         self._process = None
         self._closed = False
 
+    @contextmanager
+    def _exclusive_lock(self):
+        """Serialize preparation across editor processes on each desktop OS."""
+        with self.lock_path.open("a+b") as lock:
+            if os.name == "nt":
+                lock.seek(0, os.SEEK_END)
+                if lock.tell() == 0:
+                    lock.write(b"\0")
+                    lock.flush()
+                lock.seek(0)
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                except OSError as error:
+                    raise GameLaunchError(409, "另一个配置窗口正在准备游戏，请稍候") from error
+                try:
+                    yield
+                finally:
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError as error:
+                    raise GameLaunchError(409, "另一个配置窗口正在准备游戏，请稍候") from error
+                try:
+                    yield
+                finally:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+
     @staticmethod
-    def _stop(process):
+    def _signal_process(process, force=False):
+        if os.name == "nt":
+            (process.kill if force else process.terminate)()
+        else:
+            os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
+
+    @classmethod
+    def _stop(cls, process):
         if process.poll() is None:
             try:
-                os.killpg(process.pid, signal.SIGTERM)
+                cls._signal_process(process)
             except ProcessLookupError:
                 pass
             try:
                 process.wait(timeout=3)
             except subprocess.TimeoutExpired:
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    cls._signal_process(process, force=True)
                 except ProcessLookupError:
                     pass
                 process.wait()
@@ -123,11 +164,7 @@ class GameLauncher:
             raise GameLaunchError(409, "正在准备游戏，请稍候")
         try:
             # Multiple planner windows/services must not build the same bundle together.
-            with self.lock_path.open("a") as lock:
-                try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    raise GameLaunchError(409, "另一个配置窗口正在准备游戏，请稍候")
+            with self._exclusive_lock():
                 self._check_running()
                 cmake, environment = self._build_environment()
                 print(f"[PlannerGame] preparing saved configs; log={self.log_path}", flush=True)

@@ -4,7 +4,8 @@ const {execFileSync} = require('node:child_process');
 const path = require('node:path');
 const routing = require('./tree-routing.js');
 before(async()=>{
- const runtime = execFileSync('python3',[path.join(__dirname,'build_tree_router.py')],{encoding:'utf8'}).trim();
+ const python = process.env.CG_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+ const runtime = execFileSync(python,[path.join(__dirname,'build_tree_router.py')],{encoding:'utf8'}).trim();
  global.createTreeConnectionRouter = require(runtime);
  await routing.ready();
 });

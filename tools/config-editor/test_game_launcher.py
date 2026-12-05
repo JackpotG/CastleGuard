@@ -5,7 +5,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from game_launcher import GameLauncher, GameLaunchError
 
@@ -57,7 +57,7 @@ class GameLauncherTest(unittest.TestCase):
         build, launch = self.popen.call_args_list
         self.assertEqual(build.args[0], [str(self.cmake), "--build", str(self.launcher.build),
                                         "--target", "CastleGuard_prepare", "-j", "6"])
-        self.assertIn("/opt/homebrew/bin", build.kwargs["env"]["PATH"])
+        self.assertIn(str(Path("/opt/homebrew/bin")), build.kwargs["env"]["PATH"])
         self.assertEqual(build.kwargs["env"]["AX_ROOT"], str(self.launcher.root / "engine/axmol"))
         self.assertEqual(launch.args[0], ["/usr/bin/open", "-n", "-a", str(self.launcher.bundle)])
         self.assertTrue(launch.kwargs["start_new_session"])
@@ -95,9 +95,7 @@ class GameLauncherTest(unittest.TestCase):
 
     def test_concurrent_services_cannot_prepare_same_game(self):
         other = GameLauncher(self.launcher.root)
-        with self.launcher.lock_path.open("a") as lock:
-            import fcntl
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with self.launcher._exclusive_lock():
             with self.assertRaisesRegex(GameLaunchError, "另一个配置窗口"):
                 other.launch()
         self.popen.assert_not_called()
@@ -106,10 +104,10 @@ class GameLauncherTest(unittest.TestCase):
         self.process.wait.side_effect = [subprocess.TimeoutExpired("build", 600), 0]
         self.process.poll.return_value = None
         self.process.pid = 12345
-        with patch("game_launcher.os.killpg") as kill:
+        with patch.object(GameLauncher, "_signal_process") as kill:
             with self.assertRaisesRegex(GameLaunchError, "超时"):
                 self.launcher.launch()
-        kill.assert_called_once_with(12345, 15)
+        kill.assert_called_once_with(self.process)
         self.assertEqual(self.popen.call_count, 1)
 
     def test_system_launcher_failure_restores_availability(self):
@@ -122,9 +120,9 @@ class GameLauncherTest(unittest.TestCase):
         self.process.poll.return_value = None
         self.process.pid = 12345
         self.process.wait.side_effect = [subprocess.TimeoutExpired("build", 3), 0]
-        with patch("game_launcher.os.killpg") as kill:
+        with patch.object(GameLauncher, "_signal_process") as kill:
             self.launcher._stop(self.process)
-        self.assertEqual([call.args for call in kill.call_args_list], [(12345, 15), (12345, 9)])
+        self.assertEqual(kill.call_args_list, [call(self.process), call(self.process, force=True)])
 
     def test_closed_planner_cannot_start_preparation(self):
         self.launcher.close()

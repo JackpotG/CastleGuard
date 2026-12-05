@@ -4,7 +4,7 @@
 #       引擎、SDK、构建产物都是可重现的，不进仓库。
 # ============================================================
 
-# ---- Axmol 引擎本体（2.2G，按 docs/04 文档重新拉取即可）----
+# ---- Axmol 引擎本体（按 docs/configuration/项目启动指南.md 重新准备）----
 engine/
 
 # ---- 下载的第三方工具（dmg / 转换器二进制 / 能力 SDK）----
@@ -15,6 +15,8 @@ tools/wechat/capability-sdk/
 # ---- C++ 构建产物 ----
 code/axmol/*/build/
 code/axmol/*/build-*/
+code/axmol/*/run.bat
+code/axmol/*/run.bat.txt
 **/CMakeCache.txt
 **/CMakeFiles/
 
@@ -23,15 +25,19 @@ tools/wechat/wx-transformer/wechat-build/
 code/axmol/*/wechat-build/
 
 # ---- WASM 构建产物 ----
+code/axmol/*/build_wasm/
 **/bin-wasm/
 **/*.wasm.br
 **/*.wasm
+!code/axmol/*/proj.wasm/
 
 # ---- 系统与编辑器 ----
 .DS_Store
 *.swp
 .idea/
 .vscode/
+**/__pycache__/
+*.py[cod]
 
 # ---- 临时与日志 ----
 *.log

@@ -1,9 +1,9 @@
 {
-  "jsFile": "/Users/mac/Workspace/CastleGuard/code/axmol/CastleGuard/build_wasm/bin/CastleGuard/CastleGuard.js",
-  "wasmFile": "/Users/mac/Workspace/CastleGuard/code/axmol/CastleGuard/build_wasm/bin/CastleGuard/CastleGuard.wasm",
-  "dataFile": "/Users/mac/Workspace/CastleGuard/code/axmol/CastleGuard/build_wasm/bin/CastleGuard/CastleGuard.data",
+  "jsFile": "code/axmol/CastleGuard/build_wasm/bin/CastleGuard/CastleGuard.js",
+  "wasmFile": "code/axmol/CastleGuard/build_wasm/bin/CastleGuard/CastleGuard.wasm",
+  "dataFile": "code/axmol/CastleGuard/build_wasm/bin/CastleGuard/CastleGuard.data",
   "cdnUrl": "http://localhost:8000/",
-  "output": "/Users/mac/Workspace/CastleGuard/code/axmol/CastleGuard/wechat-build",
+  "outputDir": "code/axmol/CastleGuard/wechat-build",
   "appName": "CastleGuard",
   "engineName": "Cocos2dx",
   "engineVersion": "2.11.5",

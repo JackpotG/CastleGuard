@@ -19,7 +19,7 @@ apply-wx-patches.py — CastleGuard 微信小游戏产物补丁脚本
   3. game.js       —— 首行引入 cg-compat.js（排雷 16）
   4. framework.js  —— createWindow 强制物理分辨率（排雷 17）
   5. wx-game-kit/config.json —— appID 对齐 + 关闭 timelog/monitor 弹窗（排雷 12/15）
-  6. project.config.json —— appid 对齐（转换器会写成默认测试号，
+  6. project.config.json —— appid 与项目名对齐（转换器会写成默认测试号，
      不一致时开发者工具报"登录用户不是该小程序的开发者"）
 """
 import json
@@ -28,7 +28,6 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve()
 ROOT = SCRIPT.parents[2]                      # 仓库根目录（tools/wechat/ 的上两级）
-DEFAULT_TARGET = ROOT / "tools/wechat/wx-transformer/wechat-build/minigame"
 TRANSFORM_CONFIG = ROOT / "code/axmol/CastleGuard/wechat-transform.config.json"
 
 # ---------------------------------------------------------------------------
@@ -172,6 +171,21 @@ P4_INSERT = (
 )
 P4_MARKER = "窗口必须等于物理屏幕分辨率"
 
+# Emscripten Release emits compact JavaScript for the same three code paths.
+P1A_COMPACT = "WXGameKit.loader.setCustomProcessRawDataHandler(function (Module) {(()=>{"
+P1A_COMPACT_INSERT = P1A_INSERT.removesuffix("  (() => {") + "  (()=>{"
+P1B_COMPACT = "openDatabase(db=>checkCachedPackage(db,PACKAGE_PATH+PACKAGE_NAME,"
+P1B_COMPACT_INSERT = (
+    "\n/* [CastleGuard patch] Consume WXGameKit data before the browser fallback. */\n"
+    "if (_cgRawData) { processPackageData(_cgRawData); } else " + P1B_COMPACT
+)
+P4_COMPACT = "createWindow:(width,height,title,monitor,share)=>{var i,id;"
+P4_COMPACT_INSERT = (
+    "createWindow:(width,height,title,monitor,share)=>{\n"
+    + P4_INSERT.split("\n", 1)[1].removesuffix("        var i, id;")
+    + "        var i,id;"
+)
+
 # 补丁 3：game.js 首行引入垫片
 P3_LINE = "import './cg-compat'; // [CastleGuard patch] 环境补丁须最先执行\n"
 
@@ -180,28 +194,26 @@ class PatchError(Exception):
     pass
 
 
-def patch_file_once(path: Path, anchor: str, insert: str, marker: str, name: str, check_only: bool) -> str:
-    """幂等替换：marker 已存在则跳过；anchor 找不到则报错（转换器版本可能变了）。"""
-    text = path.read_text(encoding="utf-8")
+def patch_text(text, variants, marker, name, check_only):
+    """Require a unique known anchor before replacing it."""
     if marker in text:
-        return f"[跳过] {name}（已存在）"
+        return text, f"[跳过] {name}（已存在）"
     if check_only:
         raise PatchError(f"[缺失] {name}")
-    if anchor not in text:
-        raise PatchError(
-            f"[失败] {name}：找不到锚点代码。wx-transformer 版本可能已变更，"
-            f"请对照 docs/04 排雷档案人工复核补丁位置。"
-        )
-    path.write_text(text.replace(anchor, insert, 1), encoding="utf-8")
-    return f"[应用] {name}"
+    for anchor, insert in variants:
+        if text.count(anchor) == 1:
+            return text.replace(anchor, insert, 1), f"[应用] {name}"
+    raise PatchError(f"[失败] {name}：未找到唯一锚点，请对照 docs/04 复核本次生成的 JavaScript。")
 
 
 def main() -> int:
     args = sys.argv[1:]
     check_only = "--check" in args
-    target = DEFAULT_TARGET
+    transform_config = json.loads(TRANSFORM_CONFIG.read_text(encoding="utf-8"))
     if "--target" in args:
         target = Path(args[args.index("--target") + 1]).resolve()
+    else:
+        target = ROOT / transform_config["outputDir"] / "minigame"
 
     if not target.is_dir():
         print(f"错误：产物目录不存在 {target}\n请先运行 wx-transformer 转换。")
@@ -218,14 +230,21 @@ def main() -> int:
 
     results = []
     try:
-        # 补丁 1：rawData 时序（两处）
-        results.append(patch_file_once(framework, P1A_ANCHOR, P1A_INSERT, P1A_MARKER,
-                                       "补丁1a framework.js 入口捕获 rawData", check_only))
-        results.append(patch_file_once(framework, P1B_ANCHOR, P1B_INSERT, P1B_MARKER,
-                                       "补丁1b framework.js 跳过浏览器装载流程", check_only))
-        # 补丁 4：createWindow 物理分辨率
-        results.append(patch_file_once(framework, P4_ANCHOR, P4_INSERT, P4_MARKER,
-                                       "补丁4  framework.js createWindow 物理分辨率", check_only))
+        original = framework.read_text(encoding="utf-8")
+        patched = original
+        framework_patches = (
+            (((P1A_ANCHOR, P1A_INSERT), (P1A_COMPACT, P1A_COMPACT_INSERT)),
+             P1A_MARKER, "补丁1a framework.js 入口捕获 rawData"),
+            (((P1B_ANCHOR, P1B_INSERT), (P1B_COMPACT, P1B_COMPACT_INSERT)),
+             P1B_MARKER, "补丁1b framework.js 跳过浏览器装载流程"),
+            (((P4_ANCHOR, P4_INSERT), (P4_COMPACT, P4_COMPACT_INSERT)),
+             P4_MARKER, "补丁4  framework.js createWindow 物理分辨率"),
+        )
+        for variants, marker, name in framework_patches:
+            patched, result = patch_text(patched, variants, marker, name, check_only)
+            results.append(result)
+        if patched != original:
+            framework.write_text(patched, encoding="utf-8")
         # 补丁 2：cg-compat.js（权威内容，直接重写）
         if check_only:
             if not compat.is_file() or "matchMedia" not in compat.read_text(encoding="utf-8"):
@@ -245,9 +264,7 @@ def main() -> int:
             results.append("[应用] 补丁3  game.js 首行引入 cg-compat.js")
         # 补丁 5：config.json 对齐 appID + 关闭开发弹窗
         cfg = json.loads(kit_config.read_text(encoding="utf-8"))
-        app_id = None
-        if TRANSFORM_CONFIG.is_file():
-            app_id = json.loads(TRANSFORM_CONFIG.read_text(encoding="utf-8")).get("appID")
+        app_id = transform_config.get("appID")
         changed = []
         if app_id and cfg.get("project", {}).get("app", {}).get("appID") != app_id:
             cfg["project"]["app"]["appID"] = app_id
@@ -274,12 +291,15 @@ def main() -> int:
         if not proj_cfg_path.is_file():
             raise PatchError("[失败] 补丁6  缺少 project.config.json")
         pcfg = json.loads(proj_cfg_path.read_text(encoding="utf-8"))
-        if app_id and pcfg.get("appid") != app_id:
+        expected_project_fields = {"appid": app_id, "projectname": transform_config.get("appName")}
+        fields_to_update = {key: value for key, value in expected_project_fields.items()
+                            if value and pcfg.get(key) != value}
+        if fields_to_update:
             if check_only:
-                raise PatchError(f"[缺失] 补丁6  project.config.json appid（当前 {pcfg.get('appid')}）")
-            pcfg["appid"] = app_id
+                raise PatchError(f"[缺失] 补丁6  project.config.json（{', '.join(fields_to_update)}）")
+            pcfg.update(fields_to_update)
             proj_cfg_path.write_text(json.dumps(pcfg, ensure_ascii=False, indent=2), encoding="utf-8")
-            results.append(f"[应用] 补丁6  project.config.json appid→{app_id}")
+            results.append(f"[应用] 补丁6  project.config.json（{', '.join(fields_to_update)}）")
         else:
             results.append("[跳过] 补丁6  project.config.json（已就绪）")
     except PatchError as e:

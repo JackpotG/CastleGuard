@@ -301,16 +301,21 @@ TEST_SUITE("ProductionProgressionCatalog")
         CHECK_EQ(data.upgradeDefinition(UpgradeId::FireRate).track, UpgradeTrack::Bow);
         CHECK_EQ(strike.track, UpgradeTrack::Bow);
         CHECK_EQ(precision.track, UpgradeTrack::Bow);
-        CHECK_EQ(strike.prerequisite, UpgradeId::ArrowDamage);
-        CHECK_EQ(strike.requiredLevel, 5);
+        REQUIRE_EQ(strike.prerequisites.size(), 2);
+        CHECK_EQ(strike.prerequisites[0].id, UpgradeId::ArrowDamage);
+        CHECK_EQ(strike.prerequisites[0].level, 5);
+        CHECK_EQ(strike.prerequisites[1].id, UpgradeId::FireRate);
+        CHECK_EQ(strike.prerequisites[1].level, 1);
         CHECK_EQ(strike.treeRow, 1);
-        CHECK_EQ(strike.treeX, doctest::Approx(0.45f));
+        CHECK_EQ(strike.treeX, doctest::Approx(0.5f));
         CHECK_EQ(strike.values[1], doctest::Approx(72.0f));
-        CHECK_EQ(precision.prerequisite, UpgradeId::ArrowDamage);
-        CHECK_EQ(precision.requiredLevel, 3);
+        REQUIRE_EQ(precision.prerequisites.size(), 1);
+        CHECK_EQ(precision.prerequisites[0].id, UpgradeId::ArrowDamage);
+        CHECK_EQ(precision.prerequisites[0].level, 3);
         CHECK_EQ(precision.values[1], doctest::Approx(0.12f));
-        CHECK_EQ(multiShot.prerequisite, UpgradeId::FireRate);
-        CHECK_EQ(multiShot.requiredLevel, 2);
+        REQUIRE_EQ(multiShot.prerequisites.size(), 1);
+        CHECK_EQ(multiShot.prerequisites[0].id, UpgradeId::FireRate);
+        CHECK_EQ(multiShot.prerequisites[0].level, 2);
         CHECK_EQ(multiShot.track, UpgradeTrack::Bow);
         CHECK_EQ(mana.prerequisite, UpgradeId::None);
         CHECK_EQ(mana.track, UpgradeTrack::Magic);
@@ -325,6 +330,8 @@ TEST_SUITE("ProductionProgressionCatalog")
         CHECK_EQ(progression.purchaseUpgrade(economy, strike).status, PurchaseStatus::PrerequisiteLocked);
         CHECK_EQ(economy.totalCrystals(), 10);
         progression.setUpgradeLevel(UpgradeId::ArrowDamage, 5);
+        CHECK_EQ(progression.purchaseUpgrade(economy, strike).status, PurchaseStatus::PrerequisiteLocked);
+        progression.setUpgradeLevel(UpgradeId::FireRate, 1);
         CHECK(progression.purchaseUpgrade(economy, strike).purchased());
         CHECK_EQ(economy.totalCrystals(), 6);
 
@@ -357,7 +364,7 @@ TEST_SUITE("ProductionProgressionCatalog")
             upgrades[i] = data.upgradeDefinition(static_cast<UpgradeId>(i));
         REQUIRE(validUpgradeTree(upgrades));
 
-        upgrades[static_cast<size_t>(UpgradeId::HeavyStrike)].requiredLevel = 6;
+        upgrades[static_cast<size_t>(UpgradeId::HeavyStrike)].prerequisites[0].level = 6;
         CHECK_FALSE(validUpgradeTree(upgrades));
         upgrades[static_cast<size_t>(UpgradeId::HeavyStrike)] = data.upgradeDefinition(UpgradeId::HeavyStrike);
 
@@ -407,9 +414,15 @@ TEST_SUITE("ProductionProgressionCatalog")
         CHECK_EQ(firstUnlockStage, 3);
         CHECK_EQ(data.skillDefinition(SkillId::Fireball).unlockStage, 3);
         CHECK_FALSE(data.skillDefinition(SkillId::Fireball).defaultUnlocked);
-        CHECK_EQ(data.skillDefinition(SkillId::Freeze).prerequisite, SkillId::Fireball);
-        CHECK_EQ(data.skillDefinition(SkillId::ArrowRain).prerequisite, SkillId::Freeze);
-        CHECK_EQ(data.skillDefinition(SkillId::Lightning).prerequisite, SkillId::Fireball);
+        const auto& freeze = data.skillDefinition(SkillId::Freeze);
+        const auto& arrowRain = data.skillDefinition(SkillId::ArrowRain);
+        const auto& lightning = data.skillDefinition(SkillId::Lightning);
+        REQUIRE_EQ(freeze.prerequisites.size(), 1);
+        REQUIRE_EQ(arrowRain.prerequisites.size(), 1);
+        REQUIRE_EQ(lightning.prerequisites.size(), 1);
+        CHECK_EQ(freeze.prerequisites[0], SkillId::Fireball);
+        CHECK_EQ(arrowRain.prerequisites[0], SkillId::Freeze);
+        CHECK_EQ(lightning.prerequisites[0], SkillId::Fireball);
         CHECK_EQ(data.skillDefinition(SkillId::Lightning).treeRow, 1);
         CHECK_EQ(data.skillDefinition(SkillId::Lightning).treeX, doctest::Approx(0.73f));
     }
