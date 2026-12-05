@@ -16,6 +16,7 @@
 namespace
 {
 constexpr const char* CATALOG_PATH = "config/upgrades.json";
+constexpr bool FIRST_CLEAR_LOOT_ENABLED = CG_CAMPAIGN_FIRST_CLEAR_LOOT;
 }
 GameData& GameData::getInstance()
 {
@@ -105,6 +106,12 @@ void GameData::load()
     AXLOGI("[Campaign] save loaded: version={}, highestClearedStage={}, highestRewardedStage={}, "
            "coins={}, crystals={}", snapshot.version, _campaign.highestClearedStage(),
            _campaign.highestRewardedStage(), _economy.totalCoins(), _economy.totalCrystals());
+    if (!FIRST_CLEAR_LOOT_ENABLED)
+    {
+        // Preserve rewards already owed by older builds without opening a choice panel.
+        while (const int stage = _campaign.pendingRewardStage())
+            claimCampaignReward(stage, CampaignRewardId::SupplyCrate);
+    }
 }
 
 void GameData::save() const
@@ -192,7 +199,7 @@ CampaignRewardContext GameData::campaignRewardContext(int stage) const
 
 bool GameData::claimCampaignReward(int stage, CampaignRewardId id)
 {
-    if (id >= CampaignRewardId::Count || stage != _campaign.pendingRewardStage())
+    if (id >= CampaignRewardId::Count || !_campaign.claimRewardStage(stage))
     {
         AXLOGW("[GameModes][CampaignReward] claim rejected: stage={}, pending={}", stage,
                _campaign.pendingRewardStage());
@@ -204,10 +211,6 @@ bool GameData::claimCampaignReward(int stage, CampaignRewardId id)
     _economy.grantCrystals(grant.crystals);
     _wallKitStock = addClamped(_wallKitStock, grant.wallKits);
     _manaCharmStock = addClamped(_manaCharmStock, grant.manaCharms);
-    if (!_campaign.claimRewardStage(stage))
-    {
-        return false;
-    }
     save();
     AXLOGI("[CampaignBalance][Reward] claimed: stage={}, reward={}, coins={}, crystals={}, wallKits={}, manaCharms={}",
            stage, CampaignRewardModel::definition(id).key, grant.coins, grant.crystals,
@@ -331,7 +334,8 @@ void GameData::debugApplyPlayerData(const DebugPlayerData& data)
 {
     _economy.debugSetBalances(data.coins, data.crystals);
     _campaign.setHighestClearedStage(data.highestClearedStage);
-    _campaign.setHighestRewardedStage(data.highestRewardedStage);
+    _campaign.setHighestRewardedStage(
+        FIRST_CLEAR_LOOT_ENABLED ? data.highestRewardedStage : data.highestClearedStage);
     _wallKitStock = std::max(0, data.wallKitStock);
     _manaCharmStock = std::max(0, data.manaCharmStock);
     for (size_t i = 0; i < std::min(data.upgradeLevels.size(), _upgrades.size()); ++i)
@@ -403,7 +407,7 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int stageCount, i
     auto result = _economy.settle(victory, clearCrystalReward);
     if (result.committed)
     {
-        const bool advanced  = victory && _campaign.completeStage(stage, stageCount);
+        const bool advanced = victory && _campaign.completeStage(stage, stageCount, FIRST_CLEAR_LOOT_ENABLED);
         result.stageAdvanced = advanced;
         save();
         AXLOGI("[Campaign][Economy] run settled: stage={}, victory={}, advanced={}, kills={}, "

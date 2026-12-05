@@ -38,7 +38,7 @@ bool DevelopmentMenuPanel::init()
     const char* statuses[3] = {"稳定基线", "V1 可玩", "V1 实验"};
     const char* descriptions[3] = {
         "射箭、技能与完整波次验证",
-        "王城养成、持续闯关与首通战利品",
+        "王城养成与持续闯关",
         "无尽波次与局内随机增益",
     };
     const char* buttons[3] = {"进入验证", "开始闯关", "开始肉鸽"};

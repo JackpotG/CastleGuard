@@ -23,11 +23,15 @@ void SettlementView::init(Scene* scene)
     _layer->addChild(_panel, 1);
     _art = DrawNode::create();
     _layer->addChild(_art, 2);
-    for (auto& value : _values)
+    constexpr const char* captions[] = {"击杀", "金币", "水晶"};
+    for (size_t i = 0; i < _values.size(); ++i)
     {
-        value = Label::createWithSystemFont("", "Arial", 31);
-        value->setTextColor(Color4B(244, 245, 224, 255));
-        _layer->addChild(value, 3);
+        _captions[i] = Label::createWithSystemFont(captions[i], "Arial", 24);
+        _captions[i]->setTextColor(Color4B(205, 215, 230, 255));
+        _layer->addChild(_captions[i], 3);
+        _values[i] = Label::createWithSystemFont("", "Arial", 32);
+        _values[i]->setTextColor(Color4B(250, 248, 232, 255));
+        _layer->addChild(_values[i], 3);
     }
 
     _title = Label::createWithSystemFont("", "Arial", 48);
@@ -55,23 +59,6 @@ void SettlementView::init(Scene* scene)
     _restartButton->addChild(_restartLabel, 1);
     _layer->addChild(_restartButton, 2);
 
-    _claimButton = Node::create();
-    auto claimBg = DrawNode::create();
-    claimBg->drawSolidRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                           Color4F(0.54f, 0.39f, 0.17f, 1.0f));
-    claimBg->drawRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                      Color4F(1.0f, 0.84f, 0.42f, 1.0f), 3.0f);
-    claimBg->drawSolidRect(Vec2(18.0f, 23.0f), Vec2(47.0f, 39.0f),
-                           Color4F(0.30f, 0.22f, 0.13f, 1.0f));
-    claimBg->drawLine(Vec2(18.0f, 39.0f), Vec2(47.0f, 39.0f),
-                      Color4F(1.0f, 0.84f, 0.42f, 1.0f), 3.0f);
-    claimBg->drawSolidCircle(Vec2(32.0f, 45.0f), 7.0f, 0.0f, 14,
-                             Color4F(1.0f, 0.80f, 0.26f, 1.0f));
-    _claimButton->addChild(claimBg);
-    auto claimLabel = Label::createWithSystemFont("领取", "Arial", 29);
-    claimLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
-    _claimButton->addChild(claimLabel, 1);
-    _layer->addChild(_claimButton, 2);
 
     _nextButton = Node::create();
     auto nextBg = DrawNode::create();
@@ -114,9 +101,10 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     const bool campaign = _mode == Mode::Campaign;
     const float panelW = std::min(campaign ? 600.0f : 560.0f,
                                   visibleSize.width * 0.90f);
-    const float panelH = std::min(campaign ? 550.0f : 520.0f,
+    const bool showLoot = campaign && !_totals->getString().empty();
+    const float panelH = std::min(campaign ? (showLoot ? 415.0f : 360.0f) : 520.0f,
                                   visibleSize.height * 0.76f);
-    const Vec2 center((origin.x + right) * 0.5f, origin.y + visibleSize.height * 0.5f);
+    const Vec2 center(origin.x + visibleSize.width * 0.5f, origin.y + visibleSize.height * 0.5f);
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
 
@@ -129,90 +117,72 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     _title->setPosition(Vec2(center.x, center.y + panelH * 0.34f));
     _rewards->setVisible(!campaign);
     _rewards->setPosition(Vec2(center.x, center.y + panelH * 0.10f));
-    _totals->setPosition(Vec2(center.x, center.y - panelH * 0.18f));
+    _totals->setPosition(Vec2(center.x, center.y - panelH * (campaign ? 0.20f : 0.18f)));
     _art->clear();
     _art->setVisible(campaign);
-    for (auto* value : _values) value->setVisible(campaign);
+    for (size_t i = 0; i < _values.size(); ++i)
+    {
+        _captions[i]->setVisible(campaign);
+        _values[i]->setVisible(campaign);
+    }
 
-    Vec2 claimPos(center.x - SETTLEMENT_BUTTON_W * 0.5f, panelMin.y + 33.0f);
-    Vec2 modePos(center.x - SETTLEMENT_BUTTON_W * 0.5f, panelMin.y + 33.0f);
-    Vec2 restartPos = modePos;
-    Vec2 nextPos = modePos;
     if (campaign)
     {
-        const Color4F seal = _victory ? Color4F(0.36f, 0.75f, 0.51f, 1.0f)
-                                                : Color4F(0.86f, 0.40f, 0.34f, 1.0f);
-        const Vec2 sealCenter(center.x, center.y + panelH * 0.20f);
-        _art->drawCircle(sealCenter, 39.0f, 0.0f, 32, false, seal, 5.0f);
-        if (_victory)
-        {
-            _art->drawLine(sealCenter + Vec2(-20.0f, 0.0f),
-                                      sealCenter + Vec2(-5.0f, -15.0f), seal, 7.0f);
-            _art->drawLine(sealCenter + Vec2(-5.0f, -15.0f),
-                                      sealCenter + Vec2(23.0f, 18.0f), seal, 7.0f);
-        }
-        else
-        {
-            _art->drawLine(sealCenter + Vec2(-17.0f, -17.0f),
-                                      sealCenter + Vec2(17.0f, 17.0f), seal, 6.0f);
-            _art->drawLine(sealCenter + Vec2(-17.0f, 17.0f),
-                                      sealCenter + Vec2(17.0f, -17.0f), seal, 6.0f);
-        }
-        const float iconY = center.y + panelH * 0.015f;
+        const float iconY = center.y + panelH * 0.145f;
         const float spacing = std::min(165.0f, panelW * 0.28f);
-        const Vec2 targets[] = {Vec2(center.x - spacing, iconY),
-                                Vec2(center.x, iconY), Vec2(center.x + spacing, iconY)};
-        _art->drawCircle(targets[0], 22.0f, 0.0f, 24, false,
-                                   Color4F(0.84f, 0.51f, 0.45f, 1.0f), 3.0f);
-        _art->drawCircle(targets[0], 8.0f, 0.0f, 20, false,
-                                   Color4F(0.84f, 0.51f, 0.45f, 1.0f), 3.0f);
-        _art->drawSolidCircle(targets[1], 23.0f, 0.0f, 24,
-                                        Color4F(0.95f, 0.69f, 0.17f, 1.0f));
-        _art->drawCircle(targets[1], 16.0f, 0.0f, 24, false,
-                                   Color4F(1.0f, 0.87f, 0.39f, 1.0f), 3.0f);
-        const Vec2 gem[] = {targets[2] + Vec2(0.0f, 27.0f),
-                            targets[2] + Vec2(21.0f, 4.0f),
-                            targets[2] + Vec2(12.0f, -22.0f),
-                            targets[2] + Vec2(-12.0f, -22.0f),
-                            targets[2] + Vec2(-21.0f, 4.0f)};
-        _art->drawSolidPoly(gem, 5, Color4F(0.39f, 0.82f, 0.94f, 1.0f));
-        for (size_t i = 0; i < _values.size(); ++i)
-            _values[i]->setPosition(targets[i] + Vec2(0.0f, -56.0f));
+        const Vec2 target(center.x - spacing, iconY);
+        const Vec2 coin(center.x, iconY);
+        const Vec2 crystal(center.x + spacing, iconY);
+        const Color4F crosshair(1.0f, 0.65f, 0.55f, 1.0f);
+        _art->drawCircle(target, 20.0f, 0.0f, 32, false, crosshair, 3.5f);
+        const Vec2 directions[] = {Vec2(1, 0), Vec2(-1, 0), Vec2(0, 1), Vec2(0, -1)};
+        for (const auto& direction : directions)
+            _art->drawLine(target + direction * 13.0f, target + direction * 27.0f, crosshair, 3.5f);
+        _art->drawSolidCircle(target, 4.0f, 0.0f, 16, crosshair);
 
-        const float rowW = SETTLEMENT_BUTTON_W * 3.0f + SETTLEMENT_BUTTON_GAP * 2.0f;
-        modePos = Vec2(center.x - rowW * 0.5f, panelMin.y + 33.0f);
-        restartPos = modePos + Vec2(SETTLEMENT_BUTTON_W + SETTLEMENT_BUTTON_GAP, 0.0f);
-        nextPos = restartPos + Vec2(SETTLEMENT_BUTTON_W + SETTLEMENT_BUTTON_GAP, 0.0f);
-        if (!_victory || !_hasNextStage)
+        _art->drawSolidCircle(coin, 25.0f, 0.0f, 32, Color4F(0.96f, 0.71f, 0.22f, 1.0f));
+        _art->drawCircle(coin, 18.0f, 0.0f, 32, false, Color4F(0.60f, 0.34f, 0.08f, 1.0f), 2.5f);
+        _art->drawLine(coin + Vec2(0.0f, -9.0f), coin + Vec2(0.0f, 9.0f),
+                       Color4F(1.0f, 0.96f, 0.64f, 1.0f), 5.0f);
+
+        const Vec2 gem[] = {crystal + Vec2(-25.0f, 8.0f), crystal + Vec2(-14.0f, 22.0f),
+                            crystal + Vec2(14.0f, 22.0f), crystal + Vec2(25.0f, 8.0f),
+                            crystal + Vec2(0.0f, -26.0f)};
+        _art->drawSolidPoly(gem, 5, Color4F(0.31f, 0.73f, 0.91f, 1.0f));
+        _art->drawSolidPoly(gem, 4, Color4F(0.73f, 0.94f, 1.0f, 1.0f));
+        const Color4F facet(0.17f, 0.47f, 0.65f, 1.0f);
+        _art->drawLine(crystal + Vec2(-9.0f, 8.0f), gem[4], facet, 2.5f);
+        _art->drawLine(crystal + Vec2(9.0f, 8.0f), gem[4], facet, 2.5f);
+
+        const Vec2 iconPositions[] = {target, coin, crystal};
+        for (size_t i = 0; i < _values.size(); ++i)
         {
-            const float pairW = SETTLEMENT_BUTTON_W * 2.0f + SETTLEMENT_BUTTON_GAP;
-            modePos = Vec2(center.x - pairW * 0.5f, panelMin.y + 33.0f);
-            restartPos = modePos + Vec2(SETTLEMENT_BUTTON_W + SETTLEMENT_BUTTON_GAP, 0.0f);
+            _captions[i]->setPosition(iconPositions[i] + Vec2(0.0f, -47.0f));
+            _values[i]->setPosition(iconPositions[i] + Vec2(0.0f, -83.0f));
         }
     }
-    else
-    {
-        const float rowW = SETTLEMENT_BUTTON_W * 2.0f + SETTLEMENT_BUTTON_GAP;
-        modePos = Vec2(center.x - rowW * 0.5f, panelMin.y + 28.0f);
-        restartPos = modePos + Vec2(SETTLEMENT_BUTTON_W + SETTLEMENT_BUTTON_GAP, 0.0f);
-        if (_mode == Mode::Core)
-            restartPos = Vec2(center.x - SETTLEMENT_BUTTON_W * 0.5f, panelMin.y + 28.0f);
-    }
-    _claimButton->setPosition(claimPos);
-    _restartButton->setPosition(restartPos);
-    _homeButton->setPosition(modePos);
-    _nextButton->setPosition(nextPos);
-    _claimRect = Rect(claimPos.x, claimPos.y, SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H);
-    _restartRect = Rect(restartPos.x, restartPos.y, SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H);
-    _homeRect = Rect(modePos.x, modePos.y, SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H);
-    _nextRect = Rect(nextPos.x, nextPos.y, SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H);
+
+    const int buttonCount = 1 + _homeButton->isVisible() + _nextButton->isVisible();
+    const float rowW = buttonCount * SETTLEMENT_BUTTON_W + (buttonCount - 1) * SETTLEMENT_BUTTON_GAP;
+    const float buttonScale = std::min(1.0f, (panelW - 40.0f) / rowW);
+    const float buttonY = panelMin.y + (campaign ? 24.0f : 28.0f);
+    float buttonX = center.x - rowW * buttonScale * 0.5f;
+    const auto placeButton = [&](Node* button, Rect& hitRect) {
+        if (!button->isVisible())
+            return;
+        button->setScale(buttonScale);
+        button->setPosition(Vec2(buttonX, buttonY));
+        hitRect = Rect(buttonX, buttonY, SETTLEMENT_BUTTON_W * buttonScale, SETTLEMENT_BUTTON_H * buttonScale);
+        buttonX += (SETTLEMENT_BUTTON_W + SETTLEMENT_BUTTON_GAP) * buttonScale;
+    };
+    placeButton(_homeButton, _homeRect);
+    placeButton(_restartButton, _restartRect);
+    placeButton(_nextButton, _nextRect);
 }
 
 void SettlementView::present(const Presentation& presentation)
 {
     _mode = presentation.mode;
-    _hasNextStage = presentation.hasNextStage;
-    _victory = presentation.victory;
     _title->setString(
         _mode == Mode::Core ? (presentation.victory ? "核心玩法验证完成" : "核心玩法验证失败")
         : _mode == Mode::Endless ? "无尽守城结束"
@@ -246,12 +216,8 @@ void SettlementView::present(const Presentation& presentation)
     }
     _restartLabel->setString(restartText());
     const bool campaign = _mode == Mode::Campaign;
-    _claimButton->setVisible(campaign && presentation.pendingReward);
-    _homeButton->setVisible(_mode != Mode::Core &&
-                                    (!campaign || !presentation.pendingReward));
-    _restartButton->setVisible(!campaign || !presentation.pendingReward);
-    _nextButton->setVisible(campaign && presentation.victory && !presentation.pendingReward &&
-                                    presentation.hasNextStage);
+    _homeButton->setVisible(_mode != Mode::Core);
+    _nextButton->setVisible(campaign && presentation.victory && presentation.hasNextStage);
     _homeLabel->setString(campaign ? "王城" : "主页");
     _visible = true;
     _layer->setVisible(true);
@@ -277,7 +243,6 @@ const char* SettlementView::restartText() const
 SettlementView::Action SettlementView::actionAt(const Vec2& point) const
 {
     if (!_visible) return Action::None;
-    if (_claimButton->isVisible() && _claimRect.containsPoint(point)) return Action::Claim;
     if (_nextButton->isVisible() && _nextRect.containsPoint(point)) return Action::Next;
     if (_restartButton->isVisible() && _restartRect.containsPoint(point)) return Action::Restart;
     if (_homeButton->isVisible() && _homeRect.containsPoint(point)) return Action::Home;

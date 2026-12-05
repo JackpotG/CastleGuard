@@ -2276,7 +2276,8 @@ void MainScene::beginCampaignBattle()
     const int pendingStage = GameData::getInstance().pendingCampaignRewardStage();
     if (pendingStage > 0)
     {
-        offerCampaignReward(pendingStage, true);
+        _pendingSettlement.reset();
+        offerCampaignReward(pendingStage);
         return;
     }
     _campaignTransitioning = true;
@@ -2339,7 +2340,8 @@ void MainScene::resetBattleForRun()
     _developmentMenuPanel->setVisible(false);
 #endif
     _skillHud.hideHint();
-    _lastCampaignRewardName.clear();
+    _pendingSettlement.reset();
+    _campaignRewards.reset();
     _gameState = GameState::update;
     setCombatControlsVisible(true);
     GameData::getInstance().startRun();
@@ -2464,7 +2466,7 @@ void MainScene::initEconomyUI()
 
     _choicePanel = ThreeChoicePanel::create();
     _choicePanel->setChoiceCallback([this](size_t index) {
-        if (_campaignRewards.hasPendingOffer())
+        if (_gameMode == GameMode::Campaign && _campaignRewards.hasPendingOffer())
         {
             chooseCampaignReward(_campaignRewards.choices()[index]);
         }
@@ -2652,7 +2654,7 @@ void MainScene::chooseRunBuff(RunBuffId id)
     advanceEndlessWave();
 }
 
-void MainScene::offerCampaignReward(int stage, bool resumeRunAfterChoice)
+void MainScene::offerCampaignReward(int stage)
 {
     _campaignRewards.reset();
     const uint32_t seed = 0xC0FFEEu ^ static_cast<uint32_t>(stage) * 0x85EBCA6Bu;
@@ -2661,7 +2663,6 @@ void MainScene::offerCampaignReward(int stage, bool resumeRunAfterChoice)
         AXLOGW("[GameModes][CampaignReward] offer rejected: stage={}", stage);
         return;
     }
-    _resumeCampaignAfterReward = resumeRunAfterChoice;
     stopContinuousFire();
     _gameState   = GameState::pause;
     _aimingSkill = -1;
@@ -2686,8 +2687,7 @@ void MainScene::offerCampaignReward(int stage, bool resumeRunAfterChoice)
         };
     }
     _choicePanel->open("选择战利品", "", cards, true);
-    AXLOGI("[GameModes][CampaignReward] offer opened: stage={}, resume={}", stage,
-           resumeRunAfterChoice);
+    AXLOGI("[GameModes][CampaignReward] offer opened: stage={}", stage);
 }
 
 void MainScene::chooseCampaignReward(CampaignRewardId id)
@@ -2699,27 +2699,26 @@ void MainScene::chooseCampaignReward(CampaignRewardId id)
                static_cast<int>(id));
         return;
     }
-    if (!GameData::getInstance().claimCampaignReward(stage, id))
+    const bool claimed = GameData::getInstance().claimCampaignReward(stage, id);
+    if (!claimed)
     {
-        AXLOGW("[GameModes][CampaignReward] selection became unavailable; refreshing offer: stage={}",
-               stage);
-        offerCampaignReward(stage, _resumeCampaignAfterReward);
-        return;
+        const int pendingStage = GameData::getInstance().pendingCampaignRewardStage();
+        if (pendingStage > 0)
+        {
+            offerCampaignReward(pendingStage);
+            return;
+        }
     }
     _choicePanel->setVisible(false);
     refreshEconomyHUD();
-    _lastCampaignRewardName = CampaignRewardModel::definition(id).name;
-    AXLOGI("[GameModes][CampaignReward] selection completed: stage={}, reward={}", stage,
-           CampaignRewardModel::definition(id).key);
-    if (_hasPendingSettlement)
+    if (_pendingSettlement)
     {
-        const auto result = _pendingSettlement;
-        _hasPendingSettlement = false;
-        presentSettlement(result, true);
+        const auto result = *_pendingSettlement;
+        _pendingSettlement.reset();
+        presentSettlement(result, true, claimed ? CampaignRewardModel::definition(id).name : "");
     }
-    else if (_resumeCampaignAfterReward)
+    else
     {
-        _resumeCampaignAfterReward = false;
         beginCampaignBattle();
     }
 }
@@ -2751,17 +2750,18 @@ void MainScene::showSettlement(bool victory)
     {
         return;
     }
-    if (_gameMode == GameMode::Campaign && result.stageAdvanced)
+    if (_gameMode == GameMode::Campaign && result.stageAdvanced &&
+        GameData::getInstance().pendingCampaignRewardStage() == stage)
     {
-        _pendingSettlement    = result;
-        _hasPendingSettlement = true;
-        presentSettlement(result, true);
+        _pendingSettlement = result;
+        refreshEconomyHUD();
+        offerCampaignReward(stage);
         return;
     }
     presentSettlement(result, victory);
 }
 
-void MainScene::presentSettlement(const SettlementSummary& result, bool victory)
+void MainScene::presentSettlement(const SettlementSummary& result, bool victory, const char* rewardName)
 {
     stopContinuousFire();
     _gameState = GameState::end;
@@ -2777,12 +2777,11 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory)
                         : _gameMode == GameMode::Endless ? SettlementView::Mode::Endless
                                                          : SettlementView::Mode::Campaign;
     presentation.victory = victory;
-    presentation.pendingReward = _hasPendingSettlement;
     presentation.hasNextStage = _levelIndex + 1 < _campaignCatalog.campaign().levels().size();
     presentation.completedWaves = _endlessCompletedWaves;
     presentation.totalCoins = economy.totalCoins();
     presentation.totalCrystals = economy.totalCrystals();
-    presentation.rewardName = _lastCampaignRewardName;
+    presentation.rewardName = rewardName;
     _settlementView.present(presentation);
     _upgradePanel->setStartRunCallback([this]() { resetGame(); });
     _upgradePanel->setStartButtonText(_settlementView.restartText());
@@ -3093,10 +3092,6 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
         {
             switch (_settlementView.actionAt(t->getLocation()))
             {
-            case SettlementView::Action::Claim:
-                _settlementView.hide();
-                offerCampaignReward(static_cast<int>(_levelIndex) + 1, false);
-                break;
             case SettlementView::Action::Next:
                 startLevel(_levelIndex + 1);
                 break;

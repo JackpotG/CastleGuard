@@ -32,7 +32,7 @@ bool ModeSelectPanel::init()
 
     const char* titles[2] = {"推关养成", "无尽守城"};
     const char* descriptions[2] = {
-        "持续闯关与首通战利品",
+        "持续闯关与王城养成",
         "无尽波次与本局临时增益",
     };
     const Color4F colors[2] = {Color4F(0.20f, 0.42f, 0.68f, 1.0f),

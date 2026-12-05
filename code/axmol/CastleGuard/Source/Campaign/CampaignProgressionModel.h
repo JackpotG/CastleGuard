@@ -10,7 +10,7 @@ public:
     int highestRewardedStage() const { return _highestRewardedStage; }
     int pendingRewardStage() const;
     int nextStage(int stageCount) const;
-    bool completeStage(int stage, int stageCount);
+    bool completeStage(int stage, int stageCount, bool offerFirstClearLoot = true);
     bool claimRewardStage(int stage);
     void setHighestClearedStage(int stage);
     void setHighestRewardedStage(int stage);

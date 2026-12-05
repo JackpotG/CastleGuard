@@ -61,6 +61,9 @@ set(GAME_INC_DIRS
 # 开发期默认 ON；正式包（提审/发布）构建时传 -DCG_DEBUG_TOOLS=OFF，
 # 相关代码经预处理整块剔除，不进二进制（不是隐藏，是不存在）
 option(CG_DEBUG_TOOLS "Enable in-game debug tools (buttons, ImGui developer panel)" ON)
+option(CG_CAMPAIGN_FIRST_CLEAR_LOOT "Enable the campaign first-clear loot choice" OFF)
+set_property(SOURCE Source/Progression/GameData.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+  "CG_CAMPAIGN_FIRST_CLEAR_LOOT=$<BOOL:${CG_CAMPAIGN_FIRST_CLEAR_LOOT}>")
 
 set(content_folder
   "${CMAKE_CURRENT_SOURCE_DIR}/Content"

@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include "Campaign/CampaignConfig.h"
 #include "Battle/ArrowRain.h"
 #include "Campaign/CampaignCatalog.h"
@@ -245,10 +247,11 @@ private:
     void updateCoinPickups(float delta);
     void clearCoinPickups();
     void showSettlement(bool victory);
-    void presentSettlement(const SettlementSummary& result, bool victory);
+    void presentSettlement(const SettlementSummary& result, bool victory,
+                           const char* rewardName = "");
     void offerRunBuff();
     void chooseRunBuff(RunBuffId id);
-    void offerCampaignReward(int stage, bool resumeRunAfterChoice);
+    void offerCampaignReward(int stage);
     void chooseCampaignReward(CampaignRewardId id);
     void refreshRunBuffHUD();
     PlayerCombatStats currentCombatStats() const;
@@ -288,10 +291,7 @@ private:
     ax::Label* _runBuffLabel            = nullptr;
     RunBuffModel _runBuffs;
     CampaignRewardModel _campaignRewards;
-    SettlementSummary _pendingSettlement;
-    bool _hasPendingSettlement          = false;
-    bool _resumeCampaignAfterReward     = false;
-    std::string _lastCampaignRewardName;
+    std::optional<SettlementSummary> _pendingSettlement;
     GameMode _gameMode                  = GameMode::Campaign;
     int _endlessWaveNumber              = 0;
     int _endlessCompletedWaves          = 0;

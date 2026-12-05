@@ -273,6 +273,22 @@ TEST_SUITE("CampaignProgressionModel")
         CHECK_FALSE(campaign.claimRewardStage(3));
     }
 
+    TEST_CASE("clears without loot stay resolved when loot is enabled again")
+    {
+        CampaignProgressionModel campaign;
+        CHECK_FALSE(campaign.completeStage(2, 5, false));
+        REQUIRE(campaign.completeStage(1, 5, false));
+        CHECK_EQ(campaign.pendingRewardStage(), 0);
+        CHECK_EQ(campaign.nextStage(5), 2);
+
+        CampaignProgressionModel reopened(campaign.highestClearedStage(), campaign.highestRewardedStage());
+        CHECK_FALSE(reopened.completeStage(1, 5));
+        CHECK_FALSE(reopened.claimRewardStage(1));
+        REQUIRE(reopened.completeStage(2, 5));
+        CHECK_EQ(reopened.pendingRewardStage(), 2);
+        CHECK(reopened.claimRewardStage(2));
+    }
+
     TEST_CASE("fiftieth stage remains replayable after a sequential clear")
     {
         CampaignProgressionModel campaign(48, 48);
