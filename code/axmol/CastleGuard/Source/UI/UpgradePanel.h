@@ -5,9 +5,12 @@
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
+#include <array>
 #include <functional>
 #include <utility>
 #include <vector>
+
+class UpgradeDetailPanel;
 
 // 局外成长界面：只负责把 GameData 的配置/状态映射成可滚动 UI。
 // 购买、扣款、存档都仍由 GameData 完成。
@@ -19,7 +22,7 @@ public:
     enum class Section
     {
         All,
-        Weapons,
+        Attributes,
         Research,
         Defense,
     };
@@ -43,29 +46,33 @@ private:
     struct TreeNodeView
     {
         int id          = 0;
-        float radius    = 31.0f;
+        float radius    = 25.0f;
         bool skill      = false;
         ax::DrawNode* graphic  = nullptr;
+        ax::DrawNode* icon     = nullptr;
         ax::ui::Text* title    = nullptr;
-        ax::ui::Text* status   = nullptr;
-        ax::ui::Text* detail   = nullptr;
+        ax::ui::Text* level    = nullptr;
         ax::ui::Button* target = nullptr;
     };
 
+    void switchSection(Section section);
     void rebuildTree(float contentWidth);
-    TreeNodeView createTreeNode(int id, bool skill, const ax::Vec2& position, bool root, float extra);
+    TreeNodeView createTreeNode(int id, bool skill, const ax::Vec2& position);
     void refresh();
     void refreshUpgradeNode(TreeNodeView& node);
     void refreshSkillNode(TreeNodeView& node);
     void drawNode(TreeNodeView& node, NodeState state, bool affordable = true);
-    void purchaseUpgrade(UpgradeId id);
-    void unlockSkill(SkillId id);
+    void selectNode(int id, bool skill);
     void showResult(const PurchaseResult& result);
 
     ax::DrawNode* _backdrop       = nullptr;
     ax::DrawNode* _panel          = nullptr;
     ax::ui::Text* _title          = nullptr;
-    ax::ui::Text* _wallet         = nullptr;
+    UpgradeDetailPanel* _details = nullptr;
+    std::array<ax::ui::Button*, 3> _tabs{};
+    std::array<ax::DrawNode*, 3> _tabArt{};
+    std::array<ax::ui::Text*, 2> _wallet{};
+    ax::DrawNode* _walletArt = nullptr;
     ax::ui::Text* _feedback       = nullptr;
     ax::ui::ScrollView* _scroll   = nullptr;
     ax::ui::Button* _closeButton  = nullptr;
@@ -88,6 +95,7 @@ private:
     std::function<void()> _startRunCallback;
     std::function<void()> _closeCallback;
     Section _section = Section::All;
+    bool _overview = true;
     ax::Vec2 _lastOrigin;
     ax::Size _lastVisibleSize;
 };

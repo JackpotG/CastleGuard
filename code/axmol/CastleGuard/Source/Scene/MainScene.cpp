@@ -2460,7 +2460,7 @@ void MainScene::initEconomyUI()
     _upgradePanel->setStartRunCallback([this]() { resetGame(); });
     _upgradePanel->setCloseCallback([this]() {
         showCampaignMenu();
-        AXLOGI("[CampaignCity] facility closed");
+        AXLOGI("[Progression][CampaignCity] workshop closed");
     });
     addChild(_upgradePanel, 30);
 
@@ -2484,14 +2484,11 @@ void MainScene::initEconomyUI()
 
     _campaignMenuPanel = ModeHomePanel::create(ModeHomeKind::Campaign);
     _campaignMenuPanel->setStartCallback([this]() { beginCampaignBattle(); });
-    _campaignMenuPanel->setFacilityCallback([this](CityFacility facility) {
+    _campaignMenuPanel->setWorkshopCallback([this]() {
         if (_campaignTransitioning || !isCampaignCityMenuOpen() || _upgradePanel->isVisible()) return;
         // A facility is a modal over the city; hiding the city also resets its camera to the battlefield.
-        const auto section = facility == CityFacility::Academy ? UpgradePanel::Section::Research
-                             : facility == CityFacility::Wallworks ? UpgradePanel::Section::Defense
-                                                                     : UpgradePanel::Section::Weapons;
-        _upgradePanel->openAt(section);
-        AXLOGI("[CampaignCity] facility opened: kind={}", static_cast<int>(facility));
+        _upgradePanel->openAt(UpgradePanel::Section::Attributes);
+        AXLOGI("[Progression][CampaignCity] workshop opened");
     });
     _worldRoot->addChild(_campaignMenuPanel, 0);
 

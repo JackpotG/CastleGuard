@@ -53,7 +53,6 @@ class ModeSelectPanel;
 class ModeHomePanel;
 class DevelopmentMenuPanel;
 enum class DevelopmentMenuEntry;
-enum class CityFacility;
 
 // 调试内容开关（CMake 选项 -DCG_DEBUG_TOOLS=ON/OFF 注入）：
 // 1 = 开发版（调试按钮、ImGui 开发者工具、桌面调试键都可用）；

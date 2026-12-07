@@ -3,6 +3,7 @@
 - For every CastleGuard task, use the installed `castleguard-project-management` skill. The repository source at `tools/codex-skills/castleguard-project-management/SKILL.md` is authoritative if the local installation is absent or out of date.
 - Read `docs/00-项目状态与任务索引.md` first. It is the only authority for the current task and task ordering; `docs/03-第一阶段-Cocos开发清单.md` holds the matching detailed checklist.
 - Give each class and method one coherent reason to change. Move related state and behavior together behind an intentional API.
+- 已经确认的 UI 组件必须保留为可独立创建、布局和显示的代码组件；调整主城摆放或合并入口时，只移除场景实例，不删除旧样式。建筑组件入口见 `Source/UI/CityBuildingView`（游戏工程内），复用说明见 `docs/11-代码职责划分.md`。
 - For a comprehensive structural refactor, inventory responsibilities, complete the named boundaries, verify them, and explicitly report anything unfinished.
 
 # CastleGuard —— 项目指令（迁移自 Kimi Chat 项目）
