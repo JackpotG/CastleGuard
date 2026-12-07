@@ -55,7 +55,7 @@ PurchaseResult ProgressionModel::purchaseUpgrade(EconomyModel& economy,
     }
 
     const int level = upgradeLevel(definition.id);
-    if (level >= definition.maxLevel())
+    if (!definition.canUpgrade(level))
     {
         result.status = PurchaseStatus::MaxLevel;
         return result;
@@ -67,7 +67,7 @@ PurchaseResult ProgressionModel::purchaseUpgrade(EconomyModel& economy,
         return result;
     }
 
-    result.cost = definition.costs[level];
+    result.cost = definition.costAtLevel(level);
     const bool paid = definition.currency == Currency::Coins ? economy.spendCoins(result.cost)
                                                               : economy.spendCrystals(result.cost);
     if (!paid)
@@ -123,7 +123,7 @@ bool ProgressionModel::grantUpgradeLevel(const UpgradeDefinition& definition)
         return false;
     }
     const int level = upgradeLevel(definition.id);
-    if (level >= definition.maxLevel() || !meetsUpgradePrerequisite(definition))
+    if (!definition.canUpgrade(level) || !meetsUpgradePrerequisite(definition))
     {
         return false;
     }

@@ -137,9 +137,18 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
                 throw std::runtime_error("invalid or duplicate node id");
             node.name = text(item, "name");
             node.description = text(item, "description");
+            node.icon = item.HasMember("icon") ? text(item, "icon") : "";
+            if (!node.icon.empty() && !std::regex_match(node.icon, std::regex("[a-z][a-z0-9_]{0,63}")))
+                throw std::runtime_error("invalid icon id");
             const auto currency = text(item, "currency");
             if (currency != "coins" && currency != "crystals") throw std::runtime_error("invalid currency");
             node.currency = currency == "coins" ? Currency::Coins : Currency::Crystals;
+            const auto mode = item.HasMember("levelMode") ? text(item, "levelMode") : "finite";
+            if (mode != "finite" && mode != "infinite") throw std::runtime_error("invalid level mode");
+            node.levelMode = mode == "infinite" ? UpgradeLevelMode::Infinite : UpgradeLevelMode::Finite;
+            if (node.isInfinite() && !item.HasMember("costIncrement"))
+                throw std::runtime_error("infinite node requires cost increment");
+            node.costIncrement = integer(item, "costIncrement", 0);
             if (!item.HasMember("costs") || !item["costs"].IsArray()) throw std::runtime_error("invalid costs");
             for (const auto& cost : item["costs"].GetArray())
             {
@@ -161,11 +170,24 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
                         if (!number.IsNumber()) throw std::runtime_error("invalid effect number");
                         effect.values.push_back(number.GetFloat());
                     }
+                    if (node.isInfinite() && !value.HasMember("growth"))
+                        throw std::runtime_error("infinite effect requires growth");
+                    if (value.HasMember("growth"))
+                    {
+                        const auto& growth = value["growth"];
+                        if (!growth.IsObject() || !growth.HasMember("value") || !growth["value"].IsNumber())
+                            throw std::runtime_error("invalid effect growth");
+                        const auto type = text(growth, "type");
+                        if (type != "linear" && type != "exponential") throw std::runtime_error("invalid growth type");
+                        effect.growth = {type == "linear" ? UpgradeGrowthType::Linear : UpgradeGrowthType::Exponential,
+                            growth["value"].GetFloat()};
+                    }
                     node.effects.push_back(std::move(effect));
                 }
             }
             else
             {
+                if (node.isInfinite()) throw std::runtime_error("infinite nodes require explicit effects");
                 UpgradeEffect effect{node.key, "set", {}};
                 if (!item.HasMember("values") || !item["values"].IsArray()) throw std::runtime_error("missing effects");
                 for (const auto& value : item["values"].GetArray())
@@ -288,7 +310,7 @@ float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vec
     bool activeReflection = false;
     for (const auto& node : upgrades)
     {
-        const int level = std::clamp(progression.upgradeLevel(node.id), 0, node.maxLevel());
+        const int level = node.clampLevel(progression.upgradeLevel(node.id));
         if (isReflectionAttribute(attribute.key))
         {
             if (!node.abilities.hasReflection() || level == 0) continue;
@@ -297,7 +319,7 @@ float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vec
         for (const auto& effect : node.effects)
         {
             if (effect.attribute != attribute.key) continue;
-            const double value = effect.values[level];
+            const double value = node.effectValueAtLevel(effect, level);
             if (effect.operation == "set") base = value;
             else if (effect.operation == "add") addition += value;
             else if (effect.operation == "multiply") logMultiplier += std::log(value);

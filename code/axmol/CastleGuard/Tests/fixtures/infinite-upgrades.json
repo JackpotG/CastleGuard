@@ -1,0 +1,22 @@
+{
+  "upgrades": [
+    {
+      "id": "training", "name": "无限训练", "description": "测试无限成长",
+      "track": "bow", "treeRow": 0, "treeX": 0.5, "prerequisites": [],
+      "currency": "coins", "levelMode": "infinite", "costIncrement": 5,
+      "costs": [5, 10],
+      "effects": [
+        {"attribute": "arrow_damage", "operation": "add", "values": [0, 2, 4], "growth": {"type": "linear", "value": 2}},
+        {"attribute": "fire_rate", "operation": "multiply", "values": [1, 0.9, 0.8], "growth": {"type": "exponential", "value": 0.9}}
+      ]
+    },
+    {
+      "id": "specialization", "name": "有限专精", "description": "测试高等级前置",
+      "track": "bow", "treeRow": 1, "treeX": 0.5,
+      "prerequisites": [{"id": "training", "level": 100}],
+      "currency": "crystals", "costs": [3],
+      "effects": [{"attribute": "wall_health", "operation": "add", "values": [0, 20]}]
+    }
+  ],
+  "skills": []
+}

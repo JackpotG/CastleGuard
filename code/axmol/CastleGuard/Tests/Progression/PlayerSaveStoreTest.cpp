@@ -40,6 +40,24 @@ std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> skillDefinition
 
 TEST_SUITE("PlayerSaveStore")
 {
+    TEST_CASE("infinite levels roundtrip beyond the table and finite mode clamps the same save")
+    {
+        MemoryStorage storage;
+        UpgradeDefinition upgrade;
+        upgrade.key = "training";
+        upgrade.costs = {5,10};
+        upgrade.levelMode = UpgradeLevelMode::Infinite;
+        PlayerSaveStore store(storage);
+        PlayerSaveSnapshot saved;
+        saved.upgradeLevels = {1250};
+        store.save(saved, {upgrade}, skillDefinitions());
+        CHECK_EQ(store.load({upgrade}, skillDefinitions()).upgradeLevels[0], 1250);
+        upgrade.levelMode = UpgradeLevelMode::Finite;
+        CHECK_EQ(store.load({upgrade}, skillDefinitions()).upgradeLevels[0], 2);
+        storage.values["cg.save.upgrade.training"] = -3;
+        upgrade.levelMode = UpgradeLevelMode::Infinite;
+        CHECK_EQ(store.load({upgrade}, skillDefinitions()).upgradeLevels[0], 0);
+    }
     TEST_CASE("older saves keep earned rewards and clamp upgrade levels")
     {
         MemoryStorage storage;

@@ -16,6 +16,7 @@ public:
 private:
     Kind _kind = Kind::Armory;
     ax::DrawNode* _art = nullptr;
+    ax::DrawNode* _foregroundArt = nullptr;
     ax::ui::Text* _title = nullptr;
     ax::ui::Text* _detail = nullptr;
 };

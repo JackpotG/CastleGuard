@@ -43,6 +43,7 @@ STATIC_FILES = {
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/upgrade-editor.js": ("upgrade-editor.js", "text/javascript; charset=utf-8"),
+    "/progression-icons.js": ("progression-icons.js", "text/javascript; charset=utf-8"),
     "/combat-abilities.js": ("combat-abilities.js", "text/javascript; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/preview-model.js": ("preview-model.js", "text/javascript; charset=utf-8"),
@@ -192,6 +193,10 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 return
             if self.path == "/api/attributes":
                 path = project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json"
+                self.send_json(200, {"data": json.loads(path.read_text(encoding="utf-8"))})
+                return
+            if self.path == "/api/icons":
+                path = project_root / "code/axmol/CastleGuard/Content/config/progression-icons.json"
                 self.send_json(200, {"data": json.loads(path.read_text(encoding="utf-8"))})
                 return
             if self.path == "/api/monster-speeds":

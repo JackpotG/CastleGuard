@@ -1,6 +1,8 @@
 #include "UI/SkillHud.h"
 
 #include "UI/BattleHudLayout.h"
+#include "UI/ProgressionIcons.h"
+#include "Progression/GameData.h"
 
 #include <cmath>
 
@@ -35,63 +37,22 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
             const Vec2 dir(cosf(angle), sinf(angle));
             bg->drawLine(c + dir * (s * 0.36f), c + dir * (s * 0.42f), rune, 2.0f);
         }
-        switch (i)
-        {
-        case 0:  // 火球：橙红实心圆 + 三簇火苗
-        {
-            const Color4F fire(0.95f, 0.42f, 0.10f, 1.0f);
-            bg->drawSolidCircle(c, 15.0f, 0.0f, 16, fire);
-            bg->drawSolidCircle(c, 7.0f, 0.0f, 12, Color4F(1.0f, 0.85f, 0.35f, 1.0f));
-            for (int k = -1; k <= 1; ++k)
-            {
-                bg->drawSolidTriangle(c + Vec2(k * 10.0f - 4, 14), c + Vec2(k * 10.0f + 4, 14),
-                                      c + Vec2(k * 12.0f, 26), fire, fire);
-            }
-            break;
-        }
-        case 1:  // 冰冻：冰蓝圆环 + 雪花（三条交叉线）
-        {
-            const Color4F ice(0.40f, 0.78f, 1.0f, 1.0f);
-            bg->drawCircle(c, 15.0f, 0.0f, 20, false, ice, 3.0f);
-            for (int k = 0; k < 3; ++k)
-            {
-                const float a = k * 1.0472f;  // 60° 间隔
-                Vec2 d(cosf(a) * 13.0f, sinf(a) * 13.0f);
-                bg->drawLine(c - d, c + d, ice, 3.0f);
-            }
-            break;
-        }
-        case 2:  // 箭雨：三支并排向下的小箭
-        {
-            const Color4F gold(0.92f, 0.80f, 0.35f, 1.0f);
-            for (int k = -1; k <= 1; ++k)
-            {
-                const float x = c.x + k * 12.0f;
-                bg->drawSolidRect(Vec2(x - 1.5f, c.y - 6), Vec2(x + 1.5f, c.y + 12), gold);
-                bg->drawSolidTriangle(Vec2(x - 5, c.y - 6), Vec2(x + 5, c.y - 6),
-                                      Vec2(x, c.y - 16), gold, gold);
-            }
-            break;
-        }
-        default:  // 闪电：黄色锯齿闪电形
-        {
-            const Color4F bolt(1.0f, 0.88f, 0.20f, 1.0f);
-            bg->drawSolidTriangle(c + Vec2(-4, 18), c + Vec2(10, 18), c + Vec2(2, 2), bolt, bolt);
-            bg->drawSolidTriangle(c + Vec2(-8, 4), c + Vec2(4, 4), c + Vec2(-2, -16), bolt, bolt);
-            break;
-        }
-        }
+        auto* glyph = DrawNode::create();
+        glyph->setPosition(c);
+        const auto& skill = GameData::getInstance().skillDefinition(static_cast<SkillId>(i));
+        ProgressionIcons::draw(glyph, skill.icon, skill.key, "", s * .32f);
+        btn->addChild(glyph, 1);
         btn->addChild(bg, 0);
 
         // 阵纹的锁定和冷却状态每帧重画。
         auto shade = DrawNode::create();
-        btn->addChild(shade, 1);
+        btn->addChild(shade, 2);
         _cooldownShades[i] = shade;
 
         // 冷却剩余秒数（居中，冷却时才显示）
         auto cdLabel = Label::createWithSystemFont("", "Arial", 22);
         cdLabel->setPosition(Vec2(s * 0.5f, s * 0.5f));
-        btn->addChild(cdLabel, 2);
+        btn->addChild(cdLabel, 3);
         _cooldownLabels[i] = cdLabel;
 
         uiRoot->addChild(btn, 6);

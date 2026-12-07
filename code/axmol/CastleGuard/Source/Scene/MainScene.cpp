@@ -1010,9 +1010,10 @@ void MainScene::drawSandboxTab()
     for (size_t i = 0; i < _sandboxDraft.upgradeLevels.size(); ++i)
     {
         const auto id      = static_cast<UpgradeId>(i);
-        const int maxLevel = data.upgradeDefinition(id).maxLevel();
-        const std::string label = data.upgradeDefinition(id).name + "进度##" + data.upgradeDefinition(id).key;
-        ImGui::SliderInt(label.c_str(), &_sandboxDraft.upgradeLevels[i], 0, maxLevel);
+        const auto& definition = data.upgradeDefinition(id);
+        const std::string label = definition.name + "进度##" + definition.key;
+        if (definition.isInfinite()) ImGui::InputInt(label.c_str(), &_sandboxDraft.upgradeLevels[i]);
+        else ImGui::SliderInt(label.c_str(), &_sandboxDraft.upgradeLevels[i], 0, definition.maxLevel());
     }
 
     const char* skillNames[] = {"解锁火球", "解锁冰冻", "解锁箭雨", "解锁闪电"};
@@ -1030,7 +1031,7 @@ void MainScene::drawSandboxTab()
         _sandboxDraft.highestRewardedStage = _sandboxDraft.highestClearedStage;
         for (size_t i = 0; i < _sandboxDraft.upgradeLevels.size(); ++i)
         {
-            _sandboxDraft.upgradeLevels[i] = data.upgradeDefinition(static_cast<UpgradeId>(i)).maxLevel();
+            _sandboxDraft.upgradeLevels[i] = data.upgradeDefinition(static_cast<UpgradeId>(i)).configuredLevels();
         }
         _sandboxDraft.skillUnlocked.fill(true);
     }

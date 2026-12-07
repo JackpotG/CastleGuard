@@ -341,8 +341,7 @@ void GameData::debugApplyPlayerData(const DebugPlayerData& data)
     for (size_t i = 0; i < std::min(data.upgradeLevels.size(), _upgrades.size()); ++i)
     {
         const auto id         = static_cast<UpgradeId>(i);
-        const int maxLevel    = upgradeDefinition(id).maxLevel();
-        const int safeLevel   = std::clamp(data.upgradeLevels[i], 0, maxLevel);
+        const int safeLevel   = upgradeDefinition(id).clampLevel(data.upgradeLevels[i]);
         _progression.setUpgradeLevel(id, safeLevel);
     }
     for (size_t i = 0; i < data.skillUnlocked.size(); ++i)

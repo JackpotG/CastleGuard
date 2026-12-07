@@ -7,6 +7,37 @@ const root = '../../code/axmol/CastleGuard/Content/config/';
 const data = () => normalize(JSON.parse(fs.readFileSync(new URL(root + 'upgrades.json', `file://${__filename}`))));
 const attributes = JSON.parse(fs.readFileSync(new URL(root + 'upgrade-attributes.json', `file://${__filename}`))).attributes;
 
+test('infinite fixture roundtrips mixed modes and permits high parent thresholds', () => {
+  const draft = normalize(JSON.parse(fs.readFileSync(new URL(root + '../../Tests/fixtures/infinite-upgrades.json', `file://${__filename}`))));
+  assert.equal(validate(draft, attributes), '');
+  assert.deepEqual(normalize(JSON.parse(JSON.stringify(draft))), draft);
+  const parent = draft.upgrades[0];
+  parent.levelMode = 'finite';
+  assert.match(validate(draft, attributes), /前置/);
+  parent.levelMode = 'infinite';
+  parent.costIncrement = -1; assert.match(validate(draft, attributes), /费用/);
+  parent.costIncrement = 5;
+  parent.effects[1].growth = {type:'linear',value:-.1}; assert.match(validate(draft, attributes), /成长/);
+  parent.effects[1].growth = {type:'exponential',value:0}; assert.match(validate(draft, attributes), /成长/);
+  delete parent.effects[1].growth; assert.match(validate(draft, attributes), /缺少/);
+});
+
+test('switching modes preserves tables and prepares each new effect', () => {
+  const editor = require('./upgrade-editor.js');
+  const node = data().upgrades[0];
+  const original = structuredClone(node);
+  editor.setLevelMode(node, 'infinite');
+  assert.deepEqual(node.costs, original.costs);
+  assert.deepEqual(node.effects[0].values, original.effects[0].values);
+  assert.deepEqual(node.effects[0].growth, {type:'linear',value:0});
+  node.effects.push({attribute:'wall_health',operation:'add',values:node.effects[0].values.map(() => 0)});
+  editor.prepareInfinite(node);
+  assert.deepEqual(node.effects[1].growth, {type:'linear',value:0});
+  editor.setLevelMode(node, 'finite');
+  assert.deepEqual(node.costs, original.costs);
+  assert.equal(node.levelMode, 'finite');
+});
+
 test('existing catalog migrates to explicit effects without changing values', () => {
   const draft = data();
   assert.equal(validate(draft, attributes), '');

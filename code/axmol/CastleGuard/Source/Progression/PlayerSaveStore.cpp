@@ -114,7 +114,7 @@ PlayerSaveSnapshot PlayerSaveStore::load(
     {
         const auto key = upgradeStorageKey(definition.key);
         const int stored = version >= 2 ? _storage.read(key.c_str(), 0) : 0;
-        snapshot.upgradeLevels.push_back(std::clamp(stored, 0, definition.maxLevel()));
+        snapshot.upgradeLevels.push_back(definition.clampLevel(stored));
     }
     for (const auto& definition : skills)
     {

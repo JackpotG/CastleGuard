@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -46,11 +47,21 @@ enum class SkillId
     Count,
 };
 
+enum class UpgradeLevelMode { Finite, Infinite };
+enum class UpgradeGrowthType { Linear, Exponential };
+
+struct UpgradeGrowth
+{
+    UpgradeGrowthType type = UpgradeGrowthType::Linear;
+    float value = 0;
+};
+
 struct UpgradeEffect
 {
     std::string attribute;
     std::string operation = "add";
     std::vector<float> values;
+    UpgradeGrowth growth; // 无限模式超过逐级表后，以末级为起点延伸。
 };
 
 struct UpgradeAttribute
@@ -87,8 +98,18 @@ struct UpgradeDefinition
     int unlockStage = 0;
     std::vector<UpgradeRequirement> prerequisites; // 所有前置同时满足；空时兼容旧单前置字段
     CombatAbilities abilities;  // 声明该节点可授予的能力；参数由 effects 随等级成长。
+    UpgradeLevelMode levelMode = UpgradeLevelMode::Finite;
+    int costIncrement = 0;
+    std::string icon; // 可选表现资源 ID；不参与成长或战斗计算。
 
-    int maxLevel() const { return static_cast<int>(costs.size()); }
+    bool isInfinite() const { return levelMode == UpgradeLevelMode::Infinite; }
+    int configuredLevels() const { return static_cast<int>(costs.size()); }
+    // 无限节点只有存档整数的表示边界，没有配表等级上限。
+    int maxLevel() const { return isInfinite() ? std::numeric_limits<int>::max() : configuredLevels(); }
+    int clampLevel(int level) const;
+    bool canUpgrade(int level) const;
+    int costAtLevel(int level) const;
+    float effectValueAtLevel(const UpgradeEffect& effect, int level) const;
 };
 
 struct SkillDefinition
@@ -104,6 +125,7 @@ struct SkillDefinition
     float treeX          = 0.5f;  // 研究树横向位置，0..1
     SkillId prerequisite = SkillId::Count;
     std::vector<SkillId> prerequisites;
+    std::string icon;
 };
 
 std::vector<UpgradeRequirement> upgradeRequirements(const UpgradeDefinition& definition);

@@ -26,6 +26,8 @@ class ConfigEditorServerTest(unittest.TestCase):
                                              {"upgrades": [], "skills": []}), encoding="utf-8")
         schema = Path("code/axmol/CastleGuard/Content/config/upgrade-attributes.json")
         (self.root / schema).write_bytes((PROJECT_ROOT / schema).read_bytes())
+        icons = Path("code/axmol/CastleGuard/Content/config/progression-icons.json")
+        (self.root / icons).write_bytes((PROJECT_ROOT / icons).read_bytes())
         self.launcher = Mock()
         self.launcher.launch.return_value = {"message": "游戏正在打开"}
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.root, self.launcher))
@@ -113,6 +115,13 @@ class ConfigEditorServerTest(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertIn("javascript", response.headers["Content-Type"])
             self.assertIn(b"TreePosition", response.read())
+
+    def test_shared_icon_catalog_and_renderer_are_served(self):
+        status, result = self.request("/api/icons")
+        self.assertEqual(status, 200)
+        self.assertTrue(any(icon["id"] == "ice_age" for icon in result["data"]["icons"]))
+        with urlopen(self.url + "/progression-icons.js") as response:
+            self.assertIn(b"ProgressionIconLibrary", response.read())
 
     def test_shared_connection_router_is_served(self):
         for asset, marker in [("tree-routing.js", b"TreeRouting"),

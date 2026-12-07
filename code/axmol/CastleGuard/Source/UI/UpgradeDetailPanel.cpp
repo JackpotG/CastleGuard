@@ -141,13 +141,14 @@ DetailContent upgradeContent(UpgradeId id)
 {
     const auto& data = GameData::getInstance();
     const auto& definition = data.upgradeDefinition(id);
-    const int level = std::clamp(data.upgradeLevel(id), 0, definition.maxLevel());
+    const int level = definition.clampLevel(data.upgradeLevel(id));
     DetailContent content;
-    content.complete = level >= definition.maxLevel();
+    content.complete = !definition.canUpgrade(level);
     content.ready = !content.complete && data.upgradePrerequisiteMet(id);
-    content.cost = content.complete ? 0 : definition.costs[level];
+    content.cost = definition.costAtLevel(level);
     content.currency = definition.currency;
-    content.title = definition.name + StringUtils::format("   %d / %d", level, definition.maxLevel());
+    content.title = definition.name + (definition.isInfinite() ? StringUtils::format("   %d / ∞", level)
+        : StringUtils::format("   %d / %d", level, definition.maxLevel()));
     content.current = "当前\n" + UpgradeVisuals::valueText(definition, level);
     content.next = content.complete ? "" : "下一级\n" + UpgradeVisuals::valueText(definition, level + 1);
     if (definition.unlockStage > 0)

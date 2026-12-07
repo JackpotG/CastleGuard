@@ -422,10 +422,10 @@ void UpgradePanel::refreshUpgradeNode(TreeNodeView& node)
     const auto& data = GameData::getInstance();
     const auto id = static_cast<UpgradeId>(node.id);
     const auto& definition = data.upgradeDefinition(id);
-    const int level = std::min(data.upgradeLevel(id), definition.maxLevel());
+    const int level = definition.clampLevel(data.upgradeLevel(id));
     node.title->setString(definition.name);
-    node.level->setString(std::to_string(level));
-    if (level >= definition.maxLevel())
+    node.level->setString(definition.isInfinite() ? "∞" : std::to_string(level));
+    if (!definition.canUpgrade(level))
     {
         drawNode(node, NodeState::Completed);
     }
@@ -436,7 +436,7 @@ void UpgradePanel::refreshUpgradeNode(TreeNodeView& node)
     else
     {
         const bool coins = definition.currency == Currency::Coins;
-        const int cost = definition.costs[level];
+        const int cost = definition.costAtLevel(level);
         const bool affordable = (coins ? data.economy().totalCoins() : data.economy().totalCrystals()) >= cost;
         drawNode(node, NodeState::Available, affordable);
     }

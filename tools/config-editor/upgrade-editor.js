@@ -24,6 +24,14 @@ const UpgradeEditor = (() => {
   const validId = (id) => /^[a-z][a-z0-9_]{0,63}$/.test(id);
   const termAt = (name, index) => sortedTerms.find((term) => name.startsWith(term, index));
   const separator = (character) => /^[\s_\-·，。、：:（）()]$/u.test(character);
+  function prepareInfinite(node) {
+    node.costIncrement ??= 0;
+    for (const effect of node.effects) effect.growth ??= {type: "linear", value: 0};
+  }
+  function setLevelMode(node, mode) {
+    node.levelMode = mode;
+    if (mode === "infinite") prepareInfinite(node);
+  }
   function requirements(node) {
     return node.prerequisites ?? (node.requires ? [{id: node.requires, level: node.requiredLevel ?? 1}] : []);
   }
@@ -70,8 +78,11 @@ const UpgradeEditor = (() => {
       placed.push(node);
     }
   }
-  function validate(data, attributes, abilities) {
+  function validate(data, attributes, abilities, icons) {
     if (data.upgrades.length > 4096) return "升级节点数量过多";
+    for (const node of [...data.upgrades, ...data.skills])
+      if (node.icon !== undefined && (typeof node.icon !== "string" || !validId(node.icon) ||
+          (icons && !icons.some((icon) => icon.id === node.icon)))) return `${node.id} 的图标无效`;
     const ids = new Set();
     const setters = new Set();
     for (const node of data.upgrades) {
@@ -80,11 +91,23 @@ const UpgradeEditor = (() => {
       if (!node.name?.trim() || !node.description?.trim() || !["coins", "crystals"].includes(node.currency) ||
           !node.costs?.length || node.costs.length > 50 || !node.costs.every((v) => Number.isInteger(v) && v > 0 && v <= 2147483647))
         return `${node.id} 的名称、说明、货币或价格无效`;
+      if (!["finite", "infinite"].includes(node.levelMode ?? "finite")) return `${node.id} 的升级模式无效`;
+      if ((node.levelMode === "infinite" || node.costIncrement !== undefined) &&
+          (!Number.isInteger(node.costIncrement) || node.costIncrement < 0 || node.costIncrement > 2147483647))
+        return `${node.id} 的每级费用增量须为非负整数`;
       if (!Number.isInteger(node.unlockStage ?? 0) || (node.unlockStage ?? 0) < 0 || (node.unlockStage ?? 0) > 2147483647) return "解锁关卡须为非负整数";
       const abilityError = abilityEditor.validateNode(node, abilities);
       if (abilityError) return `${node.id}：${abilityError}`;
       if (!node.effects?.length) return "每个节点至少需要一个效果";
       for (const effect of node.effects) {
+        if (node.levelMode === "infinite" && !effect.growth) return `${node.id} 的无限效果缺少成长配置`;
+        if (effect.growth) {
+          const {type, value} = effect.growth;
+          if (!["linear", "exponential"].includes(type) || !Number.isFinite(value) || Math.abs(value) > 99999 ||
+              (type === "exponential" && value <= 0) ||
+              (node.levelMode === "infinite" && type === "linear" && effect.operation === "multiply" && value < 0))
+            return `${node.id} 的无限效果成长无效；递减倍率请使用正数倍乘`;
+        }
         const attribute = attributes.find((item) => item.id === effect.attribute);
         if (!attribute || !["set", "add", "multiply"].includes(effect.operation) ||
             effect.values?.length !== node.costs.length + 1 || effect.values.some((v) => !Number.isFinite(v) || Math.abs(v) > 99999 ||
@@ -105,7 +128,8 @@ const UpgradeEditor = (() => {
       for (const requirement of parents) {
         const parent = data.upgrades.find((item) => item.id === requirement?.id);
         if (!parent || parent === node || seen.has(parent.id) || !Number.isInteger(requirement.level) ||
-            requirement.level < 1 || requirement.level > parent.costs.length || (parent.track || "defense") !== track)
+            requirement.level < 1 || requirement.level > 2147483647 ||
+            (parent.levelMode !== "infinite" && requirement.level > parent.costs.length) || (parent.track || "defense") !== track)
           return `${node.id} 的前置节点或等级无效（不可重复）`;
         seen.add(parent.id);
       }
@@ -195,6 +219,7 @@ const UpgradeEditor = (() => {
     node.id = id;
     return true;
   }
-  return {normalize, validate, validateLayout, create, requirements, suggestId, normalizeId, renameId, layout};
+  return {normalize, validate, validateLayout, create, requirements, suggestId, normalizeId, renameId, layout,
+    setLevelMode, prepareInfinite};
 })();
 if (typeof module !== "undefined") module.exports = UpgradeEditor;

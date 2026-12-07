@@ -33,6 +33,38 @@ const char* customCatalog = R"({"upgrades":[
 
 TEST_SUITE("UpgradeCatalog")
 {
+    TEST_CASE("optional icons preserve finite upgrade and spell behavior")
+    {
+        std::vector<UpgradeDefinition> nodes;
+        REQUIRE(parseUpgradeCatalog(customCatalog, nodes));
+        CHECK_FALSE(nodes[0].isInfinite());
+        CHECK_EQ(nodes[0].maxLevel(), 2);
+        CHECK(nodes[0].icon.empty());
+        std::string json = customCatalog;
+        json.insert(json.find("\"name\""), "\"icon\":\"ice_age\",");
+        REQUIRE(parseUpgradeCatalog(json, nodes));
+        CHECK_EQ(nodes[0].icon, "ice_age");
+        ProgressionModel progression;
+        EconomyModel wallet(5);
+        REQUIRE(progression.purchaseUpgrade(wallet, nodes[0]).purchased());
+        CHECK_EQ(evaluateUpgradeAttribute(defaultUpgradeAttributes()[0], nodes, progression), 3);
+        json.replace(json.find("\"ice_age\""), 9, "12");
+        CHECK_FALSE(parseUpgradeCatalog(json, nodes));
+        CHECK_EQ(nodes[0].icon, "ice_age");
+
+        json = sourceConfig("upgrades.json");
+        const auto firstSkill = json.find('{', json.find("\"skills\""));
+        REQUIRE_NE(firstSkill, std::string::npos);
+        json.insert(firstSkill + 1, "\"icon\":\"meteor\",");
+        std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> skills;
+        REQUIRE(parseSkillCatalog(json, skills));
+        CHECK_EQ(skills[0].icon, "meteor");
+        CHECK_EQ(skills[0].key, "fireball");
+        json.replace(json.find("\"meteor\""), 8, "\"bad icon\"");
+        CHECK_FALSE(parseSkillCatalog(json, skills));
+        CHECK_EQ(skills[0].icon, "meteor");
+    }
+
     TEST_CASE("thorn armor purchases evaluate all reflection attributes by stable key")
     {
         std::vector<UpgradeDefinition> nodes;

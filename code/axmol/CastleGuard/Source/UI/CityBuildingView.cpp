@@ -249,6 +249,12 @@ void drawWorkshop(DrawNode* art, const Rect& bounds)
     b.quad(.06f, .11f, .18f, .11f, .16f, .20f, .09f, .20f, iron);
     b.quad(.03f, .20f, .22f, .20f, .25f, .25f, .01f, .25f, iron);
     b.line(.02f, .25f, .24f, .25f, brass, 1.5f);
+}
+
+void drawWorkshopSign(DrawNode* art, const Rect& bounds)
+{
+    const BuildingSketch b{art, bounds};
+    const Color4F brass(.76f, .65f, .39f, 1), iron(.22f, .28f, .28f, 1);
     b.line(.89f, .15f, .89f, .67f, iron, 2);
     const Vec2 shield[] = {b.at(.80f, .62f), b.at(.98f, .62f), b.at(.97f, .43f), b.at(.89f, .36f), b.at(.81f, .43f)};
     art->drawSolidPoly(shield, 5, Color4F(.32f, .43f, .35f, 1));
@@ -276,6 +282,12 @@ bool CityBuildingView::initWithKind(Kind kind)
     _kind = kind;
     _art = DrawNode::create();
     addChild(_art);
+    if (kind == Kind::Workshop)
+    {
+        // DrawNode 会把细线排在填色后绘制；盾旗独立成层，才能遮住屋顶细线。
+        _foregroundArt = DrawNode::create();
+        addChild(_foregroundArt, 1);
+    }
     const char* name = "";
     const char* detail = "";
     switch (kind)
@@ -301,6 +313,7 @@ void CityBuildingView::layout(const Rect& bounds)
     setPosition(bounds.origin);
     setContentSize(bounds.size);
     _art->clear();
+    if (_foregroundArt) _foregroundArt->clear();
     const Rect local(Vec2::ZERO, bounds.size);
     switch (_kind)
     {
@@ -309,7 +322,10 @@ void CityBuildingView::layout(const Rect& bounds)
     case Kind::Wallworks: drawWallworks(_art, local); break;
     case Kind::Cottage: drawCottage(_art, local); break;
     case Kind::TownShop: drawTownShop(_art, local); break;
-    case Kind::Workshop: drawWorkshop(_art, local); break;
+    case Kind::Workshop:
+        drawWorkshop(_art, local);
+        drawWorkshopSign(_foregroundArt, local);
+        break;
     }
     _title->setFontSize(std::min(26.0f, bounds.size.width / 4.4f));
     _detail->setFontSize(std::min(18.0f, bounds.size.width / 4.5f));

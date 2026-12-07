@@ -1,0 +1,573 @@
+{
+  "version": 1,
+  "icons": [
+    {
+      "id": "strength",
+      "name": "力量",
+      "group": "弓箭能力",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Strength",
+      "shapes": [
+        {"type": "polygon", "points": [[-17, 13], [-9, 17], [4, 4], [0, 0]], "tone": "main"},
+        {"type": "line", "points": [[-7.054, -13.909], [9.988, 8.508]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[3.122, 8.201], [13.184, 12.712], [11.529, 1.81]], "tone": "light"},
+        {"type": "line", "points": [[-9.491, -9.845], [-3.326, -9.006], [-2.486, -15.171]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[-17, -14], [-9, -14]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[-13, -18], [-13, -10]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": ["arrow_damage"]
+    },
+    {
+      "id": "agility",
+      "name": "敏捷",
+      "group": "弓箭能力",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Agility",
+      "shapes": [
+        {"type": "line", "points": [[-20, 12], [-5, 12]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[-22, 3], [-7, 3]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[-19, -6], [-8, -6]], "tone": "main", "width": 2.4},
+        {"type": "polygon", "points": [[2, 19], [16, 7], [9, 4], [18, -6], [3, -19], [7, -3], [-2, 1], [6, 7]], "tone": "main"}
+      ],
+      "aliases": ["fire_rate"]
+    },
+    {
+      "id": "power_shot",
+      "name": "强力射击",
+      "group": "弓箭能力",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Power Shot",
+      "shapes": [
+        {"type": "line", "points": [[7.94, -0.0], [-18.3, 0.0]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[-14.2, -4.92], [-23.22, 0.0], [-14.2, 4.92]], "tone": "light"},
+        {"type": "line", "points": [[6.3, -4.1], [2.2, -0.0], [6.3, 4.1]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[7, 17], [16, 9], [11, 3], [19, -4], [13, -13]], "tone": "main", "width": 3},
+        {"type": "line", "points": [[17, 18], [21, 14]], "tone": "light", "width": 2}
+      ],
+      "aliases": ["heavy_strike"]
+    },
+    {
+      "id": "poison_arrow",
+      "name": "毒箭",
+      "group": "弓箭能力",
+      "color": "#85bd69",
+      "highlight": "#d1f8ae",
+      "reference": "Poisoned Arrow",
+      "shapes": [
+        {"type": "line", "points": [[-11.771, -13.573], [2.857, 11.976]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[-4.219, 10.727], [5.6, 16.766], [5.362, 5.241]], "tone": "light"},
+        {"type": "line", "points": [[-14.849, -9.69], [-8.571, -7.984], [-6.865, -14.262]], "tone": "main", "width": 2},
+        {"type": "polygon", "points": [[11, 9], [4, -3], [3, -11], [11, -17], [19, -11], [18, -3]], "tone": "main"},
+        {"type": "circle", "center": [11, -8], "radius": 3, "tone": "light", "fill": true, "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "fatal_blow",
+      "name": "致命一击",
+      "group": "弓箭能力",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Fatal Blow",
+      "shapes": [
+        {"type": "line", "points": [[-22, 0], [-13, 8], [0, 13], [13, 8], [22, 0], [13, -8], [0, -13], [-13, -8], [-22, 0]], "tone": "main", "width": 2.4},
+        {"type": "circle", "center": [0, 0], "radius": 7, "tone": "light", "fill": true, "width": 2},
+        {"type": "line", "points": [[0, -20], [0, -14]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[0, 14], [0, 20]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[-16, 16], [16, -16]], "tone": "light", "width": 2.3}
+      ],
+      "aliases": ["precision"]
+    },
+    {
+      "id": "multiple_arrows",
+      "name": "多重箭",
+      "group": "弓箭能力",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Multiple Arrows",
+      "shapes": [
+        {"type": "line", "points": [[-16.664, -14.744], [-9.767, 9.244]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[-15.342, 6.79], [-8.473, 13.742], [-6.347, 4.203]], "tone": "light"},
+        {"type": "line", "points": [[-19.981, -12.167], [-15.156, -9.496], [-12.485, -14.322]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0.0, -15.3], [0.0, 13.5]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[-5.4, 9.0], [0.0, 18.9], [5.4, 9.0]], "tone": "light"},
+        {"type": "line", "points": [[-4.5, -13.5], [0.0, -9.0], [4.5, -13.5]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[16.664, -14.744], [9.767, 9.244]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[6.347, 4.203], [8.473, 13.742], [15.342, 6.79]], "tone": "light"},
+        {"type": "line", "points": [[12.485, -14.322], [15.156, -9.496], [19.981, -12.167]], "tone": "main", "width": 2}
+      ],
+      "aliases": ["multi_shot"]
+    },
+    {
+      "id": "senior_hunter",
+      "name": "老练猎手",
+      "group": "弓箭能力",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Senior Hunter",
+      "shapes": [
+        {"type": "polygon", "points": [[-13, 18], [13, 18], [11, 2], [0, -7], [-11, 2]], "tone": "main"},
+        {"type": "line", "points": [[-13, 14], [-21, 14], [-20, 4], [-9, -1]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[13, 14], [21, 14], [20, 4], [9, -1]], "tone": "light", "width": 2.4},
+        {"type": "polygon", "points": [[-2, -16], [2, -16], [2, -6], [-2, -6]], "tone": "light"},
+        {"type": "polygon", "points": [[-10, -21], [10, -21], [10, -16], [-10, -16]], "tone": "main"},
+        {"type": "polygon", "points": [[0, 14], [-4, 7], [0, 9], [4, 7]], "tone": "light"}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "mana_research",
+      "name": "法力研究",
+      "group": "法力研究",
+      "color": "#68a9cc",
+      "highlight": "#c8f1ff",
+      "reference": "Mana Research",
+      "shapes": [
+        {"type": "polygon", "points": [[0, 23], [-13, 7], [-11, -12], [0, -21], [11, -12], [13, 7]], "tone": "main"},
+        {"type": "line", "points": [[0, 18], [0, -16]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[-11, 6], [0, -1], [11, 6]], "tone": "light", "width": 2.4},
+        {"type": "circle", "center": [-18, -13], "radius": 2, "tone": "light", "fill": true, "width": 2},
+        {"type": "circle", "center": [18, 15], "radius": 2, "tone": "light", "fill": true, "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "fireball",
+      "name": "火球",
+      "group": "三系法术",
+      "color": "#e99455",
+      "highlight": "#ffe6a0",
+      "reference": "Fire Ball",
+      "shapes": [
+        {"type": "line", "points": [[-21, 18], [-10, 7]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[-22, 8], [-14, 0]], "tone": "main", "width": 2.4},
+        {"type": "polygon", "points": [[3.0, 17.7], [0.4500000000000002, 5.8], [-7.199999999999999, 10.9], [-9.75, -1.0], [-7.199999999999999, -11.2], [3.0, -16.299999999999997], [14.049999999999999, -9.5], [16.6, 0.7], [8.95, 11.75], [8.1, 1.5499999999999998]], "tone": "main"},
+        {"type": "polygon", "points": [[3.85, 4.1], [-1.25, -4.4], [-0.3999999999999999, -10.35], [3.85, -12.9], [8.95, -8.649999999999999], [8.95, -3.55]], "tone": "light"}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "meteor",
+      "name": "陨石",
+      "group": "三系法术",
+      "color": "#e99455",
+      "highlight": "#ffe6a0",
+      "reference": "Meteor",
+      "shapes": [
+        {"type": "polygon", "points": [[-19, 22], [-13, 5], [-3, -6], [9, -15], [19, -5], [9, 7], [1, 12]], "tone": "main"},
+        {"type": "circle", "center": [7, -9], "radius": 11, "tone": "main", "fill": true, "width": 2},
+        {"type": "circle", "center": [7, -9], "radius": 7, "tone": "shadow", "fill": true, "width": 2},
+        {"type": "line", "points": [[-12, 20], [-2, 9]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[-20, 12], [-10, 2]], "tone": "light", "width": 2.4},
+        {"type": "polygon", "points": [[4, -4], [10, -6], [13, -11], [6, -14], [2, -9]], "tone": "light"}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "armageddon",
+      "name": "末日审判",
+      "group": "三系法术",
+      "color": "#e99455",
+      "highlight": "#ffe6a0",
+      "reference": "Armageddon",
+      "shapes": [
+        {"type": "circle", "center": [0, 1], "radius": 20, "tone": "main", "fill": false, "width": 2},
+        {"type": "polygon", "points": [[0.0, 18.04], [-2.46, 6.56], [-9.84, 11.479999999999999], [-12.299999999999999, 0.0], [-9.84, -9.84], [0.0, -14.76], [10.66, -8.2], [13.12, 1.64], [5.739999999999999, 12.299999999999999], [4.92, 2.46]], "tone": "main"},
+        {"type": "polygon", "points": [[0.82, 4.92], [-4.1, -3.28], [-3.28, -9.02], [0.82, -11.479999999999999], [5.739999999999999, -7.38], [5.739999999999999, -2.46]], "tone": "light"},
+        {"type": "line", "points": [[-22, 20], [-15, 10]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[21, 18], [15, 7]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[-20, -18], [-12, -13]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[20, -18], [12, -13]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "glacial_spike",
+      "name": "冰刺",
+      "group": "三系法术",
+      "color": "#68bcdc",
+      "highlight": "#d6f8ff",
+      "reference": "Glacial Spike",
+      "shapes": [
+        {"type": "polygon", "points": [[-10, -17], [-8, 11], [0, 24], [8, 11], [10, -17]], "tone": "main"},
+        {"type": "polygon", "points": [[0, 24], [0, -17], [10, -17], [8, 11]], "tone": "light"},
+        {"type": "polygon", "points": [[-22, -17], [-18, -1], [-12, 7], [-10, -17]], "tone": "main"},
+        {"type": "polygon", "points": [[11, -17], [15, 7], [20, 0], [23, -17]], "tone": "light"},
+        {"type": "line", "points": [[-22, -21], [22, -21]], "tone": "light", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "frost_nova",
+      "name": "冰霜新星",
+      "group": "三系法术",
+      "color": "#68bcdc",
+      "highlight": "#d6f8ff",
+      "reference": "Frost Nova",
+      "shapes": [
+        {"type": "circle", "center": [0, 0], "radius": 21, "tone": "main", "fill": false, "width": 2},
+        {"type": "line", "points": [[0, 0], [16.72, 0.0]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[10.56, 3.52], [7.04, 0.0], [10.56, -3.52]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0, 0], [8.360000000000001, 14.479944751275813]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[2.2315905786787775, 10.905228263963673], [3.520000000000001, 6.096818842642448], [8.328409421321226, 7.385228263963673]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0, 0], [-8.359999999999996, 14.479944751275815]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-8.328409421321224, 7.385228263963673], [-3.5199999999999987, 6.096818842642448], [-2.2315905786787744, 10.905228263963673]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0, 0], [-16.72, 2.0476094481743746e-15]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-10.56, -3.5199999999999987], [-7.04, 8.621513465997366e-16], [-10.56, 3.520000000000002]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0, 0], [-8.360000000000007, -14.47994475127581]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-2.2315905786787815, -10.905228263963672], [-3.520000000000003, -6.096818842642446], [-8.328409421321227, -7.3852282639636675]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0, 0], [8.360000000000001, -14.479944751275813]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[8.328409421321226, -7.385228263963673], [3.520000000000001, -6.096818842642448], [2.2315905786787775, -10.905228263963673]], "tone": "main", "width": 2},
+        {"type": "circle", "center": [0, 0], "radius": 4, "tone": "light", "fill": true, "width": 2}
+      ],
+      "aliases": ["freeze"]
+    },
+    {
+      "id": "ice_age",
+      "name": "冰河世纪",
+      "group": "三系法术",
+      "color": "#68bcdc",
+      "highlight": "#d6f8ff",
+      "reference": "Ice Age",
+      "shapes": [
+        {"type": "polygon", "points": [[-24, -12], [-12, 8], [-6, -1], [4, 21], [24, -12]], "tone": "main"},
+        {"type": "polygon", "points": [[4, 21], [-2, 7], [6, 10], [12, 2]], "tone": "light"},
+        {"type": "line", "points": [[-22, -17], [22, -17]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[-13, -22], [12, -22]], "tone": "main", "width": 2.4},
+        {"type": "circle", "center": [-19, 17], "radius": 2, "tone": "light", "fill": true, "width": 2},
+        {"type": "circle", "center": [20, 17], "radius": 2, "tone": "light", "fill": true, "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "lightning_strike",
+      "name": "闪电击",
+      "group": "三系法术",
+      "color": "#b4a1e8",
+      "highlight": "#f8e6a1",
+      "reference": "Lightning Strike",
+      "shapes": [
+        {"type": "polygon", "points": [[3, 23], [-14, -2], [-2, -2], [-7, -23], [16, 5], [4, 5]], "tone": "light"},
+        {"type": "line", "points": [[-21, -18], [-12, -12]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[15, 18], [22, 21]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": ["lightning"]
+    },
+    {
+      "id": "thunder_storm",
+      "name": "雷暴",
+      "group": "三系法术",
+      "color": "#b4a1e8",
+      "highlight": "#f8e6a1",
+      "reference": "Thunder Storm",
+      "shapes": [
+        {"type": "circle", "center": [-12, 10], "radius": 8, "tone": "main", "fill": true, "width": 2},
+        {"type": "circle", "center": [-1, 15], "radius": 11, "tone": "main", "fill": true, "width": 2},
+        {"type": "circle", "center": [12, 10], "radius": 9, "tone": "main", "fill": true, "width": 2},
+        {"type": "polygon", "points": [[-14, 3], [14, 3], [14, 12], [-14, 12]], "tone": "main"},
+        {"type": "polygon", "points": [[0.71, 4.109999999999999], [-8.98, -10.14], [-2.1399999999999997, -10.14], [-4.99, -22.11], [8.12, -6.15], [1.2799999999999998, -6.15]], "tone": "light"},
+        {"type": "line", "points": [[-18, -6], [-21, -15]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[18, -6], [15, -15]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "ragnarok",
+      "name": "诸神黄昏",
+      "group": "三系法术",
+      "color": "#b4a1e8",
+      "highlight": "#f8e6a1",
+      "reference": "Ragnarok",
+      "shapes": [
+        {"type": "circle", "center": [0, 0], "radius": 21, "tone": "main", "fill": false, "width": 2},
+        {"type": "polygon", "points": [[2.52, 19.32], [-11.76, -1.68], [-1.68, -1.68], [-5.88, -19.32], [13.44, 4.2], [3.36, 4.2]], "tone": "light"},
+        {"type": "line", "points": [[-23, 14], [-16, 10]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[22, -14], [15, -10]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[-23, -14], [-15, -10]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[23, 14], [16, 10]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "city_wall",
+      "name": "城墙",
+      "group": "城防设施",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "City Wall",
+      "shapes": [
+        {"type": "polygon", "points": [[-21, -19], [-21, 15], [-14, 15], [-14, 8], [-5, 8], [-5, 18], [5, 18], [5, 8], [14, 8], [14, 15], [21, 15], [21, -19]], "tone": "main"},
+        {"type": "line", "points": [[-21, -3], [21, -3]], "tone": "shadow", "width": 2.4},
+        {"type": "line", "points": [[-10, 6], [-10, -3]], "tone": "shadow", "width": 2.4},
+        {"type": "line", "points": [[10, 6], [10, -3]], "tone": "shadow", "width": 2.4},
+        {"type": "line", "points": [[0, -4], [0, -16]], "tone": "shadow", "width": 2.4},
+        {"type": "line", "points": [[-18, -16], [18, -16]], "tone": "light", "width": 2.4}
+      ],
+      "aliases": ["wall_health"]
+    },
+    {
+      "id": "magic_tower",
+      "name": "魔法塔",
+      "group": "城防设施",
+      "color": "#a795cc",
+      "highlight": "#e6daff",
+      "reference": "Magic Tower",
+      "shapes": [
+        {"type": "polygon", "points": [[-11, -22], [-8, 6], [8, 6], [11, -22]], "tone": "main"},
+        {"type": "polygon", "points": [[-16, 7], [0, 22], [16, 7]], "tone": "light"},
+        {"type": "polygon", "points": [[-15, 3], [15, 3], [15, 8], [-15, 8]], "tone": "main"},
+        {"type": "polygon", "points": [[-15, -23], [15, -23], [15, -19], [-15, -19]], "tone": "main"},
+        {"type": "polygon", "points": [[0, 15], [-4, 8], [0, 4], [4, 8]], "tone": "shadow"},
+        {"type": "polygon", "points": [[-3, -9], [3, -9], [3, -1], [-3, -1]], "tone": "shadow"}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "magic_power",
+      "name": "魔法威力",
+      "group": "城防设施",
+      "color": "#a795cc",
+      "highlight": "#e6daff",
+      "reference": "Magic Power",
+      "shapes": [
+        {"type": "circle", "center": [0, 1], "radius": 12, "tone": "main", "fill": false, "width": 3},
+        {"type": "polygon", "points": [[0, 20], [-8, 1], [0, -11], [8, 1]], "tone": "light"},
+        {"type": "line", "points": [[-21, 18], [-16, 13]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[21, 18], [16, 13]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[-21, -16], [-16, -11]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[21, -16], [16, -11]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "splash",
+      "name": "溅射",
+      "group": "城防设施",
+      "color": "#a795cc",
+      "highlight": "#e6daff",
+      "reference": "Splash",
+      "shapes": [
+        {"type": "circle", "center": [0, 0], "radius": 7, "tone": "light", "fill": true, "width": 2},
+        {"type": "circle", "center": [0, 0], "radius": 16, "tone": "main", "fill": false, "width": 2},
+        {"type": "line", "points": [[19.0, 0.0], [24.0, 0.0]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[13.435028842544403, 13.435028842544401], [16.970562748477143, 16.97056274847714]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[1.1634144591899855e-15, 19.0], [1.4695761589768238e-15, 24.0]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-13.435028842544401, 13.435028842544403], [-16.97056274847714, 16.970562748477143]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-19.0, 2.326828918379971e-15], [-24.0, 2.9391523179536475e-15]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-13.435028842544407, -13.435028842544401], [-16.970562748477143, -16.97056274847714]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-3.4902433775699565e-15, -19.0], [-4.408728476930472e-15, -24.0]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[13.4350288425444, -13.435028842544407], [16.970562748477136, -16.970562748477143]], "tone": "light", "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "lava_moat",
+      "name": "熔岩护城河",
+      "group": "城防设施",
+      "color": "#e99455",
+      "highlight": "#ffe6a0",
+      "reference": "Lava Moat",
+      "shapes": [
+        {"type": "polygon", "points": [[-22, 18], [-15, 18], [-15, -17], [-22, -21]], "tone": "main"},
+        {"type": "polygon", "points": [[22, 18], [15, 18], [15, -17], [22, -21]], "tone": "main"},
+        {"type": "line", "points": [[-11, 15], [-4, 10], [4, 15], [11, 10]], "tone": "light", "width": 3},
+        {"type": "line", "points": [[-11, 2], [-4, -3], [4, 2], [11, -3]], "tone": "main", "width": 3},
+        {"type": "line", "points": [[-11, -11], [-4, -16], [4, -11], [11, -16]], "tone": "light", "width": 3}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "burn",
+      "name": "灼烧",
+      "group": "城防设施",
+      "color": "#e99455",
+      "highlight": "#ffe6a0",
+      "reference": "Burn",
+      "shapes": [
+        {"type": "polygon", "points": [[0.0, 20.9], [-2.8499999999999996, 7.6], [-11.399999999999999, 13.299999999999999], [-14.25, 0.0], [-11.399999999999999, -11.399999999999999], [0.0, -17.099999999999998], [12.35, -9.5], [15.2, 1.9], [6.6499999999999995, 14.25], [5.699999999999999, 2.8499999999999996]], "tone": "main"},
+        {"type": "polygon", "points": [[0.95, 5.699999999999999], [-4.75, -3.8], [-3.8, -10.45], [0.95, -13.299999999999999], [6.6499999999999995, -8.549999999999999], [6.6499999999999995, -2.8499999999999996]], "tone": "light"},
+        {"type": "line", "points": [[-22, -20], [-14, -20]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[14, -20], [22, -20]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "entangling_lava",
+      "name": "缠绕熔岩",
+      "group": "城防设施",
+      "color": "#e99455",
+      "highlight": "#ffe6a0",
+      "reference": "Entangling Lava",
+      "shapes": [
+        {"type": "line", "points": [[-21, -16], [-10, -11], [0, -16], [10, -11], [21, -16]], "tone": "main", "width": 3},
+        {"type": "line", "points": [[-15, -9], [-18, 2], [-9, 12], [-7, 21]], "tone": "light", "width": 3},
+        {"type": "line", "points": [[2, -10], [9, 0], [5, 11], [14, 19]], "tone": "main", "width": 3},
+        {"type": "polygon", "points": [[-19, 0], [-24, 7], [-17, 6]], "tone": "light"},
+        {"type": "polygon", "points": [[7, 6], [15, 9], [13, 1]], "tone": "light"},
+        {"type": "circle", "center": [19, -1], "radius": 2, "tone": "main", "fill": true, "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "wall_armor",
+      "name": "城墙护甲",
+      "group": "扩展属性",
+      "color": "#9bb8bd",
+      "highlight": "#e5f4e5",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[-19, 15], [0, 22], [19, 15], [15, -6], [0, -22], [-15, -6]], "tone": "main"},
+        {"type": "polygon", "points": [[0, 16], [12, 11], [10, -3], [0, -15]], "tone": "light"},
+        {"type": "line", "points": [[-11, 10], [-8, -2], [0, -12]], "tone": "light", "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "thorn_armor",
+      "name": "荆棘护甲",
+      "group": "扩展属性",
+      "color": "#8fb39b",
+      "highlight": "#ddf4cb",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[-14, 13], [0, 19], [14, 13], [11, -5], [0, -19], [-11, -5]], "tone": "main"},
+        {"type": "polygon", "points": [[-14, 9], [-24, 12], [-16, 0]], "tone": "main"},
+        {"type": "polygon", "points": [[14, 9], [24, 12], [16, 0]], "tone": "main"},
+        {"type": "polygon", "points": [[-9, -10], [-17, -20], [-4, -15]], "tone": "main"},
+        {"type": "polygon", "points": [[9, -10], [17, -20], [4, -15]], "tone": "main"},
+        {"type": "line", "points": [[0, 12], [0, -11]], "tone": "light", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "mana_flow",
+      "name": "法力回路",
+      "group": "扩展属性",
+      "color": "#68a9cc",
+      "highlight": "#c8f1ff",
+      "reference": "",
+      "shapes": [
+        {"type": "circle", "center": [0, 0], "radius": 16, "tone": "main", "fill": false, "width": 3},
+        {"type": "polygon", "points": [[16, 13], [22, 5], [11, 7]], "tone": "light"},
+        {"type": "polygon", "points": [[-16, -13], [-22, -5], [-11, -7]], "tone": "light"},
+        {"type": "polygon", "points": [[0, 10], [-6, -1], [0, -9], [6, -1]], "tone": "light"}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "spell_efficiency",
+      "name": "奥术专注",
+      "group": "扩展属性",
+      "color": "#8faac9",
+      "highlight": "#dae9ff",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[-20, 13], [-5, 16], [0, 12], [5, 16], [20, 13], [20, -15], [5, -12], [0, -16], [-5, -12], [-20, -15]], "tone": "main"},
+        {"type": "line", "points": [[0, 10], [0, -12]], "tone": "shadow", "width": 2},
+        {"type": "line", "points": [[-15, 7], [-6, 9]], "tone": "light", "width": 2},
+        {"type": "line", "points": [[-15, 0], [-6, 2]], "tone": "light", "width": 2},
+        {"type": "polygon", "points": [[9, 9], [4, -2], [10, -2], [7, -9], [17, 2], [11, 2]], "tone": "light"}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "arrow_rain",
+      "name": "箭雨",
+      "group": "扩展属性",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "",
+      "shapes": [
+        {"type": "line", "points": [[-14.0, 10.22], [-14.0, -10.9]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[-10.04, -7.6], [-14.0, -14.86], [-17.96, -7.6]], "tone": "light"},
+        {"type": "line", "points": [[-10.7, 8.9], [-14.0, 5.6], [-17.3, 8.9]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[0.0, 10.6], [-0.0, -15.0]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[4.8, -11.0], [-0.0, -19.8], [-4.8, -11.0]], "tone": "light"},
+        {"type": "line", "points": [[4.0, 9.0], [0.0, 5.0], [-4.0, 9.0]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[14.0, 10.22], [14.0, -10.9]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[17.96, -7.6], [14.0, -14.86], [10.04, -7.6]], "tone": "light"},
+        {"type": "line", "points": [[17.3, 8.9], [14.0, 5.6], [10.7, 8.9]], "tone": "main", "width": 2},
+        {"type": "line", "points": [[-22, 18], [-18, 11]], "tone": "main", "width": 2.4},
+        {"type": "line", "points": [[22, 18], [18, 11]], "tone": "main", "width": 2.4}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "reflection_flat",
+      "name": "固定反伤",
+      "group": "扩展属性",
+      "color": "#8fb39b",
+      "highlight": "#ddf4cb",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[-13, 15], [0, 20], [13, 15], [10, -5], [0, -16], [-10, -5]], "tone": "main"},
+        {"type": "line", "points": [[-22, -7], [-16, -7], [-8, 1], [-16, 9], [-22, 9]], "tone": "light", "width": 3},
+        {"type": "line", "points": [[15, -14], [22, -8], [16, 0]], "tone": "light", "width": 3}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "reflection_ratio",
+      "name": "扣血反伤",
+      "group": "扩展属性",
+      "color": "#cb8082",
+      "highlight": "#ffe0c6",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[0, 22], [-13, 4], [-15, -9], [-7, -18], [7, -18], [15, -9], [13, 4]], "tone": "main"},
+        {"type": "line", "points": [[-7, -6], [7, 7]], "tone": "light", "width": 2},
+        {"type": "circle", "center": [-6, 5], "radius": 2, "tone": "light", "fill": true, "width": 2},
+        {"type": "circle", "center": [6, -5], "radius": 2, "tone": "light", "fill": true, "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "reflection_incoming",
+      "name": "伤害反伤",
+      "group": "扩展属性",
+      "color": "#8fb39b",
+      "highlight": "#ddf4cb",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[-15, 15], [0, 21], [15, 15], [12, -6], [0, -21], [-12, -6]], "tone": "main"},
+        {"type": "line", "points": [[-6, 0], [8, 0], [3, 6]], "tone": "light", "width": 3},
+        {"type": "line", "points": [[8, 0], [3, -6]], "tone": "light", "width": 3}
+      ],
+      "aliases": ["reflection_incoming_ratio"]
+    },
+    {
+      "id": "weapon_bow",
+      "name": "主武器",
+      "group": "扩展属性",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "Weapon",
+      "shapes": [
+        {"type": "line", "points": [[-12, 22], [1, 17], [11, 7], [14, 0], [11, -7], [1, -17], [-12, -22]], "tone": "main", "width": 4},
+        {"type": "line", "points": [[-12, 22], [-12, -22]], "tone": "light", "width": 1.5},
+        {"type": "line", "points": [[-13.6, -0.0], [12.0, 0.0]], "tone": "light", "width": 3},
+        {"type": "polygon", "points": [[8.0, 4.8], [16.8, 0.0], [8.0, -4.8]], "tone": "light"},
+        {"type": "line", "points": [[-12.0, 4.0], [-8.0, -0.0], [-12.0, -4.0]], "tone": "main", "width": 2}
+      ],
+      "aliases": []
+    },
+    {
+      "id": "generic",
+      "name": "通用研修",
+      "group": "扩展属性",
+      "color": "#d8b777",
+      "highlight": "#fff0ba",
+      "reference": "",
+      "shapes": [
+        {"type": "polygon", "points": [[0, 22], [-17, 10], [-13, -13], [0, -22], [13, -13], [17, 10]], "tone": "main"},
+        {"type": "circle", "center": [0, 0], "radius": 9, "tone": "light", "fill": false, "width": 2},
+        {"type": "line", "points": [[-6, 0], [6, 0]], "tone": "light", "width": 2.4},
+        {"type": "line", "points": [[0, -6], [0, 6]], "tone": "light", "width": 2.4}
+      ],
+      "aliases": []
+    }
+  ]
+}

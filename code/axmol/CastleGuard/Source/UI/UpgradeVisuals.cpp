@@ -1,5 +1,6 @@
 #include "UI/UpgradeVisuals.h"
 #include "Progression/GameData.h"
+#include "UI/ProgressionIcons.h"
 
 #include <algorithm>
 
@@ -30,7 +31,7 @@ std::string valueText(const UpgradeDefinition& definition, int level)
         const auto& attributes = GameData::getInstance().upgradeAttributes();
         const auto found = std::find_if(attributes.begin(), attributes.end(), [&](const auto& a) { return a.key == effect.attribute; });
         if (found == attributes.end()) continue;
-        const float value = effect.values[std::clamp(level, 0, definition.maxLevel())];
+        const float value = definition.effectValueAtLevel(effect, level);
         const bool percent = effect.operation != "multiply" &&
             (effect.attribute == "precision" || effect.attribute == "reflection_ratio" || effect.attribute == "reflection_incoming_ratio");
         result += attributeLabel(*found) + StringUtils::format(effect.operation == "multiply" ? " ×%.3g" :
@@ -42,100 +43,17 @@ std::string valueText(const UpgradeDefinition& definition, int level)
 
 void drawIcon(DrawNode* graphic, int id, bool skill, float radius, const Color4F& color)
 {
-    const float s = radius * 0.48f;
+    const auto& data = GameData::getInstance();
     if (skill)
     {
-        switch (static_cast<SkillId>(id))
-        {
-        case SkillId::Fireball:
-            graphic->drawSolidCircle(Vec2::ZERO, s * 0.55f, 0, 16, color);
-            graphic->drawSolidTriangle(Vec2(-s, -s), Vec2(0, s), Vec2(s, -s), color, color);
-            return;
-        case SkillId::Freeze:
-            graphic->drawLine(Vec2(-s, 0), Vec2(s, 0), color, 3);
-            graphic->drawLine(Vec2(0, -s), Vec2(0, s), color, 3);
-            graphic->drawLine(Vec2(-s * 0.7f, -s * 0.7f), Vec2(s * 0.7f, s * 0.7f), color, 2);
-            graphic->drawLine(Vec2(-s * 0.7f, s * 0.7f), Vec2(s * 0.7f, -s * 0.7f), color, 2);
-            return;
-        case SkillId::ArrowRain:
-            for (int i = -1; i <= 1; ++i)
-            {
-                const float x = i * s * 0.7f;
-                graphic->drawLine(Vec2(x, s), Vec2(x, -s * 0.55f), color, 2);
-                graphic->drawSolidTriangle(Vec2(x - 4, -s * 0.45f), Vec2(x + 4, -s * 0.45f),
-                                           Vec2(x, -s), color, color);
-            }
-            return;
-        case SkillId::Lightning:
-            graphic->drawSolidTriangle(Vec2(0, s), Vec2(-s * 0.65f, -s * 0.1f),
-                                       Vec2(s * 0.15f, -s * 0.1f), color, color);
-            graphic->drawSolidTriangle(Vec2(-s * 0.1f, s * 0.1f), Vec2(s * 0.65f, s * 0.1f),
-                                       Vec2(-s * 0.25f, -s), color, color);
-            return;
-        default: break;
-        }
+        const auto& definition = data.skillDefinition(static_cast<SkillId>(id));
+        ProgressionIcons::draw(graphic, definition.icon, definition.key, "", radius, color.a);
     }
-    const auto& data = GameData::getInstance();
-    const auto& effects = data.upgradeDefinition(static_cast<UpgradeId>(id)).effects;
-    const auto& attributes = data.upgradeAttributes();
-    const auto attribute = std::find_if(attributes.begin(), attributes.end(), [&](const auto& a) {
-        return !effects.empty() && a.key == effects.front().attribute;
-    });
-    const auto icon = static_cast<UpgradeId>(std::distance(attributes.begin(), attribute));
-    switch (icon)
+    else
     {
-    case UpgradeId::ArrowDamage:
-        graphic->drawLine(Vec2(-s * 0.7f, -s), Vec2(s * 0.6f, s * 0.6f), color, 4);
-        graphic->drawSolidTriangle(Vec2(s * 0.2f, s), Vec2(s, s * 0.2f),
-                                   Vec2(s * 0.65f, s * 0.7f), color, color);
-        graphic->drawLine(Vec2(-s, -s * 0.5f), Vec2(-s * 0.3f, -s * 0.8f), color, 3);
-        break;
-    case UpgradeId::HeavyStrike:
-        graphic->drawLine(Vec2(-s * 0.45f, -s), Vec2(s * 0.35f, s * 0.6f), color, 4);
-        graphic->drawSolidRect(Vec2(-s * 0.55f, s * 0.35f), Vec2(s, s), color);
-        break;
-    case UpgradeId::FireRate:
-        for (int i = -1; i <= 1; ++i)
-            graphic->drawLine(Vec2(-s, i * s * 0.55f), Vec2(s * 0.6f, i * s * 0.55f), color, 2);
-        graphic->drawSolidTriangle(Vec2(s * 0.35f, s), Vec2(s, 0), Vec2(s * 0.35f, -s), color, color);
-        break;
-    case UpgradeId::ManaFlow:
-        graphic->drawCircle(Vec2::ZERO, s * 0.8f, 0, 24, false, color, 3);
-        graphic->drawSolidCircle(Vec2::ZERO, s * 0.2f, 0, 12, color);
-        graphic->drawLine(Vec2(0, s * 0.25f), Vec2(0, s), color, 3);
-        break;
-    case UpgradeId::SpellEfficiency:
-        graphic->drawCircle(Vec2::ZERO, s * 0.85f, 0, 24, false, color, 3);
-        graphic->drawSolidTriangle(Vec2(-s * 0.2f, s * 0.7f), Vec2(s * 0.5f, s * 0.1f),
-                                   Vec2(-s * 0.1f, -s * 0.1f), color, color);
-        graphic->drawLine(Vec2(-s * 0.45f, -s * 0.55f), Vec2(s * 0.45f, -s * 0.55f), color, 3);
-        break;
-    case UpgradeId::Precision:
-        graphic->drawCircle(Vec2::ZERO, s, 0, 24, false, color, 2);
-        graphic->drawCircle(Vec2::ZERO, s * 0.55f, 0, 24, false, color, 2);
-        graphic->drawSolidCircle(Vec2::ZERO, s * 0.18f, 0, 12, color);
-        break;
-    case UpgradeId::MultiShot:
-        for (int i = -1; i <= 1; ++i)
-        {
-            graphic->drawLine(Vec2(-s, i * s * 0.55f), Vec2(s, i * s * 0.55f), color, 2);
-            graphic->drawSolidTriangle(Vec2(s * 0.4f, i * s * 0.55f + 4),
-                                       Vec2(s * 0.4f, i * s * 0.55f - 4),
-                                       Vec2(s, i * s * 0.55f), color, color);
-        }
-        break;
-    case UpgradeId::WallHealth:
-        graphic->drawSolidRect(Vec2(-s, -s * 0.8f), Vec2(s, s * 0.4f), color);
-        for (int i = -1; i <= 1; ++i)
-            graphic->drawSolidRect(Vec2(i * s * 0.7f - 3, s * 0.3f),
-                                   Vec2(i * s * 0.7f + 3, s), color);
-        break;
-    case UpgradeId::WallArmor:
-        graphic->drawSolidTriangle(Vec2(-s, s), Vec2(s, s), Vec2(0, -s), color, color);
-        graphic->drawLine(Vec2(0, s * 0.55f), Vec2(0, -s * 0.55f),
-                          Color4F(0.20f, 0.24f, 0.29f, 1.0f), 2);
-        break;
-    default: break;
+        const auto& definition = data.upgradeDefinition(static_cast<UpgradeId>(id));
+        ProgressionIcons::draw(graphic, definition.icon, definition.key,
+            definition.effects.empty() ? "" : definition.effects.front().attribute, radius, color.a);
     }
 }
 
