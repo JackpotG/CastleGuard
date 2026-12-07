@@ -17,6 +17,7 @@ constexpr float NODE_WIDTH            = 122.0f;
 constexpr float NODE_HEIGHT           = 108.0f;
 constexpr float NODE_ROW_HEIGHT       = 168.0f;
 constexpr Vec2 ICON_POSITION(-3, 14);
+constexpr float ICON_RING_WIDTH       = 1.25f;
 constexpr float CLOSE_BUTTON_SIZE     = 64.0f;
 
 ui::Text* addText(Node* parent, const std::string& text, float fontSize, const Vec2& anchor, int z = 2)
@@ -45,7 +46,11 @@ bool UpgradePanel::init()
     _title->setTextColor(UpgradeVisuals::TEXT);
     addChild(_title, 2);
     _details = UpgradeDetailPanel::create();
-    _details->setPurchaseCallback([this](const PurchaseResult& result) { showResult(result); refresh(); });
+    _details->setPurchaseCallback([this](const PurchaseResult& result) {
+        showResult(result);
+        _details->refresh();
+        refresh();
+    });
     addChild(_details, 3);
     const char* tabNames[] = {"基础属性", "法术研究", "城防强化"};
     const Section sections[] = {Section::Attributes, Section::Research, Section::Defense};
@@ -81,6 +86,9 @@ bool UpgradePanel::init()
     _scroll->setScrollBarColor(Color3B(173, 141, 82));
     _scroll->setSwallowTouches(true);
     addChild(_scroll, 2);
+    _tree = ui::Layout::create();
+    _tree->setAnchorPoint(Vec2::ZERO);
+    _scroll->addChild(_tree);
 
     _startButton = ui::Button::create();
     _startButton->ignoreContentAdaptWithSize(false);
@@ -117,6 +125,31 @@ bool UpgradePanel::init()
         if (_closeCallback) _closeCallback();
     });
     addChild(_closeButton, 3);
+
+    auto* touchLayer = Node::create();
+    addChild(touchLayer, 4);
+    auto* dismiss = EventListenerTouchOneByOne::create();
+    dismiss->setSwallowTouches(false);
+    dismiss->onTouchBegan = [this](Touch* touch, Event*) {
+        if (_dismissTouch || !isVisible() || !_details->isVisible() || !isBlankPoint(touch->getLocation()))
+            return false;
+        _dismissTouch = touch;
+        return true;
+    };
+    dismiss->onTouchMoved = [this](Touch* touch, Event*) {
+        if (touch == _dismissTouch && touch->getLocation().distanceSquared(touch->getStartLocation()) > 64.0f)
+            _dismissTouch = nullptr;
+    };
+    dismiss->onTouchCancelled = [this](Touch*, Event*) { _dismissTouch = nullptr; };
+    dismiss->onTouchEnded = [this](Touch* touch, Event*) {
+        if (touch != _dismissTouch) return;
+        _dismissTouch = nullptr;
+        if (!isVisible() || !_details->isVisible() || !isBlankPoint(touch->getLocation())) return;
+        _details->clearSelection();
+        _feedback->setString("");
+        refresh();
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(dismiss, touchLayer);
 
     setVisible(false);
     return true;
@@ -158,17 +191,12 @@ void UpgradePanel::layout(const Vec2& origin, const Size& visibleSize)
         _tabArt[i]->drawSolidRect(Vec2::ZERO, Vec2(tabW, 43), selected ? Color4F(.26f, .31f, .23f, 1) : Color4F(.12f, .16f, .14f, 1));
         _tabArt[i]->drawLine(Vec2(0, 1), Vec2(tabW, 1), selected ? UpgradeVisuals::BRASS : Color4F(.25f, .29f, .25f, 1), selected ? 3 : 1);
     }
-    const float detailH = std::clamp(panelH * .27f, 220.0f, 292.0f);
+    const float maxDetailH = std::clamp(panelH * .23f, 190.0f, 236.0f);
     const float footerH = facility ? 36.0f : 106.0f;
-    _details->layout(panelMin + Vec2(16, footerH), Size(panelW - 32, detailH));
-    const float scrollTop = panelMax.y - 155;
-    const float scrollBottom = panelMin.y + footerH + detailH + 14;
-    const float scrollW = panelW - PANEL_PADDING * 2;
-    const float scrollH = std::max(80.0f, scrollTop - scrollBottom);
-    _scroll->setContentSize(Size(scrollW, scrollH));
-    _scroll->setPosition(Vec2(panelMin.x + PANEL_PADDING, scrollBottom));
-    _scroll->setScrollBarPositionFromCorner(Vec2(3.0f, 3.0f));
-    rebuildTree(scrollW);
+    _details->layout(panelMin + Vec2(16, footerH), panelW - 32, maxDetailH);
+    _treeTop = panelMax.y - 155;
+    _treeOrigin = panelMin + Vec2(PANEL_PADDING, footerH);
+    rebuildTree(panelW - PANEL_PADDING * 2);
 
     _startButton->setPosition(Vec2(center.x, panelMin.y + 42.0f));
     _startButtonBg->setPosition(_startButton->getPosition() -
@@ -198,19 +226,13 @@ void UpgradePanel::openAt(Section section)
 void UpgradePanel::switchSection(Section section)
 {
     _section = section;
+    _dismissTouch = nullptr;
     _details->clearSelection();
     _title->setString("城堡工坊");
     _feedback->setString("");
     if (_lastVisibleSize.width > 0.0f && _lastVisibleSize.height > 0.0f)
         layout(_lastOrigin, _lastVisibleSize);
-    refresh();
     setVisible(true);
-    for (const auto& track : _tracks)
-    {
-        if (track.nodes.empty()) continue;
-        selectNode(track.nodes.front().id, track.nodes.front().skill);
-        break;
-    }
     _scroll->jumpToTop();
 }
 
@@ -221,26 +243,26 @@ UpgradePanel::TreeNodeView UpgradePanel::createTreeNode(int id, bool skill, cons
     node.skill = skill;
     node.graphic = DrawNode::create();
     node.graphic->setPosition(position);
-    _scroll->addChild(node.graphic, 1);
+    _tree->addChild(node.graphic, 1);
     node.icon = DrawNode::create();
     node.icon->setPosition(ICON_POSITION);
     node.graphic->addChild(node.icon);
-    node.title = addText(_scroll, "", 18, Vec2(.5f, .5f), 3);
+    node.title = addText(_tree, "", 18, Vec2(.5f, .5f), 3);
     node.title->setPosition(position + Vec2(0, -32));
-    node.level = addText(_scroll, "", 13, Vec2(.5f, .5f), 3);
+    node.level = addText(_tree, "", 13, Vec2(.5f, .5f), 3);
     node.level->setPosition(position + Vec2(43, 31));
     node.target = ui::Button::create();
     node.target->ignoreContentAdaptWithSize(false);
     node.target->setContentSize(Size(NODE_WIDTH, NODE_HEIGHT));
     node.target->setPosition(position);
     node.target->addClickEventListener([this, id, skill](Object*) { selectNode(id, skill); });
-    _scroll->addChild(node.target, 4);
+    _tree->addChild(node.target, 4);
     return node;
 }
 
 void UpgradePanel::rebuildTree(float contentWidth)
 {
-    _scroll->removeAllChildren();
+    _tree->removeAllChildren();
     _tracks.clear();
     const auto& data = GameData::getInstance();
     struct Track
@@ -285,12 +307,8 @@ void UpgradePanel::rebuildTree(float contentWidth)
         track.height = track.headingHeight + (track.maxRow + 1) * NODE_ROW_HEIGHT + 12.0f;
         naturalH += track.height;
     }
-    const float innerH = std::max(_scroll->getContentSize().height, naturalH);
-    // 保留滚动条对象；切页重排还会设置其边距，禁用后引擎会销毁该对象。
-    _scroll->setScrollBarOpacity(naturalH > _scroll->getContentSize().height ? 180 : 0);
-    _scroll->setScrollBarAutoHideEnabled(naturalH <= _scroll->getContentSize().height);
-    _scroll->setInnerContainerSize(Size(contentWidth, innerH));
-    float y = innerH;
+    _tree->setContentSize(Size(contentWidth, naturalH));
+    float y = naturalH;
     for (const auto& track : tracks)
     {
         if (!track.visible) continue;
@@ -298,8 +316,8 @@ void UpgradePanel::rebuildTree(float contentWidth)
         view.top = y;
         view.bottom = y - track.height;
         view.connector = DrawNode::create();
-        _scroll->addChild(view.connector, 0);
-        view.heading = addText(_scroll, track.title, 21.0f, Vec2(0.0f, 0.5f));
+        _tree->addChild(view.connector, 0);
+        view.heading = addText(_tree, track.title, 21.0f, Vec2(0.0f, 0.5f));
         view.heading->setTextColor(Color4B(195, 173, 125, 255));
         view.heading->setPosition(Vec2(12.0f, y - SECTION_HEIGHT * 0.5f));
         view.heading->setVisible(track.headingHeight == SECTION_HEIGHT);
@@ -315,7 +333,7 @@ void UpgradePanel::rebuildTree(float contentWidth)
         }
         if (track.ids.empty())
         {
-            auto* empty = addText(_scroll, "暂无研修项目", 20.0f, Vec2(.5f, .5f));
+            auto* empty = addText(_tree, "暂无研修项目", 20.0f, Vec2(.5f, .5f));
             empty->setPosition(Vec2(contentWidth * .5f, y - 80.0f));
         }
         y = view.bottom;
@@ -323,9 +341,48 @@ void UpgradePanel::rebuildTree(float contentWidth)
     }
 }
 
+void UpgradePanel::layoutTreeViewport()
+{
+    const float detailHeight = _details->isVisible() ? _details->getContentSize().height : 0;
+    const float bottom = _treeOrigin.y + detailHeight + 14;
+    const auto treeSize = _tree->getContentSize();
+    const Size viewport(treeSize.width, std::max(80.0f, _treeTop - bottom));
+    const float innerHeight = std::max(viewport.height, treeSize.height);
+    const float offsetFromTop = _scroll->getInnerContainerPosition().y +
+                                _scroll->getInnerContainerSize().height - _scroll->getContentSize().height;
+    _scroll->stopAutoScroll();
+    _scroll->setContentSize(viewport);
+    _scroll->setPosition(Vec2(_treeOrigin.x, bottom));
+    _scroll->setScrollBarPositionFromCorner(Vec2(3, 3));
+    _scroll->setScrollBarOpacity(innerHeight > viewport.height ? 180 : 0);
+    _scroll->setScrollBarAutoHideEnabled(innerHeight <= viewport.height);
+    _scroll->setInnerContainerSize(Size(viewport.width, innerHeight));
+    _tree->setPosition(Vec2(0, innerHeight - treeSize.height));
+    const float scrollRange = innerHeight - viewport.height;
+    _scroll->setInnerContainerPosition(Vec2(0, std::clamp(offsetFromTop, 0.0f, scrollRange) - scrollRange));
+}
+
+bool UpgradePanel::isBlankPoint(const Vec2& worldPoint) const
+{
+    const Vec2 point = convertToNodeSpace(worldPoint);
+    const auto contains = [&](const Node* node) {
+        return node->isVisible() && node->getBoundingBox().containsPoint(point);
+    };
+    if (contains(_details) || contains(_closeButton) || contains(_startButton) ||
+        std::any_of(_tabs.begin(), _tabs.end(), contains))
+        return false;
+    if (!contains(_scroll)) return true;
+
+    const Vec2 treePoint = _tree->convertToNodeSpace(worldPoint);
+    for (const auto& track : _tracks)
+        for (const auto& node : track.nodes)
+            if (node.target->getBoundingBox().containsPoint(treePoint)) return false;
+    return true;
+}
+
 void UpgradePanel::refresh()
 {
-    _details->refresh();
+    layoutTreeViewport();
     const auto& economy = GameData::getInstance().economy();
     _wallet[0]->setString(std::to_string(economy.totalCoins()));
     _wallet[1]->setString(std::to_string(economy.totalCrystals()));
@@ -358,7 +415,7 @@ void UpgradePanel::refresh()
             for (auto* text : {node->title,node->level}) appendLabel(text,&bodies.back());
         }
         for (auto* label : extraLabels) appendLabel(label,nullptr);
-        const auto size = _scroll->getInnerContainerSize();
+        const auto size = _tree->getContentSize();
         for (const auto& boxes : {bodies,labels})
         {
             signature.push_back(static_cast<float>(boxes.size()));
@@ -493,8 +550,7 @@ void UpgradePanel::drawNode(TreeNodeView& node, NodeState state, bool affordable
     }
     node.icon->clear();
     node.icon->drawSolidCircle(Vec2::ZERO, node.radius, 0.0f, 32, Color4F(.08f, .13f, .11f, 1));
-    node.icon->drawCircle(Vec2::ZERO, node.radius, 0.0f, 32, false, line,
-                             state == NodeState::Available ? 4.0f : 2.5f);
+    node.icon->drawCircle(Vec2::ZERO, node.radius, 0.0f, 32, false, line, ICON_RING_WIDTH);
     UpgradeVisuals::drawIcon(node.icon, node.id, node.skill, node.radius,
                     Color4F(text.r / 255.0f, text.g / 255.0f, text.b / 255.0f, 1.0f));
     node.title->setTextColor(text);
@@ -518,6 +574,18 @@ void UpgradePanel::selectNode(int id, bool skill)
     _feedback->setString("");
     _details->select(id, skill);
     refresh();
+    for (const auto& track : _tracks)
+    {
+        const auto selected = std::find_if(track.nodes.begin(), track.nodes.end(), [&](const auto& node) {
+            return node.id == id && node.skill == skill;
+        });
+        if (selected == track.nodes.end()) continue;
+        const float cardBottom = selected->graphic->getPositionY() + _tree->getPositionY() - NODE_HEIGHT * .5f;
+        const float offset = _scroll->getInnerContainerPosition().y;
+        if (cardBottom + offset < 4)
+            _scroll->setInnerContainerPosition(Vec2(0, std::min(0.0f, 4 - cardBottom)));
+        break;
+    }
 }
 
 void UpgradePanel::showResult(const PurchaseResult& result)

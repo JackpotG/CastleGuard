@@ -80,9 +80,12 @@ const UpgradeEditor = (() => {
   }
   function validate(data, attributes, abilities, icons) {
     if (data.upgrades.length > 4096) return "升级节点数量过多";
-    for (const node of [...data.upgrades, ...data.skills])
+    for (const node of [...data.upgrades, ...data.skills]) {
       if (node.icon !== undefined && (typeof node.icon !== "string" || !validId(node.icon) ||
           (icons && !icons.some((icon) => icon.id === node.icon)))) return `${node.id} 的图标无效`;
+      if (node.lockedDescription !== undefined && typeof node.lockedDescription !== "string")
+        return `${node.id} 的未解锁说明必须是文本`;
+    }
     const ids = new Set();
     const setters = new Set();
     for (const node of data.upgrades) {

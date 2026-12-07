@@ -101,6 +101,7 @@ struct UpgradeDefinition
     UpgradeLevelMode levelMode = UpgradeLevelMode::Finite;
     int costIncrement = 0;
     std::string icon; // 可选表现资源 ID；不参与成长或战斗计算。
+    std::string lockedDescription;
 
     bool isInfinite() const { return levelMode == UpgradeLevelMode::Infinite; }
     int configuredLevels() const { return static_cast<int>(costs.size()); }
@@ -126,6 +127,7 @@ struct SkillDefinition
     SkillId prerequisite = SkillId::Count;
     std::vector<SkillId> prerequisites;
     std::string icon;
+    std::string lockedDescription;
 };
 
 std::vector<UpgradeRequirement> upgradeRequirements(const UpgradeDefinition& definition);

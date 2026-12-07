@@ -9,6 +9,12 @@
 
 using namespace ax;
 
+namespace
+{
+constexpr float CONTENT_PADDING = 14.0f;
+constexpr float FOOTER_HEIGHT = 56.0f;
+}
+
 bool UpgradeDetailPanel::init()
 {
     if (!Node::init()) return false;
@@ -51,21 +57,19 @@ bool UpgradeDetailPanel::init()
     _purchaseButton->addChild(_buttonArt, -1);
     _purchaseButton->addClickEventListener([this](Object*) { purchase(); });
     addChild(_purchaseButton);
+    setVisible(false);
     return true;
 }
 
-void UpgradeDetailPanel::layout(const Vec2& position, const Size& size)
+void UpgradeDetailPanel::layout(const Vec2& position, float width, float maxHeight)
 {
     setPosition(position);
-    setContentSize(size);
-    _frame->clear();
-    UpgradeVisuals::drawFrame(_frame, Rect(Vec2::ZERO, size), Color4F(.105f, .15f, .135f, 1));
-    _frame->drawLine(Vec2(18, 70), Vec2(size.width - 18, 70), Color4F(.32f, .34f, .27f, 1), 1);
-    _content->setPosition(Vec2(18, 80));
-    _content->setContentSize(Size(size.width - 36, size.height - 96));
-    _purchaseButton->setContentSize(Size(std::min(216.0f, size.width * .43f), 48));
-    _purchaseButton->setPosition(Vec2(size.width - _purchaseButton->getContentSize().width * .5f - 14, 34));
-    _cost->setPosition(Vec2(54, 34));
+    _width = width;
+    _maxHeight = maxHeight;
+    _content->setPosition(Vec2(18, FOOTER_HEIGHT));
+    _purchaseButton->setContentSize(Size(std::min(216.0f, width * .43f), 36));
+    _purchaseButton->setPosition(Vec2(width - _purchaseButton->getContentSize().width * .5f - 14, FOOTER_HEIGHT * .5f));
+    _cost->setPosition(Vec2(54, FOOTER_HEIGHT * .5f));
     refresh();
 }
 
@@ -80,7 +84,6 @@ void UpgradeDetailPanel::select(int id, bool skill)
     _id = id;
     _skill = skill;
     refresh();
-    _content->jumpToTop();
 }
 
 bool UpgradeDetailPanel::isSelected(int id, bool skill) const
@@ -122,10 +125,10 @@ void drawRequirements(Node* container, float width, const std::vector<std::pair<
 
 struct DetailContent
 {
-    std::string title = "选择节点";
+    std::string title;
     std::string description, current, next;
     std::vector<std::pair<bool, std::string>> requirements;
-    std::string action = "选择节点";
+    std::string action;
     Currency currency = Currency::Coins;
     int cost = 0;
     bool ready = false;
@@ -145,18 +148,28 @@ DetailContent upgradeContent(UpgradeId id)
     DetailContent content;
     content.complete = !definition.canUpgrade(level);
     content.ready = !content.complete && data.upgradePrerequisiteMet(id);
-    content.cost = definition.costAtLevel(level);
+    content.cost = content.ready ? definition.costAtLevel(level) : 0;
     content.currency = definition.currency;
-    content.title = definition.name + (definition.isInfinite() ? StringUtils::format("   %d / ∞", level)
-        : StringUtils::format("   %d / %d", level, definition.maxLevel()));
-    content.current = "当前\n" + UpgradeVisuals::valueText(definition, level);
-    content.next = content.complete ? "" : "下一级\n" + UpgradeVisuals::valueText(definition, level + 1);
-    if (definition.unlockStage > 0)
-        content.addRequirement(data.highestClearedStage() + 1 >= definition.unlockStage,
-                               StringUtils::format("第 %d 关", definition.unlockStage));
-    for (const auto& requirement : upgradeRequirements(definition))
-        content.addRequirement(data.upgradeLevel(requirement.id) >= requirement.level,
-            data.upgradeDefinition(requirement.id).name + StringUtils::format(" %d 级", requirement.level));
+    content.title = definition.name;
+    content.description = definition.description;
+    if (content.complete || content.ready)
+    {
+        content.current = StringUtils::format("当前 · %d 级\n", level) +
+                          UpgradeVisuals::valueText(definition, level);
+        if (content.ready)
+            content.next = StringUtils::format("下一级 · %d 级\n", level + 1) +
+                           UpgradeVisuals::valueText(definition, level + 1);
+    }
+    else
+    {
+        if (!definition.lockedDescription.empty()) content.description = definition.lockedDescription;
+        if (definition.unlockStage > 0)
+            content.addRequirement(data.highestClearedStage() + 1 >= definition.unlockStage,
+                                   StringUtils::format("第 %d 关", definition.unlockStage));
+        for (const auto& requirement : upgradeRequirements(definition))
+            content.addRequirement(data.upgradeLevel(requirement.id) >= requirement.level,
+                data.upgradeDefinition(requirement.id).name + StringUtils::format(" %d 级", requirement.level));
+    }
     content.action = content.complete ? "已满级" : !content.ready ? "未解锁" : "升级";
     return content;
 }
@@ -168,14 +181,18 @@ DetailContent skillContent(SkillId id)
     DetailContent content;
     content.complete = data.isSkillUnlocked(id);
     content.ready = !content.complete && data.skillPrerequisiteMet(id) && definition.unlockStage == 0 && definition.unlockCost > 0;
-    content.cost = definition.unlockCost;
+    content.cost = content.ready ? definition.unlockCost : 0;
     content.currency = Currency::Crystals;
     content.title = definition.name;
     content.description = definition.description;
-    for (const auto parent : skillRequirements(definition))
-        content.addRequirement(data.isSkillUnlocked(parent), data.skillDefinition(parent).name);
-    if (definition.unlockStage > 0)
-        content.addRequirement(content.complete, StringUtils::format("第 %d 关", definition.unlockStage));
+    if (!content.complete)
+    {
+        if (!definition.lockedDescription.empty()) content.description = definition.lockedDescription;
+        for (const auto parent : skillRequirements(definition))
+            content.addRequirement(data.isSkillUnlocked(parent), data.skillDefinition(parent).name);
+        if (definition.unlockStage > 0)
+            content.addRequirement(false, StringUtils::format("第 %d 关", definition.unlockStage));
+    }
     content.action = content.complete ? "已解锁" : definition.unlockStage > 0 ? "随关卡解锁"
         : !content.ready ? "未解锁" : "解锁";
     return content;
@@ -184,9 +201,9 @@ DetailContent skillContent(SkillId id)
 
 void UpgradeDetailPanel::refresh()
 {
-    if (getContentSize().width <= 0) return;
-    auto content = _id < 0 ? DetailContent{} : _skill ? skillContent(static_cast<SkillId>(_id))
-                                                     : upgradeContent(static_cast<UpgradeId>(_id));
+    setVisible(_id >= 0 && _width > 0);
+    if (!isVisible()) return;
+    const auto content = _skill ? skillContent(static_cast<SkillId>(_id)) : upgradeContent(static_cast<UpgradeId>(_id));
     const auto& economy = GameData::getInstance().economy();
     const int balance = content.currency == Currency::Coins ? economy.totalCoins() : economy.totalCrystals();
     const bool affordable = balance >= content.cost;
@@ -195,11 +212,10 @@ void UpgradeDetailPanel::refresh()
     _description->setString(content.description);
     _current->setString(content.current);
     _next->setString(content.next);
-    if (content.complete) content.requirements.clear();
-    drawRequirements(_requirements, _content->getContentSize().width, content.requirements);
+    drawRequirements(_requirements, _width - 36, content.requirements);
     _costArt->clear();
-    const bool showCost = _id >= 0 && !content.complete && content.cost > 0;
-    if (showCost) UpgradeVisuals::drawCurrency(_costArt, content.currency, Vec2(30,34), 11);
+    const bool showCost = !content.complete && content.cost > 0;
+    if (showCost) UpgradeVisuals::drawCurrency(_costArt, content.currency, Vec2(30, FOOTER_HEIGHT * .5f), 11);
     _cost->setString(showCost ? std::to_string(content.cost) : "");
     _cost->setTextColor(content.ready && !affordable ? UpgradeVisuals::WARNING : UpgradeVisuals::TEXT);
     _purchaseButton->setTitleText(content.ready && !affordable ? "资源不足" : content.action);
@@ -207,25 +223,37 @@ void UpgradeDetailPanel::refresh()
     UpgradeVisuals::drawButton(_buttonArt, _purchaseButton->getContentSize(), enabled);
     UpgradeVisuals::drawStatus(_buttonArt, content.complete ? UpgradeVisuals::StatusIcon::Check
         : content.ready ? UpgradeVisuals::StatusIcon::Up : UpgradeVisuals::StatusIcon::Lock,
-        Vec2(24,24), 8, Color4F(content.complete ? UpgradeVisuals::GREEN : UpgradeVisuals::MUTED));
+        Vec2(24,18), 8, Color4F(content.complete ? UpgradeVisuals::GREEN : UpgradeVisuals::MUTED));
     layoutContent();
 }
 
 void UpgradeDetailPanel::layoutContent()
 {
-    const float width = _content->getContentSize().width;
+    const float width = _width - 36;
     for (auto* label : {_title, _description}) label->setTextAreaSize(Size(width - 8, 0));
     for (auto* label : {_current, _next}) label->setTextAreaSize(Size((width - 40) * .5f, 0));
     const float descriptionH = _description->getString().empty() ? 0 : _description->getContentSize().height + 6;
-    const float comparisonH = std::max(_current->getContentSize().height, _next->getContentSize().height);
-    const float contentH = std::max(_content->getContentSize().height,
-        _title->getContentSize().height + descriptionH + comparisonH + _requirements->getContentSize().height + 28);
-    _content->setScrollBarOpacity(contentH > _content->getContentSize().height ? 180 : 0);
-    _content->setScrollBarAutoHideEnabled(contentH <= _content->getContentSize().height);
+    const bool hasComparison = !_current->getString().empty();
+    const float comparisonH = hasComparison ? std::max(_current->getContentSize().height, _next->getContentSize().height) : 0;
+    const float requirementsH = _requirements->getContentSize().height;
+    const float requirementsGap = requirementsH > 0 ? 6 : 0;
+    const float contentH = _title->getContentSize().height + 6 + descriptionH + comparisonH +
+                           requirementsGap + requirementsH + 4;
+    const float viewportH = std::min(contentH, _maxHeight - FOOTER_HEIGHT - CONTENT_PADDING);
+    const Size size(_width, FOOTER_HEIGHT + viewportH + CONTENT_PADDING);
+    setContentSize(size);
+    _frame->clear();
+    UpgradeVisuals::drawFrame(_frame, Rect(Vec2::ZERO, size), Color4F(.105f, .15f, .135f, 1));
+    _frame->drawLine(Vec2(18, FOOTER_HEIGHT - 4), Vec2(_width - 18, FOOTER_HEIGHT - 4),
+                     Color4F(.32f, .34f, .27f, 1), 1);
+    _content->setContentSize(Size(width, viewportH));
+    _content->setScrollBarOpacity(contentH > viewportH ? 180 : 0);
+    _content->setScrollBarAutoHideEnabled(contentH <= viewportH);
     _content->setInnerContainerSize(Size(width, contentH));
+    _content->jumpToTop();
     float y = contentH;
     _title->setPosition(Vec2(0, y));
-    y -= _title->getContentSize().height + 10;
+    y -= _title->getContentSize().height + 6;
     _description->setPosition(Vec2(0, y));
     y -= descriptionH;
     _current->setPosition(Vec2(0, y));
@@ -239,7 +267,7 @@ void UpgradeDetailPanel::layoutContent()
         _contentArt->drawLine(arrow + Vec2(3,7), arrow + Vec2(10,0), color, 2);
         _contentArt->drawLine(arrow + Vec2(3,-7), arrow + Vec2(10,0), color, 2);
     }
-    y -= comparisonH + 10;
+    y -= comparisonH + requirementsGap;
     _requirements->setPosition(Vec2(0, y));
 }
 
@@ -250,5 +278,5 @@ void UpgradeDetailPanel::purchase()
     const auto result = _skill ? data.unlockSkill(static_cast<SkillId>(_id))
                                : data.purchaseUpgrade(static_cast<UpgradeId>(_id));
     if (_purchaseCallback) _purchaseCallback(result);
-    refresh();
+    else refresh();
 }

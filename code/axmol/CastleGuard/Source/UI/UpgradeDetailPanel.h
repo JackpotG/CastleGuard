@@ -12,7 +12,7 @@ class UpgradeDetailPanel : public ax::Node
 public:
     CREATE_FUNC(UpgradeDetailPanel);
     bool init() override;
-    void layout(const ax::Vec2& position, const ax::Size& size);
+    void layout(const ax::Vec2& position, float width, float maxHeight);
     void clearSelection();
     void select(int id, bool skill);
     bool isSelected(int id, bool skill) const;
@@ -24,6 +24,8 @@ private:
     void layoutContent();
     int _id = -1;
     bool _skill = false;
+    float _width = 0;
+    float _maxHeight = 0;
     ax::DrawNode* _frame = nullptr;
     ax::ui::ScrollView* _content = nullptr;
     ax::ui::Text* _title = nullptr;

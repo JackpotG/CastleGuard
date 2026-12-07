@@ -43,8 +43,8 @@ void GameData::loadCatalog()
                           {45, 120}, {1, 2, 3}, UpgradeId::FireRate, 2, 1, 0.76f, UpgradeTrack::Bow},
         UpgradeDefinition{UpgradeId::WallHealth, "wall_health", "坚固城墙", "提高每局城墙生命上限", Currency::Coins,
                           {12, 26, 45, 70, 105}, {100, 120, 140, 160, 180, 200}},
-        UpgradeDefinition{UpgradeId::HeavyStrike, "heavy_strike", "强力一击", "箭矢击退距离翻倍", Currency::Crystals,
-                          {4}, {36, 72}, UpgradeId::ArrowDamage, 5, 1, 0.45f, UpgradeTrack::Bow},
+        UpgradeDefinition{UpgradeId::HeavyStrike, "heavy_strike", "强力一击", "增强箭矢命中时推开敌人的距离", Currency::Crystals,
+                          {4}, {0, 72}, UpgradeId::ArrowDamage, 5, 1, 0.45f, UpgradeTrack::Bow},
         UpgradeDefinition{UpgradeId::Precision, "precision", "鹰眼", "箭矢获得暴击概率", Currency::Crystals,
                           {3}, {0, 0.12f}, UpgradeId::ArrowDamage, 3, 1, 0.19f, UpgradeTrack::Bow},
         UpgradeDefinition{UpgradeId::ManaFlow, "mana_flow", "法力回路", "每秒额外回复法力", Currency::Crystals,
@@ -55,6 +55,8 @@ void GameData::loadCatalog()
                           {18, 42, 80}, {1.0f, 0.9f, 0.8f, 0.7f}, UpgradeId::None, 0, 0, 0.73f,
                           UpgradeTrack::Magic},
     };
+    _upgrades[static_cast<size_t>(UpgradeId::HeavyStrike)].lockedDescription =
+        "研习击退技巧，让箭矢命中时能够推开敌人";
     _skills = {
         SkillDefinition{SkillId::Fireball, "fireball", "火球", "范围爆炸伤害", 0, false, 3,
                         0, 0.5f, SkillId::Count},
@@ -290,7 +292,7 @@ CombatAbilities GameData::wallAbilities() const
 
 float GameData::knockbackDistance() const
 {
-    return upgradeValue(UpgradeId::HeavyStrike);
+    return upgradeLevel(UpgradeId::HeavyStrike) > 0 ? upgradeValue(UpgradeId::HeavyStrike) : 0.0f;
 }
 
 float GameData::criticalChance() const

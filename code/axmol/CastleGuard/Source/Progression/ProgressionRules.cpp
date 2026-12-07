@@ -177,6 +177,7 @@ bool parseSkillCatalog(const std::string& json, std::array<SkillDefinition, stat
         if (id == SkillId::Count || seen[static_cast<size_t>(id)] ||
             !item.HasMember("name") || !item["name"].IsString() ||
             !item.HasMember("description") || !item["description"].IsString() ||
+            (item.HasMember("lockedDescription") && !item["lockedDescription"].IsString()) ||
             !item.HasMember("unlockCost") || !item["unlockCost"].IsInt() ||
             !item.HasMember("defaultUnlocked") || !item["defaultUnlocked"].IsBool() ||
             !item.HasMember("unlockStage") || !item["unlockStage"].IsInt() ||
@@ -224,6 +225,8 @@ bool parseSkillCatalog(const std::string& json, std::array<SkillDefinition, stat
             !item.HasMember("prerequisites") && !parents.empty() ? parents.front() : SkillId::Count,
             item.HasMember("prerequisites") ? std::move(parents) : std::vector<SkillId>{}};
         parsedSkills[static_cast<size_t>(id)].icon = item.HasMember("icon") ? item["icon"].GetString() : "";
+        if (item.HasMember("lockedDescription"))
+            parsedSkills[static_cast<size_t>(id)].lockedDescription = item["lockedDescription"].GetString();
         seen[static_cast<size_t>(id)] = true;
     }
     if (!valid || !std::all_of(seen.begin(), seen.end(), [](bool value) { return value; }) ||

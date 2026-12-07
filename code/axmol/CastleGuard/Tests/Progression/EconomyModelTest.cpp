@@ -343,12 +343,20 @@ TEST_SUITE("ProductionProgressionCatalog")
 
         EconomyModel economy(0, 10);
         ProgressionModel progression;
+        const auto& knockback = data.upgradeAttributes().at(static_cast<size_t>(UpgradeId::HeavyStrike));
+        const auto knockbackDistance = [&] {
+            return evaluateUpgradeAttribute(knockback, data.upgradeDefinitions(), progression);
+        };
+        CHECK_EQ(knockback.baseValue, 0.0f);
+        CHECK_EQ(knockbackDistance(), 0.0f);
         CHECK_EQ(progression.purchaseUpgrade(economy, strike).status, PurchaseStatus::PrerequisiteLocked);
         CHECK_EQ(economy.totalCrystals(), 10);
         progression.setUpgradeLevel(UpgradeId::ArrowDamage, 5);
         CHECK_EQ(progression.purchaseUpgrade(economy, strike).status, PurchaseStatus::PrerequisiteLocked);
         progression.setUpgradeLevel(UpgradeId::FireRate, 1);
+        CHECK_EQ(knockbackDistance(), 0.0f);
         CHECK(progression.purchaseUpgrade(economy, strike).purchased());
+        CHECK_EQ(knockbackDistance(), doctest::Approx(72.0f));
         CHECK_EQ(economy.totalCrystals(), 6);
 
         EconomyModel bowEconomy(200, 0);

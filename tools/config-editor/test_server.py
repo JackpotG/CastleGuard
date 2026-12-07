@@ -144,6 +144,17 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(response["data"]["attributes"][0]["id"], "arrow_damage")
         self.assertEqual(self.request("/api/attributes", {"data": {}})[0], 400)
 
+    def test_tree_roundtrips_optional_locked_descriptions(self):
+        loaded = self.request("/api/tree")[1]
+        changed = json.loads((PROJECT_ROOT / CONFIG_PATHS["tree"]).read_text(encoding="utf-8"))
+        request = {"revision": loaded["revision"], "data": changed}
+        for category in ("upgrades", "skills"):
+            changed[category][0]["lockedDescription"] = 42
+            self.assertEqual(self.request("/api/tree", request)[0], 400)
+            changed[category][0]["lockedDescription"] = "解锁前的提示"
+        self.assertEqual(self.request("/api/tree", request)[0], 200)
+        self.assertEqual(self.request("/api/tree")[1]["data"], changed)
+
     def test_monster_speeds_come_from_shared_config(self):
         status, response = self.request("/api/monster-speeds")
         self.assertEqual(status, 200)

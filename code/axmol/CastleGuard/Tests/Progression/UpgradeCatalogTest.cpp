@@ -33,6 +33,27 @@ const char* customCatalog = R"({"upgrades":[
 
 TEST_SUITE("UpgradeCatalog")
 {
+    TEST_CASE("locked descriptions are optional for upgrades and spells")
+    {
+        std::vector<UpgradeDefinition> nodes;
+        REQUIRE(parseUpgradeCatalog(customCatalog, nodes));
+        CHECK(nodes[0].lockedDescription.empty());
+        CHECK_EQ(nodes[0].description, "基础训练");
+
+        auto json = sourceConfig("upgrades.json");
+        REQUIRE(parseUpgradeCatalog(json, nodes));
+        const auto& strike = nodes.at(static_cast<size_t>(UpgradeId::HeavyStrike));
+        CHECK_FALSE(strike.lockedDescription.empty());
+        CHECK_NE(strike.description, strike.lockedDescription);
+
+        std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> skills;
+        REQUIRE(parseSkillCatalog(fixtureConfig("editor-shared-trees.json"), skills));
+        CHECK(skills[0].lockedDescription.empty());
+        REQUIRE(parseSkillCatalog(json, skills));
+        CHECK_FALSE(skills[0].lockedDescription.empty());
+        CHECK_NE(skills[0].description, skills[0].lockedDescription);
+    }
+
     TEST_CASE("optional icons preserve finite upgrade and spell behavior")
     {
         std::vector<UpgradeDefinition> nodes;

@@ -66,6 +66,7 @@
       "id": "multi_shot",
       "name": "多重箭",
       "description": "一次射出更多箭矢",
+      "lockedDescription": "研习齐射技巧，解锁一次发射多支箭矢的能力",
       "currency": "coins",
       "costs": [
         45,
@@ -126,7 +127,8 @@
     {
       "id": "heavy_strike",
       "name": "强力一击",
-      "description": "箭矢击退距离翻倍",
+      "description": "增强箭矢命中时推开敌人的距离",
+      "lockedDescription": "研习击退技巧，让箭矢命中时能够推开敌人",
       "currency": "crystals",
       "costs": [
         4
@@ -149,7 +151,7 @@
           "attribute": "heavy_strike",
           "operation": "set",
           "values": [
-            36,
+            0,
             72
           ]
         }
@@ -158,7 +160,8 @@
     {
       "id": "precision",
       "name": "鹰眼",
-      "description": "箭矢获得 12% 暴击概率",
+      "description": "提高箭矢造成暴击的概率",
+      "lockedDescription": "研习精准射击，让箭矢有机会造成暴击",
       "currency": "crystals",
       "costs": [
         3
@@ -264,6 +267,7 @@
       "id": "thorn_armor",
       "name": "荆棘护甲",
       "description": "受击时向攻击者反伤：固定伤害加实际扣血的一定比例",
+      "lockedDescription": "研习反伤护甲，让城墙在受击时反击",
       "currency": "coins",
       "costs": [
         10,
@@ -319,7 +323,8 @@
     {
       "id": "fireball",
       "name": "火球",
-      "description": "范围爆炸伤害",
+      "description": "火球命中时爆炸，对附近的敌人造成伤害",
+      "lockedDescription": "解锁后可投掷火球，攻击一片区域内的敌人",
       "unlockCost": 0,
       "defaultUnlocked": false,
       "unlockStage": 3,
@@ -330,7 +335,8 @@
     {
       "id": "freeze",
       "name": "冰冻",
-      "description": "范围减速控制",
+      "description": "施放寒霜，暂时降低范围内敌人的移动速度",
+      "lockedDescription": "解锁后可用寒霜减缓敌人的推进",
       "unlockCost": 0,
       "defaultUnlocked": false,
       "unlockStage": 4,
@@ -346,7 +352,8 @@
     {
       "id": "arrow_rain",
       "name": "箭雨",
-      "description": "持续覆盖一片区域",
+      "description": "在指定区域持续落箭，对范围内的敌人造成伤害",
+      "lockedDescription": "解锁后可召来箭雨，持续攻击一片区域",
       "unlockCost": 0,
       "defaultUnlocked": false,
       "unlockStage": 5,
@@ -362,7 +369,8 @@
     {
       "id": "lightning",
       "name": "闪电",
-      "description": "点杀主目标并麻痹周围敌人",
+      "description": "雷电直击中心目标，附近的敌人有概率被麻痹",
+      "lockedDescription": "解锁后可召唤闪电，打击单个目标并控制附近敌人",
       "unlockCost": 5,
       "defaultUnlocked": false,
       "unlockStage": 0,

@@ -67,7 +67,7 @@ std::vector<UpgradeAttribute> defaultUpgradeAttributes()
             {"fire_rate", "射击间隔倍率", 1, .05f, 10},
             {"multi_shot", "齐射箭数", 1, 1, 12},
             {"wall_health", "城墙生命", 100, 1, 99999},
-            {"heavy_strike", "击退距离", 36, 0, 1000},
+            {"heavy_strike", "击退距离", 0, 0, 1000},
             {"precision", "暴击概率", 0, 0, 1},
             {"mana_flow", "每秒额外回蓝", 0, 0, 1000},
             {"wall_armor", "城墙护甲", 0, 0, 9999},
@@ -137,6 +137,7 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
                 throw std::runtime_error("invalid or duplicate node id");
             node.name = text(item, "name");
             node.description = text(item, "description");
+            if (item.HasMember("lockedDescription")) node.lockedDescription = text(item, "lockedDescription");
             node.icon = item.HasMember("icon") ? text(item, "icon") : "";
             if (!node.icon.empty() && !std::regex_match(node.icon, std::regex("[a-z][a-z0-9_]{0,63}")))
                 throw std::runtime_error("invalid icon id");

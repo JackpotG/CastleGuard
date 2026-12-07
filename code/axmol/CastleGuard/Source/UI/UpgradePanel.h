@@ -57,6 +57,8 @@ private:
 
     void switchSection(Section section);
     void rebuildTree(float contentWidth);
+    void layoutTreeViewport();
+    bool isBlankPoint(const ax::Vec2& worldPoint) const;
     TreeNodeView createTreeNode(int id, bool skill, const ax::Vec2& position);
     void refresh();
     void refreshUpgradeNode(TreeNodeView& node);
@@ -75,9 +77,11 @@ private:
     ax::DrawNode* _walletArt = nullptr;
     ax::ui::Text* _feedback       = nullptr;
     ax::ui::ScrollView* _scroll   = nullptr;
+    ax::ui::Layout* _tree        = nullptr;
     ax::ui::Button* _closeButton  = nullptr;
     ax::ui::Button* _startButton  = nullptr;
     ax::DrawNode* _startButtonBg  = nullptr;
+    ax::Touch* _dismissTouch = nullptr;
     struct ConnectionCache
     {
         std::vector<float> geometry;
@@ -98,4 +102,6 @@ private:
     bool _overview = true;
     ax::Vec2 _lastOrigin;
     ax::Size _lastVisibleSize;
+    ax::Vec2 _treeOrigin;
+    float _treeTop = 0;
 };

@@ -63,7 +63,9 @@ TEST_SUITE("RunBuffModel")
         selectTarget(elemental, RunBuffId::ElementalArrow);
         CHECK_EQ(elemental.resolve(base).arrowDamage, 4);
 
-        CHECK_EQ(elemental.resolve(base).knockbackDistance, doctest::Approx(36.0f));
+        CHECK_EQ(elemental.resolve(base).knockbackDistance, 0.0f);
+        base.knockbackDistance = 72.0f;
+        CHECK_EQ(elemental.resolve(base).knockbackDistance, 72.0f);
     }
 
     TEST_CASE("reset removes temporary stacks and pending choices")

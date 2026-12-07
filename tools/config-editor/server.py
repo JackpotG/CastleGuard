@@ -260,6 +260,9 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     validate_monsters(data, schema["abilities"])
                 if self.path == "/api/tree":
                     schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
+                    for node in data["upgrades"] + data["skills"]:
+                        if not isinstance(node, dict) or not isinstance(node.get("lockedDescription", ""), str):
+                            raise ValueError("未解锁说明必须是文本")
                     for node in data["upgrades"]:
                         validate_combat_abilities(node, schema["abilities"], upgrade=True)
                 body = (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")

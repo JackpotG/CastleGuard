@@ -29,7 +29,7 @@ struct PlayerCombatStats
     int multiShotCount    = 1;
     float criticalChance  = 0.0f;
     float criticalDamage  = 2.0f;
-    float knockbackDistance = 36.0f;
+    float knockbackDistance = 0.0f;
 };
 
 // 局内增益的逻辑所有者：候选、叠层和属性修饰都在这里，UI 只读结果。
