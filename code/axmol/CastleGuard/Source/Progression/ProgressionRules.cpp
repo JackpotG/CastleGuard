@@ -32,18 +32,23 @@ SkillId skillIdFromKey(const char* key)
 
 bool validUpgradeDefinition(const UpgradeDefinition& definition)
 {
-    if (definition.key.empty() || definition.name.empty() || definition.costs.empty() || definition.costs.size() > 50)
+    if (definition.key.empty() || definition.name.empty() || definition.costs.empty() ||
+        definition.costs.size() > UpgradeDefinition::MAX_CONFIGURED_LEVELS || definition.initialLevel < 0 ||
+        definition.initialLevel > definition.configuredLevels() ||
+        !validResearchSpell(definition.spell, definition.configuredLevels()))
         return false;
     if (!std::all_of(definition.costs.begin(), definition.costs.end(), [](int cost) { return cost > 0; }))
         return false;
     if ((definition.levelMode != UpgradeLevelMode::Finite && definition.levelMode != UpgradeLevelMode::Infinite) ||
         definition.costIncrement < 0 || (definition.isInfinite() && definition.effects.empty())) return false;
+    if (definition.spell.present() && (definition.track != UpgradeTrack::Magic || definition.isInfinite())) return false;
     const auto validValues = [&](const std::vector<float>& values) {
         return values.size() == definition.costs.size() + 1 &&
             std::all_of(values.begin(), values.end(), [](float v) { return std::isfinite(v); });
     };
     if (definition.effects.empty())
     {
+        if (definition.spell.present()) return true;
         const bool allowZero = definition.key == "precision" || definition.key == "mana_flow" || definition.key == "wall_armor";
         return validValues(definition.values) && std::all_of(definition.values.begin(), definition.values.end(),
             [allowZero](float value) { return value > 0 || (allowZero && value == 0); });

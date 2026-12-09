@@ -26,6 +26,7 @@ function currentLevel() { return state.documents.levels.data.levels[state.level]
 function currentWave() { return currentLevel().waves[state.wave]; }
 function currentGroup() { return currentWave().groups[state.group]; }
 function trackOf(upgrade) { return upgrade.track || "defense"; }
+function usesResearchTree() { return state.documents.tree?.data.upgrades.some((node) => node.spell); }
 function currentNode() {
   const data = state.documents.tree.data;
   const list = state.track === "spells" ? data.skills : data.upgrades;
@@ -101,6 +102,7 @@ function navigate(mode, track, updateHash = true) {
   if (!["home", "levels", "tree", "balance"].includes(mode) || !state.documents.tree) return;
   if (previewState.open) closePreview();
   state.mode = mode;
+  if (track === "spells" && usesResearchTree()) track = "magic";
   if (mode === "tree" && track && Object.hasOwn(trackNames, track)) {
     state.track = track;
     state.node = nodesForTrack()[0]?.id;
@@ -290,7 +292,7 @@ function renderSidebar() {
     return;
   }
   const data = documentData();
-  head.innerHTML = `<p class="sidebar-title">成长体系</p><div class="segment">${Object.entries(trackNames).map(([track, label]) => `<button class="${track === state.track ? "active" : ""}" data-action="select-track" data-track="${track}">${label}</button>`).join("")}</div>`;
+  head.innerHTML = `<p class="sidebar-title">成长体系</p><div class="segment">${Object.entries(trackNames).filter(([track]) => track !== "spells" || !usesResearchTree()).map(([track, label]) => `<button class="${track === state.track ? "active" : ""}" data-action="select-track" data-track="${track}">${label}</button>`).join("")}</div>`;
   if (state.track !== "spells") head.innerHTML += '<div class="toolbar"><button class="secondary-button" data-action="add-node">＋ 新建节点</button></div>';
   const nodes = state.track === "spells" ? data.skills : data.upgrades.filter((item) => trackOf(item) === state.track);
   list.innerHTML = nodes.map((node) => `<button class="sidebar-item ${node.id === state.node ? "selected" : ""}" data-action="select-node" data-id="${escapeHtml(node.id)}"><strong>${escapeHtml(node.name)}</strong><small>${escapeHtml(node.id)}${node.treeRow >= 0 ? ` · 第 ${node.treeRow + 1} 层` : ""}</small></button>`).join("");
@@ -485,6 +487,16 @@ function renderAbilities(owner, upgrade) {
   }
   return html;
 }
+function renderResearchSpell(node) {
+  if (node.track !== "magic") return "";
+  let html = `<div class="field"><label>主动法术</label><select data-action="research-spell-type"><option value="">无</option>${options(Object.keys(ResearchSpells.names), node.spell?.id, ResearchSpells.names)}</select></div>`;
+  if (node.spell) html += node.spell.levels.map((stats, level) => `<details><summary>${level === 0 ? "未学习" : `${level} 级`} · 伤害 ${stats.damage} · 耗蓝 ${stats.mana}</summary><div class="field-grid">${Object.entries(ResearchSpells.fields).map(([key, label]) => `<div class="field"><label>${label}</label><input type="number" step="any" data-action="research-spell-value" data-level="${level}" data-field="${key}" value="${escapeHtml(stats[key])}" aria-label="${level}级${label}"></div>`).join("")}</div></details>`).join("");
+  if (node.id === "mana_research") {
+    const data = state.documents.tree.data;
+    html += `<details><summary>战斗与经验规则</summary>${Object.entries({perKill: "每击杀经验", clearBonus: "通关经验", levelStep: "升级经验基数"}).map(([key, label]) => `<div class="field"><label>${label}</label><input type="number" data-action="research-experience" data-field="${key}" value="${data.experience?.[key] ?? 0}"></div>`).join("")}<div class="field"><label>怪物生命适配倍率</label><input type="number" step="any" data-action="research-enemy-scale" value="${data.enemyHealthMultiplier ?? 1}"></div></details>`;
+  }
+  return html;
+}
 function renderNodeInspector(node) {
   if (!node) { $("#inspector").innerHTML = '<p class="info-note">新建节点开始配置</p>'; return; }
   const isSkill = state.track === "spells";
@@ -494,6 +506,8 @@ function renderNodeInspector(node) {
   if (isSkill) {
     html += `<div class="field-grid">${field("node", "unlockStage", "解锁关卡 · 0 不启用", node.unlockStage, "number")}${field("node", "unlockCost", "水晶价格 · 0 不启用", node.unlockCost, "number")}</div><div class="field"><label class="line"><input data-scope="node" data-field="defaultUnlocked" type="checkbox" ${node.defaultUnlocked ? "checked" : ""}> 默认解锁</label></div>`;
   } else {
+    html += field("node", "initialLevel", "新存档初始等级", node.initialLevel ?? 0, "number");
+    if (node.evidence) html += `<p class="info-note">考据：${escapeHtml(node.evidence.status)}</p>`;
     html += field("node", "currency", "货币", options(["coins", "crystals"], node.currency, {coins: "金币", crystals: "水晶"}), "select");
     html += field("node", "levelMode", "升级模式", options(["finite", "infinite"], node.levelMode ?? "finite", {finite: "有限等级", infinite: "无限升级"}), "select");
     if (node.levelMode === "infinite") html += field("node", "costIncrement", "表后每级费用增量", node.costIncrement, "number") +
@@ -506,9 +520,11 @@ function renderNodeInspector(node) {
   }
   if (!isSkill) {
     html += `<div class="divider"></div><div class="line"><h3 class="grow">等级数值</h3><button class="small-button" data-action="add-upgrade-level" title="增加一级" aria-label="增加一级">+</button><button class="small-button danger-button" data-action="remove-upgrade-level" title="移除末级" aria-label="移除末级" ${node.costs.length <= 1 ? "disabled" : ""}>×</button></div>`;
-    html += node.costs.map((cost, index) => `<div class="level-row"><span>${index + 1} 级</span><input type="number" step="1" value="${escapeHtml(cost)}" data-action="edit-array" data-array="costs" data-index="${index}" aria-label="${index + 1} 级升级价格"><span>${node.currency === "coins" ? "金币" : "水晶"}</span></div>`).join("");
+    html += `<details ${node.costs.length <= 12 ? "open" : ""}><summary>逐级价格 · ${node.costs.length} 级</summary>` + node.costs.map((cost, index) => `<div class="level-row"><span>${index + 1} 级</span><input type="number" step="1" value="${escapeHtml(cost)}" data-action="edit-array" data-array="costs" data-index="${index}" aria-label="${index + 1} 级升级价格"><span>${node.currency === "coins" ? "金币" : "水晶"}</span></div>`).join("");
+    html += "</details>";
+    html += renderResearchSpell(node);
     html += `<div class="line"><h3 class="grow">升级效果</h3><button class="small-button" data-action="add-effect" aria-label="添加效果" title="添加效果">+</button></div>`;
-    html += node.effects.map((effect, index) => abilityForAttribute(effect.attribute) ? "" : `<div class="effect-card"><div class="line"><strong class="grow">效果 ${index + 1}</strong><button class="small-button danger-button" data-action="delete-effect" data-index="${index}" ${node.effects.length === 1 ? "disabled" : ""} aria-label="删除效果">×</button></div><div class="field"><label>属性</label><select data-action="effect-attribute" data-index="${index}" aria-label="效果 ${index + 1} 属性">${options(state.attributes.filter((a) => !abilityForAttribute(a.id)).map((a) => a.id), effect.attribute, Object.fromEntries(state.attributes.map((a) => [a.id, a.name])))}</select></div><div class="field"><label>计算方式</label><select data-action="effect-operation" data-index="${index}" aria-label="效果 ${index + 1} 计算方式">${options(["add", "multiply", "set"], effect.operation, {add: "增加数值", multiply: "乘以倍率", set: "设置基础值"})}</select></div>${effect.values.map((value, level) => `<div class="effect-value-row"><label>${level === 0 ? "未升级" : `${level} 级`}</label><input type="number" step="any" value="${escapeHtml(value)}" data-action="effect-value" data-index="${index}" data-level="${level}" aria-label="效果 ${index + 1} ${level} 级数值" ${level === 0 && effect.operation !== "set" ? "readonly" : ""}></div>`).join("")}</div>`).join("");
+    html += node.effects.map((effect, index) => abilityForAttribute(effect.attribute) ? "" : `<div class="effect-card"><div class="line"><strong class="grow">效果 ${index + 1}</strong><button class="small-button danger-button" data-action="delete-effect" data-index="${index}" ${node.effects.length === 1 && !node.spell ? "disabled" : ""} aria-label="删除效果">×</button></div><div class="field"><label>属性</label><select data-action="effect-attribute" data-index="${index}" aria-label="效果 ${index + 1} 属性">${options(state.attributes.filter((a) => !abilityForAttribute(a.id)).map((a) => a.id), effect.attribute, Object.fromEntries(state.attributes.map((a) => [a.id, a.name])))}</select></div><div class="field"><label>计算方式</label><select data-action="effect-operation" data-index="${index}" aria-label="效果 ${index + 1} 计算方式">${options(["add", "multiply", "set"], effect.operation, {add: "增加数值", multiply: "乘以倍率", set: "设置基础值"})}</select></div><details ${effect.values.length <= 13 ? "open" : ""}><summary>逐级效果 · ${effect.values.length - 1} 级</summary>${effect.values.map((value, level) => `<div class="effect-value-row"><label>${level === 0 ? "未升级" : `${level} 级`}</label><input type="number" step="any" value="${escapeHtml(value)}" data-action="effect-value" data-index="${index}" data-level="${level}" aria-label="效果 ${index + 1} ${level} 级数值" ${level === 0 && effect.operation !== "set" ? "readonly" : ""}></div>`).join("")}</details></div>`).join("");
     if (node.levelMode === "infinite") {
       html += '<h3>表后效果成长</h3>';
       for (const [index, effect] of node.effects.entries())
@@ -740,7 +756,7 @@ function handleAction(button) {
     currentNode().effects.push({attribute: state.attributes[0].id, operation: "add", values: [0, ...currentNode().costs.map(() => 1)]}); markDirty();
     if (currentNode().levelMode === "infinite") UpgradeEditor.prepareInfinite(currentNode());
   } else if (action === "delete-effect") {
-    if (currentNode().effects.length <= 1) return;
+    if (currentNode().effects.length <= 1 && !currentNode().spell) return;
     currentNode().effects.splice(index, 1); markDirty();
   } else if (action === "add-level") {
     const copy = clone(currentLevel()); copy.name = "新关卡";
@@ -782,11 +798,14 @@ function handleAction(button) {
     if (currentGroup().types.length <= 1) return;
     currentGroup().types.splice(index, 1); markDirty();
   } else if (action === "add-upgrade-level") {
-    const node = currentNode(); if (node.costs.length >= 50) { showToast("逐级表最多配置 50 级；更多等级可使用无限升级", true); return; } node.costs.push(Math.max(1, (node.costs.at(-1) || 1) * 2));
-    for (const effect of node.effects) effect.values.push(effect.values.at(-1)); markDirty();
+    const node = currentNode(); if (node.costs.length >= 4096) { showToast("逐级表最多配置 4096 级", true); return; } node.costs.push(Math.max(1, (node.costs.at(-1) || 1) * 2));
+    for (const effect of node.effects) effect.values.push(effect.values.at(-1));
+    if (node.spell) node.spell.levels.push(clone(node.spell.levels.at(-1))); markDirty();
   } else if (action === "remove-upgrade-level") {
     const node = currentNode(); if (node.costs.length <= 1) return;
-    node.costs.pop(); for (const effect of node.effects) effect.values.pop(); markDirty();
+    node.costs.pop(); for (const effect of node.effects) effect.values.pop();
+    if (node.spell) node.spell.levels.pop();
+    node.initialLevel = Math.min(node.initialLevel ?? 0, node.costs.length); markDirty();
   } else return;
   render();
   if (action === "add-node" || action === "add-child-node") {
@@ -829,6 +848,22 @@ document.addEventListener("change", (event) => {
     markDirty(); render(); return;
   }
   if (input.dataset.action === "type-at") { currentGroup().types[Number(input.dataset.index)] = input.value; markDirty(); render(); return; }
+  if (input.dataset.action === "research-spell-type") {
+    const node = currentNode();
+    if (input.value) node.spell = ResearchSpells.create(input.value, node.costs.length);
+    else delete node.spell;
+    markDirty(); render(); return;
+  }
+  if (input.dataset.action === "research-spell-value") {
+    currentNode().spell.levels[Number(input.dataset.level)][input.dataset.field] = input.value.trim() === "" ? NaN : Number(input.value);
+    markDirty(); return;
+  }
+  if (input.dataset.action === "research-experience") {
+    state.documents.tree.data.experience[input.dataset.field] = Number(input.value); markDirty(); return;
+  }
+  if (input.dataset.action === "research-enemy-scale") {
+    state.documents.tree.data.enemyHealthMultiplier = Number(input.value); markDirty(); return;
+  }
   if (input.dataset.action?.startsWith("effect-")) {
     const effect = currentNode().effects[Number(input.dataset.index)];
     if (input.dataset.action === "effect-growth-type") effect.growth = {type: input.value, value: input.value === "linear" ? 0 : 1};

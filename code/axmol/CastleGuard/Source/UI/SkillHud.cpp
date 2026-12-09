@@ -5,6 +5,7 @@
 #include "Progression/GameData.h"
 
 #include <cmath>
+#include <algorithm>
 
 using namespace ax;
 
@@ -39,6 +40,7 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
         }
         auto* glyph = DrawNode::create();
         glyph->setPosition(c);
+        _glyphs[i] = glyph;
         const auto& skill = GameData::getInstance().skillDefinition(static_cast<SkillId>(i));
         ProgressionIcons::draw(glyph, skill.icon, skill.key, "", s * .32f);
         btn->addChild(glyph, 1);
@@ -63,6 +65,9 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
     _manaBar = DrawNode::create();
     uiRoot->addChild(_manaBar, 5);
 
+    _manaText = Label::createWithSystemFont("", "Arial", 12);
+    _manaBar->addChild(_manaText);
+
     // 瞄准/报错提示：屏幕中部，平时隐藏
     _hint = Label::createWithSystemFont("", "Arial", 26);
     _hint->setTextColor(Color4B(255, 230, 140, 255));
@@ -75,12 +80,22 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
     battleRoot->addChild(_indicator, 4);  // 战场瞄准指示随世界移动
 }
 
+void SkillHud::configure(const std::vector<std::string>& iconKeys)
+{
+    _count = std::clamp(static_cast<int>(iconKeys.size()), 1, SkillResources::COUNT);
+    for (int i = 0; i < SkillResources::COUNT; ++i)
+    {
+        _glyphs[i]->clear();
+        if (i < _count && !iconKeys[i].empty()) ProgressionIcons::draw(_glyphs[i], "", iconKeys[i], "", SKILL_BTN_SIZE * .32f);
+        _buttons[i]->setVisible(_controlsVisible && i < _count);
+    }
+}
 void SkillHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique)
 {
     const float right = origin.x + visibleSize.width;
     const float s        = SKILL_BTN_SIZE;
     const float gap      = 8.0f;
-    const float totalW   = SkillResources::COUNT * s + (SkillResources::COUNT - 1) * gap;
+    const float totalW   = _count * s + (_count - 1) * gap;
     const float centerX  = (origin.x + right) * 0.5f;
     const float hudCenterY = origin.y + battle_hud_layout::bandCenter(
         visibleSize, oblique);
@@ -104,6 +119,7 @@ void SkillHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique)
                             hudCenterY - battle_hud_layout::METER_GAP * 0.5f - battle_hud_layout::METER_HEIGHT,
                             meterW, battle_hud_layout::METER_HEIGHT);
         _manaBar->setPosition(_manaBarRect.origin);
+        _manaText->setPosition(Vec2(meterW * .5f, battle_hud_layout::METER_HEIGHT * .5f));
     }
     if (_hint)
     {
@@ -116,6 +132,7 @@ void SkillHud::refresh(const SkillResources& resources, int aimingSkill,
 {
     if (_manaBar)
     {
+        _manaText->setString(StringUtils::format("%.0f / %.0f", resources.mana(), resources.maximumMana()));
         const float barW = _manaBarRect.size.width;
         _manaBar->clear();
         const float barH = _manaBarRect.size.height;
@@ -183,14 +200,15 @@ void SkillHud::refresh(const SkillResources& resources, int aimingSkill,
 
 void SkillHud::setControlsVisible(bool visible)
 {
-    for (auto* button : _buttons)
-        button->setVisible(visible);
+    _controlsVisible = visible;
+    for (int i = 0; i < SkillResources::COUNT; ++i)
+        _buttons[i]->setVisible(visible && i < _count);
     _manaBar->setVisible(visible);
 }
 
 int SkillHud::buttonAt(const Vec2& point) const
 {
-    for (int index = 0; index < SkillResources::COUNT; ++index)
+    for (int index = 0; index < _count; ++index)
         if (_buttonRects[index].containsPoint(point))
             return index;
     return -1;

@@ -24,6 +24,16 @@ std::string attributeLabel(const UpgradeAttribute& attribute)
 
 std::string valueText(const UpgradeDefinition& definition, int level)
 {
+    if (definition.spell.present())
+    {
+        if (level == 0) return "尚未习得";
+        const auto& stats = definition.spell.at(level);
+        std::string text = StringUtils::format("伤害 %.0f × %d\n耗蓝 %.0f\n冷却 %.1f 秒\n", stats.damage, stats.pulses, stats.mana, stats.cooldown);
+        text += stats.radius >= 9999 ? "全场" : StringUtils::format("范围 %.0f", stats.radius);
+        if (stats.duration > 0) text += StringUtils::format("\n持续 %.1f 秒", stats.duration);
+        if (stats.secondaryDamage > 0) text += StringUtils::format("\n燃烧 %.0f / 秒", stats.secondaryDamage);
+        return text;
+    }
     std::string result = definition.abilities.hasReflection() ? (level > 0 ? "反伤能力" : "反伤·未解锁") : "";
     for (const auto& effect : definition.effects)
     {

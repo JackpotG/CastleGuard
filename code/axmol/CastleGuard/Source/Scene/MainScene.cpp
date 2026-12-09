@@ -29,6 +29,7 @@
 #include "UI/BattleHudLayout.h"
 #include "Scene/CastleWorldLayout.h"
 #if CG_DEBUG_TOOLS
+#    include "App/PlannerWorkbench.h"
 #    include "UI/DevelopmentMenuPanel.h"
 #endif
 #include "Progression/GameData.h"
@@ -217,6 +218,7 @@ bool MainScene::init()
     initMonsterPool();
     _enemyBolts.init(_battleRoot);
     _fireballs.init(_battleRoot);
+    _castleDefenseView.init(_battleRoot);
     _effects.init(_battleRoot);
     srand((unsigned int)time(nullptr));  // 随机车道用（真随机源，调试期足够）
 
@@ -305,6 +307,9 @@ void MainScene::buildBattlefield(BattleLayout layout)
     _enemyBolts.clear();
     // 技能侧：飞行中火球/特效/待落箭雨一并回收（蓝量、冷却保留）
     _fireballs.clear();
+    _researchCasts.clear();
+    _castleDefense.clearProjectiles();
+    _castleDefenseView.clear();
     _effects.clear();
     _arrowRain.clear();
     _aimingSkill = -1;
@@ -483,6 +488,7 @@ void MainScene::buildBattlefield(BattleLayout layout)
     _archer.refreshLoaded(currentCombatStats());
 
     _skillHud.layout(origin, visibleSize, _battleLayout == BattleLayout::Oblique25D);
+    layoutResearchBattle(origin, visibleSize);
     layoutEconomyUI(origin, right, top);
     const auto supplyRects = _battleLayout == BattleLayout::Oblique25D
                                  ? obliqueSupplyRects(origin, visibleSize)
@@ -646,6 +652,14 @@ void MainScene::onImGuiDraw()
         _debugPanelSavedPos = Vec2(position.x, position.y);
     }
     ImGui::Text("帧率: %.1f", 1.0f / ImGui::GetIO().DeltaTime);
+    ImGui::BeginDisabled(!planner_workbench::supported());
+    if (ImGui::Button("打开策划配置工作台"))
+        _plannerWorkbenchMessage = planner_workbench::open();
+    ImGui::EndDisabled();
+    if (!planner_workbench::supported())
+        ImGui::TextDisabled("此入口仅用于macOS桌面版。");
+    if (!_plannerWorkbenchMessage.empty())
+        ImGui::TextWrapped("%s", _plannerWorkbenchMessage.c_str());
     if (ImGui::BeginTabBar("开发者工具标签"))
     {
         if (ImGui::BeginTabItem("开发模式控制"))
@@ -1096,6 +1110,9 @@ PlayerCombatStats MainScene::currentCombatStats() const
     base.multiShotCount = data.multiShotCount();
     base.knockbackDistance = data.knockbackDistance();
     base.criticalChance = data.criticalChance();
+    base.multiShotDamage = data.attributeValue("multi_shot_damage");
+    base.poisonSlow = data.attributeValue("poison_attack_slow");
+    base.poisonDuration = data.attributeValue("poison_duration");
     return _gameMode == GameMode::Endless ? _runBuffs.resolve(base) : base;
 }
 
@@ -1169,7 +1186,7 @@ bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
     }
     if (result.reflected > 0)
     {
-        AXLOGD("[DamageReflection] monster={} received={}, returned to wall={}", m.instanceId, result.applied, result.reflected);
+        AXLOGD("[Progression][DamageReflection] monster={} received={}, returned to wall={}", m.instanceId, result.applied, result.reflected);
         damageWall(result.reflected, 0, DamageKind::Reflected);
     }
     return result.applied > 0;
@@ -1217,7 +1234,10 @@ bool MainScene::hitMonsterWithArrow(const PlayerArcher::ArrowHit& arrow)
         if (monster.type == MonsterType::Shield)
             _effects.spawn(0, center, monster.bodyR + 8.0f, 0.18f);
         else if (damageMonster(monster, arrow.damage) && monster.state != MonsterState::Dead)
+        {
             applyKnockback(monster, arrow.knockbackDistance);
+            monster.researchStatus.poison(arrow.poisonSlow, arrow.poisonDuration);
+        }
         return true;
     }
     return false;
@@ -1479,6 +1499,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     m.attackTimer   = 0.0f;
     m.slowTimer     = 0.0f;   // 技能状态复位（池化复用，上一局的减速/麻痹不能带过来）
     m.stunTimer     = 0.0f;
+    m.researchStatus.reset();
     m.knockbackDirection = Vec2::ZERO;
     m.knockbackRemaining = 0.0f;
     m.windupTimer   = 0.0f;   // 攻击前摇复位（飞行怪/Boss）
@@ -1494,6 +1515,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     const float breathSpeedSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
     m.hp          = _monsterBalance.healthAtStage(type, _gameMode == GameMode::Campaign
                                                            ? static_cast<int>(_levelIndex) + 1 : 1);
+    if (_researchBattle) m.hp *= GameData::getInstance().enemyHealthMultiplier();
     m.maxHp       = m.hp;
     m.coinDrop    = parameters.coinDrop;
     m.actionPower = parameters.actionPower;
@@ -1740,6 +1762,16 @@ void MainScene::updateMonsters(float delta)
         {
             continue;
         }
+        if (m.state != MonsterState::Dead)
+        {
+            const int burnDamage = m.researchStatus.advance(delta);
+            if (burnDamage > 0) damageMonster(m, burnDamage);
+        }
+        const DefenseTarget defenseTarget{m.instanceId, {}, (m.targetPos - m.node->getPosition()).length(),
+            m.type != MonsterType::Flyer && m.type != MonsterType::Boss};
+        const float researchMove = m.researchStatus.movementMultiplier() *
+            (_researchBattle ? _castleDefense.movementMultiplier(defenseTarget) : 1);
+        const float researchAttack = m.researchStatus.attackMultiplier();
         // 程序化呼吸：正弦曲线驱动轻微 squash-and-stretch。只改变绘制缩放，
         // m.bodyR 与圆形命中判定保持不变，因此这是纯表现动画。
         m.breathPhase += m.breathSpeed * delta;
@@ -1757,7 +1789,7 @@ void MainScene::updateMonsters(float delta)
         }
         if (m.slowMark)
         {
-            m.slowMark->setVisible(m.slowTimer > 0.0f);
+            m.slowMark->setVisible(m.slowTimer > 0.0f || m.researchStatus.frozen());
         }
         // 闪电麻痹：计时衰减 + 黄电纹显隐；麻痹=移速大降（15%）+ 不能攻击
         if (m.stunTimer > 0.0f)
@@ -1766,7 +1798,7 @@ void MainScene::updateMonsters(float delta)
         }
         if (m.stunMark)
         {
-            m.stunMark->setVisible(m.stunTimer > 0.0f);
+            m.stunMark->setVisible(m.stunTimer > 0.0f || m.researchStatus.poisoned() || m.researchStatus.shocked());
         }
         // 攻击前摇标记（飞行怪）：橙环亮起 = "它要出手了"
         if (m.windupMark)
@@ -1812,6 +1844,7 @@ void MainScene::updateMonsters(float delta)
         {
         case MonsterState::Walk:
         {
+            if (m.researchStatus.frozen()) break;
             Vec2 pos    = m.node->getPosition();
             Vec2 target = m.targetPos;  // 出生时已含车道偏移，直线推进不纠偏
             Vec2 dir    = target - pos;
@@ -1845,12 +1878,12 @@ void MainScene::updateMonsters(float delta)
             // 减速不打断状态机，只在移动这一步打折——麻痹（15%）优先于冰冻（35%）
             const float effSpeed = m.stunTimer > 0.0f ? spd * STUN_SLOW
                                  : m.slowTimer > 0.0f ? spd * FREEZE_SLOW : spd;
-            m.node->setPosition(pos + dir * effSpeed * delta);
+            m.node->setPosition(pos + dir * effSpeed * researchMove * delta);
             break;
         }
         case MonsterState::Attack:
         {
-            if (m.stunTimer > 0.0f)
+            if (m.stunTimer > 0.0f || m.researchStatus.frozen())
             {
                 break;  // 麻痹中：不能攻击也不能动（计时器也不走，解除后重新起手）
             }
@@ -1861,7 +1894,7 @@ void MainScene::updateMonsters(float delta)
                 if (m.windupTimer > 0.0f)
                 {
                     // 前摇中：悬停不动，计时走完才发射
-                    m.windupTimer -= delta;
+                    m.windupTimer -= delta * researchAttack;
                     if (m.windupTimer <= 0.0f)
                     {
                         _enemyBolts.fire(m.node->getPosition() + Vec2(0, m.bodyR), laneWallPos(m.lane),
@@ -1886,9 +1919,9 @@ void MainScene::updateMonsters(float delta)
                     Vec2 sway(-dir.y * sinf(m.wanderPhase) * FLYER_SWAY_AMP,
                               dir.x * sinf(m.wanderPhase) * FLYER_SWAY_AMP);
                     const float effSpeed = m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed;
-                    m.node->setPosition(pos + (dir * effSpeed + sway) * delta);
+                    m.node->setPosition(pos + (dir * effSpeed + sway) * researchMove * delta);
                 }
-                m.attackTimer += delta;
+                m.attackTimer += delta * researchAttack;
                 if (m.attackTimer >= m.attackInterval)
                 {
                     m.attackTimer = m.attackInterval;  // 钳住不溢出，前摇结束才清零
@@ -1902,7 +1935,7 @@ void MainScene::updateMonsters(float delta)
             {
                 if (m.windupTimer > 0.0f)
                 {
-                    m.windupTimer -= delta;
+                    m.windupTimer -= delta * researchAttack;
                     if (m.windupTimer <= 0.0f)
                     {
                         // 扇形三连发：以正对城墙点为轴横向散开
@@ -1930,9 +1963,9 @@ void MainScene::updateMonsters(float delta)
                     Vec2 sway(-dir.y * sinf(m.wanderPhase) * FLYER_SWAY_AMP * 0.7f,
                               dir.x * sinf(m.wanderPhase) * FLYER_SWAY_AMP * 0.7f);
                     const float effSpeed = m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed;
-                    m.node->setPosition(pos + (dir * effSpeed + sway) * delta);
+                    m.node->setPosition(pos + (dir * effSpeed + sway) * researchMove * delta);
                 }
-                m.attackTimer += delta;
+                m.attackTimer += delta * researchAttack;
                 if (m.attackTimer >= m.attackInterval)
                 {
                     m.attackTimer = m.attackInterval;
@@ -1944,7 +1977,7 @@ void MainScene::updateMonsters(float delta)
             // 阵型克制的核心：它站在怪群后方，逼玩家越过前排点杀后排
             if (m.type == MonsterType::Healer)
             {
-                m.attackTimer += delta;
+                m.attackTimer += delta * researchAttack;
                 if (m.attackTimer >= m.attackInterval)
                 {
                     m.attackTimer -= m.attackInterval;
@@ -1969,7 +2002,7 @@ void MainScene::updateMonsters(float delta)
             // 不集火就越打越多；池容量是召唤通胀的天然刹车
             if (m.type == MonsterType::Summoner)
             {
-                m.attackTimer += delta;
+                m.attackTimer += delta * researchAttack;
                 if (m.attackTimer >= m.attackInterval)
                 {
                     m.attackTimer -= m.attackInterval;
@@ -1982,7 +2015,7 @@ void MainScene::updateMonsters(float delta)
                 }
                 break;
             }
-            m.attackTimer += delta;
+            m.attackTimer += delta * researchAttack;
             if (m.attackTimer >= m.attackInterval)
             {
                 m.attackTimer -= m.attackInterval;
@@ -2026,6 +2059,9 @@ void MainScene::clearField()
     _enemyBolts.clear();
     // 技能侧同步清场：火球/特效/待落箭雨
     _fireballs.clear();
+    _researchCasts.clear();
+    _castleDefense.clearProjectiles();
+    _castleDefenseView.clear();
     _effects.clear();
     _arrowRain.clear();
 }
@@ -2324,6 +2360,7 @@ void MainScene::resetBattleForRun()
         ? GameData::getInstance().consumeCampaignSupplies() : CampaignBattleSupplies{};
     _wallMaxHP = GameData::getInstance().wallMaxHealth() + (supplies.wallKit ? 20 : 0);
     _wallHP    = _wallMaxHP;
+    configureResearchBattle();
     _skillResources.reset(supplies.manaCharm ? 2.0f : 0.0f);
     _aimingSkill = -1;
     _aimDragging = false;
@@ -2423,14 +2460,14 @@ void MainScene::damageWall(int dmg, MonsterInstanceId source, DamageKind kind)
         if (auto* attacker = livingMonster(source))
         {
             damageMonster(*attacker, result.reflected, DamageKind::Reflected);
-            AXLOGD("[DamageReflection] wall received={}, returned to monster={} damage={}", result.applied, source, result.reflected);
+            AXLOGD("[Progression][DamageReflection] wall received={}, returned to monster={} damage={}", result.applied, source, result.reflected);
         }
     refreshCombatHUD();
-    AXLOGD("[DamageReflection][Wall] health={}, kills={}", _wallHP, data.economy().runKills());
+    AXLOGD("[Progression][DamageReflection][Wall] health={}, kills={}", _wallHP, data.economy().runKills());
     if (_wallHP == 0)
     {
         // 城破后波次状态机冻结（updateWaves 守卫），随后显示结算。
-        AXLOGI("[DamageReflection][Campaign] wall destroyed: entering defeat settlement");
+        AXLOGI("[Progression][DamageReflection][Campaign] wall destroyed: entering defeat settlement");
         showSettlement(false);
     }
 }
@@ -2797,6 +2834,11 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
 
 bool MainScene::isSkillAvailable(SkillId id) const
 {
+    if (_researchBattle)
+    {
+        const int slot = static_cast<int>(id);
+        return slot >= 0 && slot < ResearchSpellLoadout::COUNT && _battleSpells[slot] != ResearchSpellId::None;
+    }
     // 五关拆分前的稳定核心基线默认开放三项基础技能。这里只改变本局可用性，
     // 不调用解锁接口，因此不会绕过闯关进度写入玩家存档。
     if (_gameMode == GameMode::Core && id != SkillId::Lightning)
@@ -2815,6 +2857,11 @@ void MainScene::tryAimSkill(int index)
     }
     if (!isSkillAvailable(static_cast<SkillId>(index)))
     {
+        if (_researchBattle)
+        {
+            _skillHud.showHint("此槽未携带法术，请在工坊的法术详情中选择", 1.8f);
+            return;
+        }
         const auto& definition = GameData::getInstance().skillDefinition(static_cast<SkillId>(index));
         _skillHud.showHint(definition.unlockStage > 0
                                ? StringUtils::format("技能尚未解锁：第 %d 关自动解锁", definition.unlockStage)
@@ -2843,9 +2890,10 @@ void MainScene::tryAimSkill(int index)
     }
     _aimingSkill = index;
     const char* names[SKILL_COUNT] = {"火球", "冰冻", "箭雨", "闪电"};
-    _skillHud.showHint(StringUtils::format("「%s」在战场按下选择落点，抬起释放", names[index]), 0.0f);
+    const std::string name = _researchBattle ? equippedSpellName(index) : names[index];
+    _skillHud.showHint(StringUtils::format("「%s」在战场按下选择落点，抬起释放", name.c_str()), 0.0f);
     // 注意：预瞄阶段不显示范围圈——在战场上按下才出现（Stark 定的交互规格）
-    AXLOGD("进入瞄准：{}", names[index]);
+    AXLOGD("[Progression] aiming spell: {}", name);
 }
 
 void MainScene::updateAimIndicator(const Vec2& pos)
@@ -2863,6 +2911,13 @@ void MainScene::updateAimIndicator(const Vec2& pos)
         directRadius = LIGHTNING_DIRECT_R;
         break;
     default: break;
+    }
+    if (_researchBattle && _aimingSkill < ResearchSpellLoadout::COUNT)
+    {
+        radius = std::min(_battleSpellStats[_aimingSkill].radius, _director->getVisibleSize().height);
+        const auto element = researchSpellElement(_battleSpells[_aimingSkill]);
+        _skillHud.showIndicator(element == SpellElement::Fire ? 0 : element == SpellElement::Ice ? 1 : 3, pos, radius, 0);
+        return;
     }
     _skillHud.showIndicator(_aimingSkill, pos, radius, directRadius);
 }
@@ -2889,6 +2944,15 @@ void MainScene::castSkill(const Vec2& pos)
     _skillHud.hideIndicator();
     _skillHud.hideHint();
 
+    if (_researchBattle && i < ResearchSpellLoadout::COUNT)
+    {
+        const auto id = _battleSpells[i];
+        _researchCasts.schedule(id, _battleSpellStats[i], {pos.x, pos.y});
+        if (researchSpellElement(id) == SpellElement::Fire) _fireballs.launch(_archer.position(), pos);
+        AXLOGI("[Progression] cast spell: key={}, damage={}, pulses={}, mana={}", researchSpellKey(id),
+            _battleSpellStats[i].damage, _battleSpellStats[i].pulses, _skillResources.mana());
+        return;
+    }
     switch (static_cast<SkillType>(i))
     {
     case SkillType::Fireball:
@@ -2983,6 +3047,7 @@ void MainScene::updateSkills(float delta)
     _skillHud.tickHint(delta, _aimingSkill >= 0);
 
     _fireballs.update(delta, [this](const Vec2& target) {
+        if (_researchBattle) return;
         const float radiusSquared = FIREBALL_RADIUS * FIREBALL_RADIUS;
         for (auto& monster : _monsterPool)
         {
@@ -3009,6 +3074,7 @@ void MainScene::updateSkills(float delta)
         _effects.spawn(2, position, 0.0f, 0.25f);
     });
 
+    if (_researchBattle) updateResearchBattle(delta);
     _effects.update(delta);
     refreshSkillHUD();
 }

@@ -7,7 +7,7 @@ const PlannerHome = (() => {
   };
   function render(documents, dirty) {
     const levels = documents.levels.data.levels.length;
-    const nodes = documents.tree.data.upgrades.length + documents.tree.data.skills.length;
+    const nodes = documents.tree.data.upgrades.length + (documents.tree.data.upgrades.some(node => node.spell) ? 0 : documents.tree.data.skills.length);
     const monsters = Object.keys(documents.monsters.data.monsters).length;
     const card = (mode, index, title, copy, count, unit, tags, changed) => `<button class="tool-card tool-${mode}" data-action="open-tool" data-mode="${mode}">
       <span class="tool-card-top"><span class="tool-icon"><svg viewBox="0 0 48 48" aria-hidden="true">${icons[mode]}</svg></span><span class="tool-index">0${index}</span></span>
@@ -28,7 +28,7 @@ const PlannerHome = (() => {
         ${shortcut('bow', '军械所', '弓箭属性与武器技能', '弓')}
         ${shortcut('magic', '研究院', '法力与法术强化', '法')}
         ${shortcut('defense', '城防营', '城墙与防御设施', '城')}
-        ${shortcut('spells', '法术研习', '主动法术与解锁关系', '术')}
+        ${documents.tree.data.upgrades.some(node => node.spell) ? '' : shortcut('spells', '法术研习', '主动法术与解锁关系', '术')}
       </div>
       <div class="planner-footnote"><span class="planner-footnote-mark" aria-hidden="true">✓</span><p><strong>一份配置，贯通整个游戏。</strong><span>切换工具会保留本次修改。编辑完成后，在对应工具中点击“保存配置”。</span></p></div>
     </section>`;

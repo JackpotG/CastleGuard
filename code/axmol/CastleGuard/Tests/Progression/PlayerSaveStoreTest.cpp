@@ -106,7 +106,7 @@ TEST_SUITE("PlayerSaveStore")
         store.save(saved, {upgrade}, skills);
         const auto loaded = store.load({upgrade}, skills);
 
-        CHECK_EQ(storage.values.at("cg.save.version"), 5);
+        CHECK_EQ(storage.values.at("cg.save.version"), 6);
         CHECK_EQ(storage.values.at("cg.save.upgrade.arrow_damage"), 1);
         CHECK_EQ(storage.values.at("cg.save.skill.lightning"), 1);
         CHECK_EQ(storage.flushCount, 1);

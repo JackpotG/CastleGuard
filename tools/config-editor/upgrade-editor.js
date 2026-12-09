@@ -1,5 +1,6 @@
 const UpgradeEditor = (() => {
   const abilityEditor = typeof module !== "undefined" ? require("./combat-abilities.js") : CombatAbilityEditor;
+  const researchSpells = typeof module !== "undefined" ? require("./research-spells.js") : ResearchSpells;
   const layout = Object.freeze({minX: .12, maxX: .88, minGap: .18, maxRow: 16});
   const englishTerms = Object.freeze({
     "强力一击": "heavy_strike", "坚固城墙": "wall_health", "奥术专注": "spell_efficiency",
@@ -43,6 +44,7 @@ const UpgradeEditor = (() => {
     }
     for (const node of data.upgrades) {
       if (!node.effects && Array.isArray(node.values)) node.effects = [{attribute: node.id, operation: "set", values: node.values}];
+      if (node.spell) node.effects ??= [];
       delete node.values;
       abilityEditor.normalizeNode(node, abilities);
       node.track ??= "defense";
@@ -88,11 +90,16 @@ const UpgradeEditor = (() => {
     }
     const ids = new Set();
     const setters = new Set();
+    const spells = new Set();
+    if (data.experience && (!Number.isInteger(data.experience.perKill) || data.experience.perKill < 0 || data.experience.perKill > 99999 ||
+        !Number.isInteger(data.experience.clearBonus) || data.experience.clearBonus < 0 || data.experience.clearBonus > 99999 ||
+        !Number.isInteger(data.experience.levelStep) || data.experience.levelStep < 1 || data.experience.levelStep > 99999)) return "经验规则无效";
+    if (data.enemyHealthMultiplier !== undefined && (!Number.isFinite(data.enemyHealthMultiplier) || data.enemyHealthMultiplier < .01 || data.enemyHealthMultiplier > 1000)) return "战斗生命倍率无效";
     for (const node of data.upgrades) {
       if (!validId(node.id) || ids.has(node.id)) return "节点 ID 无效或重复";
       ids.add(node.id);
       if (!node.name?.trim() || !node.description?.trim() || !["coins", "crystals"].includes(node.currency) ||
-          !node.costs?.length || node.costs.length > 50 || !node.costs.every((v) => Number.isInteger(v) && v > 0 && v <= 2147483647))
+          !node.costs?.length || node.costs.length > 4096 || !node.costs.every((v) => Number.isInteger(v) && v > 0 && v <= 2147483647))
         return `${node.id} 的名称、说明、货币或价格无效`;
       if (!["finite", "infinite"].includes(node.levelMode ?? "finite")) return `${node.id} 的升级模式无效`;
       if ((node.levelMode === "infinite" || node.costIncrement !== undefined) &&
@@ -101,7 +108,14 @@ const UpgradeEditor = (() => {
       if (!Number.isInteger(node.unlockStage ?? 0) || (node.unlockStage ?? 0) < 0 || (node.unlockStage ?? 0) > 2147483647) return "解锁关卡须为非负整数";
       const abilityError = abilityEditor.validateNode(node, abilities);
       if (abilityError) return `${node.id}：${abilityError}`;
-      if (!node.effects?.length) return "每个节点至少需要一个效果";
+      if (!Number.isInteger(node.initialLevel ?? 0) || (node.initialLevel ?? 0) < 0 || (node.initialLevel ?? 0) > node.costs.length) return "初始等级无效";
+      const spellError = researchSpells.validate(node);
+      if (spellError) return `${node.id}：${spellError}`;
+      if (node.spell) {
+        if (spells.has(node.spell.id)) return "同一法术不能重复挂载";
+        spells.add(node.spell.id);
+      }
+      if (!node.effects?.length && !node.spell) return "每个节点至少需要一个效果";
       for (const effect of node.effects) {
         if (node.levelMode === "infinite" && !effect.growth) return `${node.id} 的无限效果缺少成长配置`;
         if (effect.growth) {

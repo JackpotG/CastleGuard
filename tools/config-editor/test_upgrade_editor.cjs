@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const {normalize, validate, validateLayout, create, suggestId, normalizeId, renameId} = require('./upgrade-editor.js');
 const {plan} = require('./tree-position.js');
 const root = '../../code/axmol/CastleGuard/Content/config/';
-const data = () => normalize(JSON.parse(fs.readFileSync(new URL(root + 'upgrades.json', `file://${__filename}`))));
+const data = () => normalize(JSON.parse(fs.readFileSync(new URL(root + '../../Tests/fixtures/pre-replica-upgrades.json', `file://${__filename}`))));
 const attributes = JSON.parse(fs.readFileSync(new URL(root + 'upgrade-attributes.json', `file://${__filename}`))).attributes;
 
 test('infinite fixture roundtrips mixed modes and permits high parent thresholds', () => {

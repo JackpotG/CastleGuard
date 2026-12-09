@@ -1,0 +1,43 @@
+#pragma once
+
+#include "Battle/CombatDamage.h"
+#include "Battle/ResearchSpell.h"
+
+#include <unordered_map>
+#include <vector>
+
+struct CastleDefenseStats
+{
+    int towers = 0;
+    float towerDamage = 40, towerInterval = 1.5f, boltSpeed = 360;
+    float splashRatio = 0, splashRadius = 44;
+    float lavaWidth = 0, lavaDamage = 20, lavaSlow = 0;
+};
+struct DefenseTarget
+{
+    MonsterInstanceId id = 0;
+    SpellPoint position;
+    float distanceToWall = 0;
+    bool grounded = true;
+};
+struct DefenseHit { MonsterInstanceId id; int damage; bool splash = false; };
+struct MagicBolt { SpellPoint position; MonsterInstanceId target; };
+
+// Owns tower cadence, homing bolts, and each target's fractional lava damage.
+class CastleDefenseModel
+{
+public:
+    void reset(CastleDefenseStats stats, SpellPoint leftTower, SpellPoint rightTower);
+    void clearProjectiles() { _bolts.clear(); _lavaRemainders.clear(); }
+    void setTowerOrigins(SpellPoint left, SpellPoint right) { _towers[0] = left; _towers[1] = right; }
+    std::vector<DefenseHit> advance(float delta, const std::vector<DefenseTarget>& targets);
+    float movementMultiplier(const DefenseTarget& target) const;
+    const CastleDefenseStats& stats() const { return _stats; }
+    const std::vector<MagicBolt>& bolts() const { return _bolts; }
+private:
+    CastleDefenseStats _stats;
+    SpellPoint _towers[2];
+    float _cooldown = 0;
+    std::vector<MagicBolt> _bolts;
+    std::unordered_map<MonsterInstanceId, float> _lavaRemainders;
+};

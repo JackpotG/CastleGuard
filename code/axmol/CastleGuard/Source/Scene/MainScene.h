@@ -44,6 +44,7 @@
 #include "UI/SettlementView.h"
 #include "Battle/SkillResources.h"
 #include "UI/SkillHud.h"
+#include "UI/CastleDefenseView.h"
 #include "Battle/WaveDirector.h"
 #include "axmol.h"
 
@@ -150,6 +151,7 @@ private:
     bool _sandboxNoFireCooldown  = false;
     bool _debugPanelParked       = false;
     ax::Vec2 _debugPanelSavedPos = ax::Vec2::ZERO;
+    std::string _plannerWorkbenchMessage;
     int _monsterTuningType       = 0;
     int _monsterTuningDirtyType  = -1;
     DebugPlayerData _sandboxDraft;
@@ -172,6 +174,7 @@ private:
     {
         MonsterInstanceId instanceId = 0;  // 每次出生更换，弹丸不能误伤池中复用后的对象
         CombatAbilities abilities;
+        ResearchEnemyStatus researchStatus;
         ax::DrawNode* node = nullptr;   // 占位外观（池化复用；出生时才按类型画皮）
         int lane           = 0;         // 车道编号（统一数据模型：车道 + 推进）
         ax::Vec2 targetPos;             // 推进终点（出生点+同一份抖动，保证走直线不纠偏）
@@ -320,6 +323,17 @@ private:
     void killMonster(Monster& m);                              // 击杀统一入口（进 Dead 态）
     bool damageMonster(Monster& m, int dmg, DamageKind kind = DamageKind::Attack);
 
+    void configureResearchBattle();
+    void layoutResearchBattle(const ax::Vec2& origin, const ax::Size& size);
+    void updateResearchBattle(float delta);
+    void resolveResearchBurst(const SpellBurst& burst);
+    std::string equippedSpellName(int slot) const;
+    bool _researchBattle = false;
+    ResearchSpellLoadout::Slots _battleSpells{};
+    std::array<SpellLevel, ResearchSpellLoadout::COUNT> _battleSpellStats{};
+    ResearchSpellCasts _researchCasts;
+    CastleDefenseModel _castleDefense;
+    CastleDefenseView _castleDefenseView;
     SkillResources _skillResources;
     int _aimingSkill = -1;                      // 瞄准中的技能序号；-1 = 未瞄准
     bool _aimDragging = false;                  // 按住按钮拖动中（抬起=释放）

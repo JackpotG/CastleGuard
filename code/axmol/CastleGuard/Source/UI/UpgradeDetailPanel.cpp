@@ -40,6 +40,8 @@ bool UpgradeDetailPanel::init()
     _current = label(18, _content);
     _next = label(18, _content);
     _next->setTextColor(UpgradeVisuals::GREEN);
+    _loadout = Node::create();
+    _content->addChild(_loadout);
     _requirements = Node::create();
     _content->addChild(_requirements);
     _contentArt = DrawNode::create();
@@ -152,6 +154,9 @@ DetailContent upgradeContent(UpgradeId id)
     content.currency = definition.currency;
     content.title = definition.name;
     content.description = definition.description;
+    if (definition.key == "senior_hunter")
+        content.description += StringUtils::format("\n玩家 Lv.%d · 经验 %d / %d", data.experience().level(),
+            data.experience().intoLevel(), data.experience().nextLevelCost());
     if (content.complete || content.ready)
     {
         content.current = StringUtils::format("当前 · %d 级\n", level) +
@@ -224,6 +229,37 @@ void UpgradeDetailPanel::refresh()
     UpgradeVisuals::drawStatus(_buttonArt, content.complete ? UpgradeVisuals::StatusIcon::Check
         : content.ready ? UpgradeVisuals::StatusIcon::Up : UpgradeVisuals::StatusIcon::Lock,
         Vec2(24,18), 8, Color4F(content.complete ? UpgradeVisuals::GREEN : UpgradeVisuals::MUTED));
+    _loadout->removeAllChildren();
+    _loadout->setContentSize(Size(_content->getContentSize().width, 0));
+    if (_id >= 0 && !_skill)
+    {
+        auto& data = GameData::getInstance();
+        const auto& node = data.upgradeDefinition(static_cast<UpgradeId>(_id));
+        if (node.spell.present() && data.upgradeLevel(node.id) > 0)
+        {
+            const float buttonWidth = (_content->getContentSize().width - 16) / 3;
+            for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
+            {
+                auto* button = ui::Button::create();
+                button->ignoreContentAdaptWithSize(false);
+                button->setContentSize(Size(buttonWidth, 38));
+                button->setTitleFontName("Arial");
+                button->setTitleFontSize(16);
+                button->setTitleText(StringUtils::format(data.researchSpellSlot(node.spell.id) == slot ? "已携带 %d" : "携带至 %d", slot + 1));
+                button->setAnchorPoint(Vec2(0, 1));
+                button->setPosition(Vec2(slot * (buttonWidth + 8), 0));
+                auto* art = DrawNode::create();
+                UpgradeVisuals::drawButton(art, button->getContentSize(), true);
+                button->addChild(art, -1);
+                button->addClickEventListener([this, id = node.spell.id, slot](Object*) {
+                    GameData::getInstance().equipResearchSpell(id, slot);
+                    refresh();
+                });
+                _loadout->addChild(button);
+            }
+            _loadout->setContentSize(Size(_content->getContentSize().width, 48));
+        }
+    }
     layoutContent();
 }
 
@@ -237,7 +273,9 @@ void UpgradeDetailPanel::layoutContent()
     const float comparisonH = hasComparison ? std::max(_current->getContentSize().height, _next->getContentSize().height) : 0;
     const float requirementsH = _requirements->getContentSize().height;
     const float requirementsGap = requirementsH > 0 ? 6 : 0;
-    const float contentH = _title->getContentSize().height + 6 + descriptionH + comparisonH +
+    const float loadoutH = _loadout->getContentSize().height;
+    const float loadoutGap = loadoutH > 0 ? 8 : 0;
+    const float contentH = _title->getContentSize().height + 6 + descriptionH + comparisonH + loadoutGap + loadoutH +
                            requirementsGap + requirementsH + 4;
     const float viewportH = std::min(contentH, _maxHeight - FOOTER_HEIGHT - CONTENT_PADDING);
     const Size size(_width, FOOTER_HEIGHT + viewportH + CONTENT_PADDING);
@@ -267,7 +305,9 @@ void UpgradeDetailPanel::layoutContent()
         _contentArt->drawLine(arrow + Vec2(3,7), arrow + Vec2(10,0), color, 2);
         _contentArt->drawLine(arrow + Vec2(3,-7), arrow + Vec2(10,0), color, 2);
     }
-    y -= comparisonH + requirementsGap;
+    y -= comparisonH + loadoutGap;
+    _loadout->setPosition(Vec2(0, y));
+    y -= loadoutH + requirementsGap;
     _requirements->setPosition(Vec2(0, y));
 }
 

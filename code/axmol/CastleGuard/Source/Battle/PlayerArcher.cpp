@@ -259,9 +259,11 @@ void PlayerArcher::fireAt(const Vec2& target, const PlayerCombatStats& stats)
         arrow.active = true;
         arrow.loaded = false;
         arrow.loadedShotIndex = -1;
-        arrow.damage = critical ? static_cast<int>(std::ceil(stats.arrowDamage * stats.criticalDamage))
-                                : stats.arrowDamage;
+        arrow.damage = critical ? static_cast<int>(std::ceil(stats.arrowDamage * stats.multiShotDamage * stats.criticalDamage))
+                                : static_cast<int>(std::ceil(stats.arrowDamage * stats.multiShotDamage));
         arrow.knockbackDistance = stats.knockbackDistance;
+        arrow.poisonSlow = stats.poisonSlow;
+        arrow.poisonDuration = stats.poisonDuration;
         arrow.velocity = shotDir * _tuning.arrowSpeed;
         arrow.node->setRotation(-angle * RAD2DEG);
         arrow.node->setScale(critical ? ARROW_VISUAL_SCALE * 1.35f : ARROW_VISUAL_SCALE);
@@ -289,7 +291,7 @@ void PlayerArcher::updateProjectiles(float delta, const Rect& bounds,
                              pos.x > bounds.getMaxX() + OUT_OF_BOUNDS_MARGIN ||
                              pos.y < bounds.getMinY() - OUT_OF_BOUNDS_MARGIN ||
                              pos.y > bounds.getMaxY() + OUT_OF_BOUNDS_MARGIN;
-        if (hitTest({pos, arrow.damage, arrow.knockbackDistance}) || outside)
+        if (hitTest({pos, arrow.damage, arrow.knockbackDistance, arrow.poisonSlow, arrow.poisonDuration}) || outside)
         {
             arrow.active = false;
             arrow.node->setVisible(false);

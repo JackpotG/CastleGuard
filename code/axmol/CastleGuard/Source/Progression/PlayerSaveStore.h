@@ -5,6 +5,8 @@
 struct PlayerSaveSnapshot
 {
     int version = 0;
+    int experience = 0;
+    ResearchSpellLoadout::Slots researchLoadout{ResearchSpellId::None, ResearchSpellId::None, ResearchSpellId::None};
     int coins = 0;
     int crystals = 0;
     int highestClearedStage = 0;

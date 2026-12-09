@@ -73,6 +73,17 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(self.request("/api/game/other", {}, method="POST")[0], 404)
         self.launcher.launch.assert_not_called()
 
+    def test_original_research_roundtrip_and_rejected_spell_preserve_revision(self):
+        original = json.loads((PROJECT_ROOT / CONFIG_PATHS["tree"]).read_text(encoding="utf-8"))
+        loaded = self.request("/api/tree")[1]
+        status, saved = self.request("/api/tree", {"revision": loaded["revision"], "data": original})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request("/api/tree")[1]["data"], original)
+        spell = next(node for node in original["upgrades"] if "spell" in node)
+        spell["spell"]["levels"][1]["pulses"] = 0
+        self.assertEqual(self.request("/api/tree", {"revision": saved["revision"], "data": original})[0], 400)
+        self.assertEqual(self.request("/api/tree")[1]["revision"], saved["revision"])
+
     def test_roundtrip_and_stale_revision(self):
         status, loaded = self.request("/api/levels")
         self.assertEqual(status, 200)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Battle/CombatAbilities.h"
+#include "Battle/ResearchSpell.h"
 
 #include <array>
 #include <cstddef>
@@ -81,6 +82,7 @@ struct UpgradeRequirement
 
 struct UpgradeDefinition
 {
+    static constexpr int MAX_CONFIGURED_LEVELS = 4096;
     UpgradeId id = UpgradeId::ArrowDamage;
     std::string key;
     std::string name;
@@ -102,6 +104,8 @@ struct UpgradeDefinition
     int costIncrement = 0;
     std::string icon; // 可选表现资源 ID；不参与成长或战斗计算。
     std::string lockedDescription;
+    int initialLevel = 0;
+    ResearchSpellDefinition spell;
 
     bool isInfinite() const { return levelMode == UpgradeLevelMode::Infinite; }
     int configuredLevels() const { return static_cast<int>(costs.size()); }

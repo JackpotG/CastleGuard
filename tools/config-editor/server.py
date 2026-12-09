@@ -42,6 +42,7 @@ STATIC_FILES = {
     "/planner-home.js": ("planner-home.js", "text/javascript; charset=utf-8"),
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/research-spells.js": ("research-spells.js", "text/javascript; charset=utf-8"),
     "/upgrade-editor.js": ("upgrade-editor.js", "text/javascript; charset=utf-8"),
     "/progression-icons.js": ("progression-icons.js", "text/javascript; charset=utf-8"),
     "/combat-abilities.js": ("combat-abilities.js", "text/javascript; charset=utf-8"),
@@ -91,6 +92,40 @@ def validate_combat_abilities(owner, definitions, upgrade=False):
             definition = next((d for d in definitions if any(p["attribute"] == effect.get("attribute") for p in d["parameters"])), None)
             if definition and definition["id"] not in seen:
                 raise ValueError("反伤数值须先挂载反伤能力")
+
+
+def validate_research(data):
+    """Reject malformed typed research before it reaches the game fallback catalogue."""
+    spell_ids = {"fireball", "glacial_spike", "lightning_strike", "meteor", "frost_nova", "thunder_storm", "armageddon", "ice_age", "ragnarok"}
+    seen = set()
+    for node in data["upgrades"]:
+        costs = node.get("costs", [])
+        initial = node.get("initialLevel", 0)
+        if not isinstance(initial, int) or isinstance(initial, bool) or not 0 <= initial <= len(costs):
+            raise ValueError("初始等级无效")
+        spell = node.get("spell")
+        if spell is None:
+            continue
+        if (not isinstance(spell, dict) or spell.get("id") not in spell_ids or spell["id"] in seen or
+                node.get("track") != "magic" or node.get("levelMode", "finite") != "finite" or
+                not isinstance(spell.get("levels"), list) or len(spell["levels"]) != len(costs) + 1):
+            raise ValueError("法术身份、等级或所属分类无效")
+        seen.add(spell["id"])
+        for index, level in enumerate(spell["levels"]):
+            fields = ("damage", "mana", "radius", "cooldown", "duration", "secondaryDamage", "pulseInterval", "castDelay")
+            if (not isinstance(level, dict) or any(not valid_number(level.get(k), 0, 99999) for k in fields) or
+                    not isinstance(level.get("pulses"), int) or isinstance(level["pulses"], bool) or not 1 <= level["pulses"] <= 16 or
+                    level["pulseInterval"] < .05 or level["castDelay"] > 10 or
+                    (index == 0 and (level["damage"] != 0 or level["secondaryDamage"] != 0)) or
+                    (index > 0 and (level["damage"] <= 0 or level["mana"] <= 0 or level["radius"] <= 0 or level["cooldown"] < .1))):
+                raise ValueError("法术战斗参数无效")
+    experience = data.get("experience")
+    if experience is not None:
+        if not isinstance(experience, dict) or any(not isinstance(experience.get(k), int) or isinstance(experience[k], bool) or
+                not (1 if k == "levelStep" else 0) <= experience[k] <= 99999 for k in ("perKill", "clearBonus", "levelStep")):
+            raise ValueError("经验规则无效")
+    if "enemyHealthMultiplier" in data and not valid_number(data["enemyHealthMultiplier"], .01, 1000):
+        raise ValueError("怪物生命倍率无效")
 
 
 def validate_monsters(data, definitions):
@@ -259,6 +294,7 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
                     validate_monsters(data, schema["abilities"])
                 if self.path == "/api/tree":
+                    validate_research(data)
                     schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
                     for node in data["upgrades"] + data["skills"]:
                         if not isinstance(node, dict) or not isinstance(node.get("lockedDescription", ""), str):

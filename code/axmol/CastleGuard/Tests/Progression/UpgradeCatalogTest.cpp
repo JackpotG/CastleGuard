@@ -73,7 +73,7 @@ TEST_SUITE("UpgradeCatalog")
         CHECK_FALSE(parseUpgradeCatalog(json, nodes));
         CHECK_EQ(nodes[0].icon, "ice_age");
 
-        json = sourceConfig("upgrades.json");
+        json = fixtureConfig("pre-replica-upgrades.json");
         const auto firstSkill = json.find('{', json.find("\"skills\""));
         REQUIRE_NE(firstSkill, std::string::npos);
         json.insert(firstSkill + 1, "\"icon\":\"meteor\",");
@@ -91,7 +91,7 @@ TEST_SUITE("UpgradeCatalog")
         std::vector<UpgradeDefinition> nodes;
         std::vector<UpgradeAttribute> attributes;
         REQUIRE(parseUpgradeAttributes(sourceConfig("upgrade-attributes.json"), attributes));
-        REQUIRE(parseUpgradeCatalog(sourceConfig("upgrades.json"), nodes, nullptr, attributes));
+        REQUIRE(parseUpgradeCatalog(fixtureConfig("pre-replica-upgrades.json"), nodes, nullptr, attributes));
         const auto thorn = std::find_if(nodes.begin(), nodes.end(), [](const auto& node) { return node.key == "thorn_armor"; });
         REQUIRE(thorn != nodes.end());
         ProgressionModel progress;
@@ -117,7 +117,7 @@ TEST_SUITE("UpgradeCatalog")
         std::vector<UpgradeDefinition> nodes;
         std::vector<UpgradeAttribute> attributes;
         REQUIRE(parseUpgradeAttributes(sourceConfig("upgrade-attributes.json"), attributes));
-        REQUIRE(parseUpgradeCatalog(sourceConfig("upgrades.json"), nodes));
+        REQUIRE(parseUpgradeCatalog(fixtureConfig("pre-replica-upgrades.json"), nodes));
         REQUIRE(nodes.size() >= 9);
         CHECK_EQ(nodes[0].key, "arrow_damage");
         CHECK_EQ(nodes[8].key, "spell_efficiency");

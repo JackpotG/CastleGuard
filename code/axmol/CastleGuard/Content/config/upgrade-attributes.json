@@ -83,6 +83,111 @@
       "baseValue": 0,
       "minimum": 0,
       "maximum": 10
+    },
+    {
+      "id": "agility_points",
+      "name": "敏捷面板点",
+      "baseValue": 15,
+      "minimum": 1,
+      "maximum": 9999
+    },
+    {
+      "id": "multi_shot_damage",
+      "name": "多重箭单箭伤害倍率",
+      "baseValue": 1,
+      "minimum": 0.01,
+      "maximum": 10
+    },
+    {
+      "id": "poison_attack_slow",
+      "name": "毒箭降低攻击速度比例",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 0.95
+    },
+    {
+      "id": "poison_duration",
+      "name": "毒箭持续秒数",
+      "baseValue": 3,
+      "minimum": 0.1,
+      "maximum": 60
+    },
+    {
+      "id": "experience_bonus",
+      "name": "经验收益加成",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 10
+    },
+    {
+      "id": "mana_capacity",
+      "name": "法力容量",
+      "baseValue": 100,
+      "minimum": 1,
+      "maximum": 99999
+    },
+    {
+      "id": "magic_tower_count",
+      "name": "魔法塔数量",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 2
+    },
+    {
+      "id": "magic_tower_damage",
+      "name": "魔法弹伤害",
+      "baseValue": 40,
+      "minimum": 0,
+      "maximum": 99999
+    },
+    {
+      "id": "magic_tower_interval",
+      "name": "魔法塔射击间隔",
+      "baseValue": 1.5,
+      "minimum": 0.1,
+      "maximum": 60
+    },
+    {
+      "id": "magic_bolt_speed",
+      "name": "魔法弹速度",
+      "baseValue": 360,
+      "minimum": 1,
+      "maximum": 3000
+    },
+    {
+      "id": "magic_splash_ratio",
+      "name": "魔法弹溅射伤害比例",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 10
+    },
+    {
+      "id": "magic_splash_radius",
+      "name": "魔法弹溅射半径",
+      "baseValue": 44,
+      "minimum": 1,
+      "maximum": 500
+    },
+    {
+      "id": "lava_width",
+      "name": "熔岩宽度",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 300
+    },
+    {
+      "id": "lava_damage",
+      "name": "熔岩每秒伤害",
+      "baseValue": 20,
+      "minimum": 0,
+      "maximum": 99999
+    },
+    {
+      "id": "lava_slow",
+      "name": "熔岩降低移动速度比例",
+      "baseValue": 0,
+      "minimum": 0,
+      "maximum": 0.95
     }
   ],
   "abilities": [

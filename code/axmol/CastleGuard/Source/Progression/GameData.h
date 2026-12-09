@@ -3,6 +3,8 @@
 #include "Campaign/CampaignProgressionModel.h"
 #include "Campaign/CampaignReward.h"
 #include "Battle/CombatDamage.h"
+#include "Battle/CastleDefenseModel.h"
+#include "Progression/ExperienceModel.h"
 #include "Progression/EconomyModel.h"
 #include "Progression/ProgressionModel.h"
 #include "Progression/ProgressionTypes.h"
@@ -73,6 +75,18 @@ public:
     PurchaseResult purchaseUpgrade(UpgradeId id);
     PurchaseResult unlockSkill(SkillId id);
 
+    bool usesResearchTree() const;
+    std::vector<ResearchSpellId> learnedResearchSpells() const;
+    const UpgradeDefinition* researchSpell(ResearchSpellId id) const;
+    SpellLevel researchSpellStats(ResearchSpellId id) const;
+    const ResearchSpellLoadout::Slots& researchLoadout() const { return _researchLoadout.slots(); }
+    bool equipResearchSpell(ResearchSpellId id, int slot);
+    int researchSpellSlot(ResearchSpellId id) const { return _researchLoadout.slotOf(id); }
+    CastleDefenseStats castleDefenseStats() const;
+    float attributeValue(const std::string& key) const;
+    float enemyHealthMultiplier() const { return usesResearchTree() ? _enemyHealthMultiplier : 1; }
+    const ExperienceModel& experience() const { return _experience; }
+
     int arrowDamage() const;
     float fireIntervalMultiplier() const;
     int multiShotCount() const;
@@ -101,7 +115,12 @@ private:
     void save() const;
     float upgradeValue(UpgradeId id) const;
 
+    void restoreResearchLoadout();
     EconomyModel _economy;
+    ExperienceRules _experienceRules;
+    ExperienceModel _experience;
+    ResearchSpellLoadout _researchLoadout;
+    float _enemyHealthMultiplier = 1;
     ProgressionModel _progression;
     CampaignProgressionModel _campaign;
     int _wallKitStock = 0;

@@ -84,6 +84,13 @@ void GameData::loadCatalog()
         return;
     }
 
+    if (doc.HasMember("experience") && !parseExperienceRules(doc["experience"], _experienceRules))
+        AXLOGW("[Progression] invalid experience rules; using defaults");
+    if (doc.HasMember("enemyHealthMultiplier") && doc["enemyHealthMultiplier"].IsNumber())
+    {
+        const float scale = doc["enemyHealthMultiplier"].GetFloat();
+        if (std::isfinite(scale) && scale >= .01f && scale <= 1000) _enemyHealthMultiplier = scale;
+    }
     std::string upgradeError;
     if (!parseUpgradeCatalog(text, _upgrades, &upgradeError, _attributes))
         AXLOGW("[Progression][Research] invalid upgrade tree: {}, using built-in defaults", upgradeError);
@@ -100,12 +107,14 @@ void GameData::load()
     _campaign = CampaignProgressionModel(snapshot.highestClearedStage, snapshot.highestRewardedStage);
     _wallKitStock = snapshot.wallKitStock;
     _manaCharmStock = snapshot.manaCharmStock;
+    _experience = ExperienceModel(snapshot.experience, _experienceRules);
     _progression = ProgressionModel();
     for (size_t i = 0; i < _upgrades.size(); ++i)
         _progression.setUpgradeLevel(_upgrades[i].id, snapshot.upgradeLevels[i]);
     for (const auto& definition : _skills)
         _progression.setSkillUnlocked(definition.id, snapshot.skillUnlocked[static_cast<size_t>(definition.id)]);
-    AXLOGI("[Campaign] save loaded: version={}, highestClearedStage={}, highestRewardedStage={}, "
+    _researchLoadout.restore(snapshot.researchLoadout, learnedResearchSpells());
+    AXLOGI("[Progression][Save] loaded: version={}, highestClearedStage={}, highestRewardedStage={}, "
            "coins={}, crystals={}", snapshot.version, _campaign.highestClearedStage(),
            _campaign.highestRewardedStage(), _economy.totalCoins(), _economy.totalCrystals());
     if (!FIRST_CLEAR_LOOT_ENABLED)
@@ -119,6 +128,8 @@ void GameData::load()
 void GameData::save() const
 {
     PlayerSaveSnapshot snapshot;
+    snapshot.experience = _experience.total();
+    snapshot.researchLoadout = _researchLoadout.slots();
     snapshot.coins = _economy.totalCoins();
     snapshot.crystals = _economy.totalCrystals();
     snapshot.highestClearedStage = _campaign.highestClearedStage();
@@ -131,7 +142,7 @@ void GameData::save() const
     for (const auto& definition : _skills)
         snapshot.skillUnlocked[static_cast<size_t>(definition.id)] = _progression.isSkillUnlocked(definition.id);
     PlayerSaveStore(platformPlayerSaveStorage()).save(snapshot, _upgrades, _skills);
-    AXLOGI("[Campaign] save committed: highestClearedStage={}, highestRewardedStage={}, coins={}, "
+    AXLOGI("[Progression][Save] committed: highestClearedStage={}, highestRewardedStage={}, coins={}, "
            "crystals={}", _campaign.highestClearedStage(), _campaign.highestRewardedStage(),
            _economy.totalCoins(), _economy.totalCrystals());
 }
@@ -174,6 +185,7 @@ PurchaseResult GameData::purchaseUpgrade(UpgradeId id)
     auto result = _progression.purchaseUpgrade(_economy, upgradeDefinition(id), _campaign.highestClearedStage() + 1);
     if (result.purchased())
     {
+        restoreResearchLoadout();
         save();
         AXLOGI("[Progression][Research] upgrade purchased: key={}, level={}, cost={}", upgradeDefinition(id).key,
                upgradeLevel(id), result.cost);
@@ -236,6 +248,7 @@ CampaignBattleSupplies GameData::consumeCampaignSupplies()
 
 std::vector<SkillId> GameData::beginStage(int stage)
 {
+    if (usesResearchTree()) return {};
     auto unlocked = _progression.unlockSkillsForStage(stage, _skills);
     if (!unlocked.empty())
     {
@@ -247,6 +260,50 @@ std::vector<SkillId> GameData::beginStage(int stage)
         }
     }
     return unlocked;
+}
+
+bool GameData::usesResearchTree() const
+{
+    return std::any_of(_upgrades.begin(), _upgrades.end(), [](const auto& node) { return node.spell.present(); });
+}
+std::vector<ResearchSpellId> GameData::learnedResearchSpells() const
+{
+    std::vector<ResearchSpellId> learned;
+    for (const auto& node : _upgrades)
+        if (node.spell.present() && upgradeLevel(node.id) > 0) learned.push_back(node.spell.id);
+    return learned;
+}
+const UpgradeDefinition* GameData::researchSpell(ResearchSpellId id) const
+{
+    const auto found = std::find_if(_upgrades.begin(), _upgrades.end(), [id](const auto& node) { return node.spell.id == id && node.spell.present(); });
+    return found == _upgrades.end() ? nullptr : &*found;
+}
+SpellLevel GameData::researchSpellStats(ResearchSpellId id) const
+{
+    const auto* node = researchSpell(id);
+    return node ? node->spell.at(upgradeLevel(node->id)) : SpellLevel{};
+}
+void GameData::restoreResearchLoadout()
+{
+    _researchLoadout.restore(_researchLoadout.slots(), learnedResearchSpells());
+}
+bool GameData::equipResearchSpell(ResearchSpellId id, int slot)
+{
+    if (!_researchLoadout.equip(id, slot, learnedResearchSpells())) return false;
+    save();
+    AXLOGI("[Progression] equipped spell: key={}, slot={}", researchSpellKey(id), slot + 1);
+    return true;
+}
+float GameData::attributeValue(const std::string& key) const
+{
+    const auto found = std::find_if(_attributes.begin(), _attributes.end(), [&](const auto& attribute) { return attribute.key == key; });
+    return found == _attributes.end() ? 0 : evaluateUpgradeAttribute(*found, _upgrades, _progression);
+}
+CastleDefenseStats GameData::castleDefenseStats() const
+{
+    return {static_cast<int>(attributeValue("magic_tower_count")), attributeValue("magic_tower_damage"),
+        attributeValue("magic_tower_interval"), attributeValue("magic_bolt_speed"), attributeValue("magic_splash_ratio"),
+        attributeValue("magic_splash_radius"), attributeValue("lava_width"), attributeValue("lava_damage"), attributeValue("lava_slow")};
 }
 
 float GameData::upgradeValue(UpgradeId id) const
@@ -350,8 +407,9 @@ void GameData::debugApplyPlayerData(const DebugPlayerData& data)
     {
         _progression.setSkillUnlocked(static_cast<SkillId>(i), data.skillUnlocked[i]);
     }
+    restoreResearchLoadout();
     save();
-    AXLOGI("[Sandbox] player data applied: coins={}, crystals={}, highestClearedStage={}, "
+    AXLOGI("[Progression][Sandbox] player data applied: coins={}, crystals={}, highestClearedStage={}, "
            "highestRewardedStage={}, arrowDamage={}, multiShot={}, wallHP={}",
            _economy.totalCoins(), _economy.totalCrystals(), _campaign.highestClearedStage(),
            _campaign.highestRewardedStage(), arrowDamage(), multiShotCount(), wallMaxHealth());
@@ -361,12 +419,15 @@ void GameData::debugResetPlayerData()
 {
     DebugPlayerData defaults;
     defaults.upgradeLevels.resize(_upgrades.size());
+    for (size_t i = 0; i < _upgrades.size(); ++i) defaults.upgradeLevels[i] = _upgrades[i].initialLevel;
+    _experience = ExperienceModel(0, _experienceRules);
+    _researchLoadout = ResearchSpellLoadout();
     for (size_t i = 0; i < defaults.skillUnlocked.size(); ++i)
     {
         defaults.skillUnlocked[i] = skillDefinition(static_cast<SkillId>(i)).defaultUnlocked;
     }
     debugApplyPlayerData(defaults);
-    AXLOGI("[Sandbox] player data reset to catalog defaults");
+    AXLOGI("[Progression][Sandbox] player data reset to catalog defaults");
 }
 #endif
 
@@ -410,8 +471,9 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int stageCount, i
     {
         const bool advanced = victory && _campaign.completeStage(stage, stageCount, FIRST_CLEAR_LOOT_ENABLED);
         result.stageAdvanced = advanced;
+        _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
         save();
-        AXLOGI("[Campaign][Economy] run settled: stage={}, victory={}, advanced={}, kills={}, "
+        AXLOGI("[Progression][Campaign][Economy] run settled: stage={}, victory={}, advanced={}, kills={}, "
                "coinsEarned={}, crystalsEarned={}", stage, victory, advanced, result.kills,
                result.coinsEarned, result.crystalsEarned);
     }
@@ -423,8 +485,9 @@ SettlementSummary GameData::settleEndlessRun()
     auto result = _economy.settle(false, 0);
     if (result.committed)
     {
+        _experience.grantBattle(result.kills, false, attributeValue("experience_bonus"));
         save();
-        AXLOGI("[GameModes][Endless][Economy] run settled: kills={}, coinsEarned={}", result.kills,
+        AXLOGI("[Progression][Endless][Economy] run settled: kills={}, coinsEarned={}", result.kills,
                result.coinsEarned);
     }
     return result;

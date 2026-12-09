@@ -282,6 +282,7 @@ void UpgradePanel::rebuildTree(float contentWidth)
         {"法力研修", UpgradeTrack::Magic, false, _section == Section::All || _section == Section::Research, {}},
         {"法术研习", UpgradeTrack::Magic, true, _section == Section::All || _section == Section::Research, {}},
     }};
+    if (data.usesResearchTree()) tracks.back().visible = false;
     float naturalH = 20.0f;
     for (auto& track : tracks)
     {
@@ -384,6 +385,7 @@ void UpgradePanel::refresh()
 {
     layoutTreeViewport();
     const auto& economy = GameData::getInstance().economy();
+    _title->setString(StringUtils::format("城堡工坊 · Lv.%d", GameData::getInstance().experience().level()));
     _wallet[0]->setString(std::to_string(economy.totalCoins()));
     _wallet[1]->setString(std::to_string(economy.totalCrystals()));
     for (auto& track : _tracks)

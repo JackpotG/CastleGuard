@@ -23,6 +23,7 @@ public:
         ax::Vec2 position;
         int damage;
         float knockbackDistance;
+        float poisonSlow = 0, poisonDuration = 0;
     };
 
     void init(ax::Node* battleRoot);
@@ -49,6 +50,7 @@ private:
         ax::Vec2 velocity;
         int damage = 1;
         float knockbackDistance = 0.0f;
+        float poisonSlow = 0, poisonDuration = 0;
         int loadedShotIndex = -1;
         bool loaded = false;
         bool active = false;

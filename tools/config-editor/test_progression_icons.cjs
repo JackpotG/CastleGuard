@@ -32,13 +32,13 @@ test('catalog covers all 24 researched original nodes and has valid reusable vec
 test('existing nodes resolve by stable key and configured icons persist independently of behavior', () => {
   const data = normalize(config('upgrades.json'));
   for (const node of [...data.upgrades, ...data.skills]) assert.notEqual(resolve(icons,node).id, 'generic', node.id);
-  const node = data.upgrades.find((n) => n.id === 'thorn_armor');
-  assert.equal(resolve(icons,node).id, 'thorn_armor');
+  const node = data.upgrades.find((n) => n.id === 'magic_tower');
+  assert.equal(resolve(icons,node).id, 'magic_tower');
   node.icon = 'ice_age';
   assert.equal(resolve(icons,node).id, 'ice_age');
   assert.equal(validate(data, config('upgrade-attributes.json').attributes, undefined, icons), '');
   assert.equal(normalize(JSON.parse(JSON.stringify(data))).upgrades.find((n) => n.id === node.id).icon, 'ice_age');
   node.icon = 'unknown_icon';
   assert.match(validate(data, config('upgrade-attributes.json').attributes, undefined, icons), /图标/);
-  assert.equal(resolve(icons,node).id, 'thorn_armor');
+  assert.equal(resolve(icons,node).id, 'magic_tower');
 });

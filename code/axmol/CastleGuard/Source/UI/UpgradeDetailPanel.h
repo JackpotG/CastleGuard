@@ -21,6 +21,7 @@ public:
 
 private:
     void purchase();
+    ax::Node* _loadout = nullptr;
     void layoutContent();
     int _id = -1;
     bool _skill = false;

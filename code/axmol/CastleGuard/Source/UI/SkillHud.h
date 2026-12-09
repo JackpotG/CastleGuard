@@ -5,12 +5,14 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 // Owns combat skill controls and their presentation; gameplay state stays with its owners.
 class SkillHud
 {
 public:
     void init(ax::Node* uiRoot, ax::Node* battleRoot);
+    void configure(const std::vector<std::string>& iconKeys);
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize, bool oblique);
     void refresh(const SkillResources& resources, int aimingSkill,
                  const std::function<bool(int)>& isUnlocked);
@@ -25,6 +27,10 @@ public:
     void hideIndicator();
 
 private:
+    int _count = SkillResources::COUNT;
+    bool _controlsVisible = true;
+    ax::DrawNode* _glyphs[SkillResources::COUNT]{};
+    ax::Label* _manaText = nullptr;
     ax::Node* _buttons[SkillResources::COUNT] = {nullptr};
     ax::Rect _buttonRects[SkillResources::COUNT];
     ax::DrawNode* _cooldownShades[SkillResources::COUNT] = {nullptr};

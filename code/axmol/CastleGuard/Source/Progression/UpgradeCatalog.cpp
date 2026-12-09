@@ -74,7 +74,22 @@ std::vector<UpgradeAttribute> defaultUpgradeAttributes()
             {"spell_efficiency", "法术耗蓝倍率", 1, .05f, 10},
             {"reflection_flat", "城墙固定反伤", 0, 0, 99999},
             {"reflection_ratio", "城墙反伤·实际扣血比例（0.25 = 25%）", 0, 0, 10},
-            {"reflection_incoming_ratio", "城墙反伤·减伤前伤害比例（0.25 = 25%）", 0, 0, 10}};
+            {"reflection_incoming_ratio", "城墙反伤·减伤前伤害比例（0.25 = 25%）", 0, 0, 10},
+            {"agility_points", "敏捷面板点", 15, 1, 9999},
+            {"multi_shot_damage", "多重箭单箭伤害倍率", 1, .01f, 10},
+            {"poison_attack_slow", "毒箭降低攻击速度比例", 0, 0, .95f},
+            {"poison_duration", "毒箭持续秒数", 3, .1f, 60},
+            {"experience_bonus", "经验收益加成", 0, 0, 10},
+            {"mana_capacity", "法力容量", 100, 1, 99999},
+            {"magic_tower_count", "魔法塔数量", 0, 0, 2},
+            {"magic_tower_damage", "魔法弹伤害", 40, 0, 99999},
+            {"magic_tower_interval", "魔法塔射击间隔", 1.5f, .1f, 60},
+            {"magic_bolt_speed", "魔法弹速度", 360, 1, 3000},
+            {"magic_splash_ratio", "魔法弹溅射伤害比例", 0, 0, 10},
+            {"magic_splash_radius", "魔法弹溅射半径", 44, 1, 500},
+            {"lava_width", "熔岩宽度", 0, 0, 300},
+            {"lava_damage", "熔岩每秒伤害", 20, 0, 99999},
+            {"lava_slow", "熔岩降低移动速度比例", 0, 0, .95f}};
 }
 
 bool parseUpgradeAttributes(const std::string& json, std::vector<UpgradeAttribute>& attributes)
@@ -83,7 +98,8 @@ bool parseUpgradeAttributes(const std::string& json, std::vector<UpgradeAttribut
     doc.Parse(json.c_str());
     if (doc.HasParseError() || !doc.IsObject() || !doc.HasMember("attributes") || !doc["attributes"].IsArray()) return false;
     auto parsed = defaultUpgradeAttributes();
-    if (doc["attributes"].Size() != parsed.size()) return false;
+    // Older attribute directories omit the research extensions; keep their neutral defaults.
+    if (doc["attributes"].Size() < 12 || doc["attributes"].Size() > parsed.size()) return false;
     std::set<std::string> seen;
     for (const auto& item : doc["attributes"].GetArray())
     {
@@ -103,6 +119,7 @@ bool parseUpgradeAttributes(const std::string& json, std::vector<UpgradeAttribut
         if (!std::isfinite(value) || value < found->minimum || value > found->maximum) return false;
         found->baseValue = value;
     }
+    for (size_t i = 0; i < 12; ++i) if (!seen.count(parsed[i].key)) return false;
     attributes = std::move(parsed);
     return true;
 }
@@ -150,6 +167,9 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
             if (node.isInfinite() && !item.HasMember("costIncrement"))
                 throw std::runtime_error("infinite node requires cost increment");
             node.costIncrement = integer(item, "costIncrement", 0);
+            node.initialLevel = integer(item, "initialLevel", 0);
+            if (item.HasMember("spell") && !parseResearchSpell(item["spell"], node.spell))
+                throw std::runtime_error("invalid research spell");
             if (!item.HasMember("costs") || !item["costs"].IsArray()) throw std::runtime_error("invalid costs");
             for (const auto& cost : item["costs"].GetArray())
             {
@@ -158,7 +178,8 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
             }
             if (item.HasMember("effects"))
             {
-                if (!item["effects"].IsArray() || item["effects"].Empty()) throw std::runtime_error("missing effects");
+                if (!item["effects"].IsArray() || (item["effects"].Empty() && !node.spell.present()))
+                    throw std::runtime_error("missing effects");
                 for (const auto& value : item["effects"].GetArray())
                 {
                     if (!value.IsObject()) throw std::runtime_error("invalid effect");
@@ -186,7 +207,7 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
                     node.effects.push_back(std::move(effect));
                 }
             }
-            else
+            else if (!node.spell.present())
             {
                 if (node.isInfinite()) throw std::runtime_error("infinite nodes require explicit effects");
                 UpgradeEffect effect{node.key, "set", {}};
@@ -224,7 +245,7 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
                     (effect.operation == "multiply" && effect.values[0] != 1))
                     throw std::runtime_error("level zero must be neutral");
             }
-            node.values = node.effects.front().values; // Legacy callers display the first effect only.
+            if (!node.effects.empty()) node.values = node.effects.front().values;
             node.unlockStage = integer(item, "unlockStage", 0);
             node.requiredLevel = integer(item, "requiredLevel", 0);
             const auto track = item.HasMember("track") ? text(item, "track") : "defense";
@@ -279,8 +300,11 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
             sorted.push_back(std::move(node));
         }
         std::set<std::string> assigned;
+        std::set<ResearchSpellId> spellIds;
         for (size_t i = 0; i < sorted.size(); ++i)
         {
+            if (sorted[i].spell.present() && !spellIds.insert(sorted[i].spell.id).second)
+                throw std::runtime_error("duplicate research spell");
             for (const auto& [key, level] : sortedParents[i])
             {
                 if (!indices.count(key)) throw std::runtime_error("missing prerequisite");
