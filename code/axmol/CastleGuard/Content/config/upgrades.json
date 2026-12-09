@@ -3207,7 +3207,7 @@
     {
       "id": "magic_tower",
       "name": "魔法塔",
-      "description": "建造自动攻击的魔法塔，同时额外供给法力",
+      "description": "自动锁定不同敌人，发射单体魔法弹，并额外供给法力",
       "currency": "crystals",
       "costs": [
         10,
@@ -3522,8 +3522,8 @@
     },
     {
       "id": "splash",
-      "name": "溅射",
-      "description": "魔法弹命中后对附近敌人造成溅射伤害",
+      "name": "追迹",
+      "description": "魔法弹失去目标后继续前飞。提高在飞行路线两侧搜寻新目标的宽度",
       "currency": "coins",
       "costs": [
         10,
@@ -3590,7 +3590,7 @@
       "icon": "splash",
       "evidence": {
         "reference": "docs/14-Defender-II养成树考据.md",
-        "status": "节点及职责见 docs/14；前置、价格和未列出的中间值为项目暂定"
+        "status": "CastleGuard 点杀改动将溅射转为追迹，沿用节点 ID、价格和购买等级"
       }
     },
     {

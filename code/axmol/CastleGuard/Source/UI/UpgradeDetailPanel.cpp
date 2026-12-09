@@ -12,6 +12,7 @@ using namespace ax;
 namespace
 {
 constexpr float CONTENT_PADDING = 14.0f;
+constexpr float CONTENT_INSET = 18.0f;
 constexpr float FOOTER_HEIGHT = 56.0f;
 }
 
@@ -68,7 +69,7 @@ void UpgradeDetailPanel::layout(const Vec2& position, float width, float maxHeig
     setPosition(position);
     _width = width;
     _maxHeight = maxHeight;
-    _content->setPosition(Vec2(18, FOOTER_HEIGHT));
+    _content->setPosition(Vec2(CONTENT_INSET, FOOTER_HEIGHT));
     _purchaseButton->setContentSize(Size(std::min(216.0f, width * .43f), 36));
     _purchaseButton->setPosition(Vec2(width - _purchaseButton->getContentSize().width * .5f - 14, FOOTER_HEIGHT * .5f));
     _cost->setPosition(Vec2(54, FOOTER_HEIGHT * .5f));
@@ -208,6 +209,7 @@ void UpgradeDetailPanel::refresh()
 {
     setVisible(_id >= 0 && _width > 0);
     if (!isVisible()) return;
+    const float contentWidth = _width - 2 * CONTENT_INSET;
     const auto content = _skill ? skillContent(static_cast<SkillId>(_id)) : upgradeContent(static_cast<UpgradeId>(_id));
     const auto& economy = GameData::getInstance().economy();
     const int balance = content.currency == Currency::Coins ? economy.totalCoins() : economy.totalCrystals();
@@ -217,7 +219,7 @@ void UpgradeDetailPanel::refresh()
     _description->setString(content.description);
     _current->setString(content.current);
     _next->setString(content.next);
-    drawRequirements(_requirements, _width - 36, content.requirements);
+    drawRequirements(_requirements, contentWidth, content.requirements);
     _costArt->clear();
     const bool showCost = !content.complete && content.cost > 0;
     if (showCost) UpgradeVisuals::drawCurrency(_costArt, content.currency, Vec2(30, FOOTER_HEIGHT * .5f), 11);
@@ -230,15 +232,17 @@ void UpgradeDetailPanel::refresh()
         : content.ready ? UpgradeVisuals::StatusIcon::Up : UpgradeVisuals::StatusIcon::Lock,
         Vec2(24,18), 8, Color4F(content.complete ? UpgradeVisuals::GREEN : UpgradeVisuals::MUTED));
     _loadout->removeAllChildren();
-    _loadout->setContentSize(Size(_content->getContentSize().width, 0));
+    _loadout->setContentSize(Size(contentWidth, 0));
     if (_id >= 0 && !_skill)
     {
         auto& data = GameData::getInstance();
         const auto& node = data.upgradeDefinition(static_cast<UpgradeId>(_id));
         if (node.spell.present() && data.upgradeLevel(node.id) > 0)
         {
-            const float buttonWidth = (_content->getContentSize().width - 16) / 3;
-            for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
+            constexpr float slotGap = 8.0f;
+            constexpr int slotCount = ResearchSpellLoadout::COUNT;
+            const float buttonWidth = (contentWidth - (slotCount - 1) * slotGap) / slotCount;
+            for (int slot = 0; slot < slotCount; ++slot)
             {
                 auto* button = ui::Button::create();
                 button->ignoreContentAdaptWithSize(false);
@@ -247,7 +251,7 @@ void UpgradeDetailPanel::refresh()
                 button->setTitleFontSize(16);
                 button->setTitleText(StringUtils::format(data.researchSpellSlot(node.spell.id) == slot ? "已携带 %d" : "携带至 %d", slot + 1));
                 button->setAnchorPoint(Vec2(0, 1));
-                button->setPosition(Vec2(slot * (buttonWidth + 8), 0));
+                button->setPosition(Vec2(slot * (buttonWidth + slotGap), 0));
                 auto* art = DrawNode::create();
                 UpgradeVisuals::drawButton(art, button->getContentSize(), true);
                 button->addChild(art, -1);
@@ -257,15 +261,14 @@ void UpgradeDetailPanel::refresh()
                 });
                 _loadout->addChild(button);
             }
-            _loadout->setContentSize(Size(_content->getContentSize().width, 48));
+            _loadout->setContentSize(Size(contentWidth, 48));
         }
     }
-    layoutContent();
+    layoutContent(contentWidth);
 }
 
-void UpgradeDetailPanel::layoutContent()
+void UpgradeDetailPanel::layoutContent(float width)
 {
-    const float width = _width - 36;
     for (auto* label : {_title, _description}) label->setTextAreaSize(Size(width - 8, 0));
     for (auto* label : {_current, _next}) label->setTextAreaSize(Size((width - 40) * .5f, 0));
     const float descriptionH = _description->getString().empty() ? 0 : _description->getContentSize().height + 6;

@@ -62,6 +62,36 @@ TEST_SUITE("OriginalResearchCatalog")
         CHECK_EQ(effect("multi_shot",12),4);CHECK_EQ(effect("multi_shot",13),5);
         CHECK_EQ(effect("multi_shot",12,1),.75f);CHECK_EQ(effect("multi_shot",30,1),1.03f);
     }
+    TEST_CASE("castle facilities require a purchase before their configured size takes effect")
+    {
+        const auto nodes = originalNodes();
+        const auto attributes = defaultUpgradeAttributes();
+        ProgressionModel progress;
+        EconomyModel wallet(0, 1000);
+        const auto checkFacility = [&](const char* nodeKey, const char* attributeKey,
+                                       std::initializer_list<float> builtValues) {
+            const auto node = std::find_if(nodes.begin(), nodes.end(),
+                [&](const auto& item) { return item.key == nodeKey; });
+            const auto attr = std::find_if(attributes.begin(), attributes.end(),
+                [&](const auto& item) { return item.key == attributeKey; });
+            REQUIRE(node != nodes.end());
+            REQUIRE(attr != attributes.end());
+            for (const auto& requirement : upgradeRequirements(*node))
+                progress.setUpgradeLevel(requirement.id, requirement.level);
+            CHECK_EQ(evaluateUpgradeAttribute(*attr, nodes, progress), 0);
+
+            auto positiveBase = *attr;
+            positiveBase.baseValue = *builtValues.begin();
+            CHECK_EQ(evaluateUpgradeAttribute(positiveBase, {}, progress), 0);
+            for (float value : builtValues)
+            {
+                REQUIRE(progress.purchaseUpgrade(wallet, *node).purchased());
+                CHECK_EQ(evaluateUpgradeAttribute(*attr, nodes, progress), value);
+            }
+        };
+        checkFacility("magic_tower", "magic_tower_count", {1, 2});
+        checkFacility("lava_moat", "lava_width", {40, 80, 120});
+    }
     TEST_CASE("v5 migration retains levels, converts learned spells, refunds removed nodes only once")
     {
         const auto nodes=originalNodes(); ResearchStorage storage;

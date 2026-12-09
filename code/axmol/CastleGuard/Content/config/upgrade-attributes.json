@@ -156,14 +156,14 @@
     },
     {
       "id": "magic_splash_ratio",
-      "name": "魔法弹溅射伤害比例",
+      "name": "魔法弹追迹宽度加成比例",
       "baseValue": 0,
       "minimum": 0,
       "maximum": 10
     },
     {
       "id": "magic_splash_radius",
-      "name": "魔法弹溅射半径",
+      "name": "魔法弹追迹基础半宽",
       "baseValue": 44,
       "minimum": 1,
       "maximum": 500

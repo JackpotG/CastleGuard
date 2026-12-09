@@ -34,6 +34,7 @@ public:
     void setStartRunCallback(std::function<void()> callback) { _startRunCallback = std::move(callback); }
     void setStartButtonText(const std::string& text) { _startButton->setTitleText(text); }
     void setCloseCallback(std::function<void()> callback) { _closeCallback = std::move(callback); }
+    void setPurchaseCallback(std::function<void()> callback) { _purchaseCallback = std::move(callback); }
 
 private:
     enum class NodeState
@@ -98,6 +99,7 @@ private:
     std::vector<TreeTrackView> _tracks;
     std::function<void()> _startRunCallback;
     std::function<void()> _closeCallback;
+    std::function<void()> _purchaseCallback;
     Section _section = Section::All;
     bool _overview = true;
     ax::Vec2 _lastOrigin;

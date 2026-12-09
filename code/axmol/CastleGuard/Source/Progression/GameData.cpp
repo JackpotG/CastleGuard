@@ -301,9 +301,11 @@ float GameData::attributeValue(const std::string& key) const
 }
 CastleDefenseStats GameData::castleDefenseStats() const
 {
+    // Keep the attribute IDs from the former splash upgrade so old tables remain readable.
+    const float retargetWidth = attributeValue("magic_splash_radius") * (1.0f + attributeValue("magic_splash_ratio"));
     return {static_cast<int>(attributeValue("magic_tower_count")), attributeValue("magic_tower_damage"),
-        attributeValue("magic_tower_interval"), attributeValue("magic_bolt_speed"), attributeValue("magic_splash_ratio"),
-        attributeValue("magic_splash_radius"), attributeValue("lava_width"), attributeValue("lava_damage"), attributeValue("lava_slow")};
+        attributeValue("magic_tower_interval"), attributeValue("magic_bolt_speed"), retargetWidth,
+        attributeValue("lava_width"), attributeValue("lava_damage"), attributeValue("lava_slow")};
 }
 
 float GameData::upgradeValue(UpgradeId id) const

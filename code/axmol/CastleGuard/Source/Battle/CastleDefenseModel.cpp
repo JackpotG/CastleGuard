@@ -3,10 +3,55 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <unordered_set>
 
 namespace
 {
-float distance(SpellPoint a, SpellPoint b) { return std::hypot(a.x - b.x, a.y - b.y); }
+constexpr float EXTRA_FLIGHT_DISTANCE = 360.0f;
+constexpr std::size_t MAX_BOLTS = 128;
+
+SpellPoint offsetTo(SpellPoint from, SpellPoint to)
+{
+    return {to.x - from.x, to.y - from.y};
+}
+
+float dot(SpellPoint a, SpellPoint b)
+{
+    return a.x * b.x + a.y * b.y;
+}
+
+SpellPoint unitDirection(SpellPoint offset, float length)
+{
+    return {offset.x / length, offset.y / length};
+}
+
+bool isAhead(const MagicBolt& bolt, SpellPoint offset)
+{
+    return dot(bolt.direction, offset) > 0 && dot(bolt.launchDirection, offset) > 0;
+}
+
+const DefenseTarget* retarget(const MagicBolt& bolt, float width,
+                             const std::vector<DefenseTarget>& targets,
+                             const std::unordered_set<MonsterInstanceId>& claimed)
+{
+    const DefenseTarget* best = nullptr;
+    float bestDistance = bolt.remainingDistance;
+    for (const auto& candidate : targets)
+    {
+        if (!candidate.id || claimed.count(candidate.id)) continue;
+        const auto offset = offsetTo(bolt.position, candidate.position);
+        if (!isAhead(bolt, offset)) continue;
+
+        // The cross product with a unit direction gives the distance from the current flight line.
+        const float offCourse = std::abs(offset.x * bolt.direction.y - offset.y * bolt.direction.x);
+        if (offCourse > width) continue;
+        const float distance = std::hypot(offset.x, offset.y);
+        if (distance > bestDistance || (best && distance == bestDistance && candidate.id >= best->id)) continue;
+        best = &candidate;
+        bestDistance = distance;
+    }
+    return best;
+}
 }
 
 void CastleDefenseModel::reset(CastleDefenseStats stats, SpellPoint left, SpellPoint right)
@@ -15,9 +60,8 @@ void CastleDefenseModel::reset(CastleDefenseStats stats, SpellPoint left, SpellP
     _stats.towers = std::clamp(_stats.towers, 0, 2);
     _towers[0] = left;
     _towers[1] = right;
-    _cooldown = 0;
-    _bolts.clear();
-    _lavaRemainders.clear();
+    _cooldowns.fill(0);
+    clearProjectiles();
 }
 
 float CastleDefenseModel::movementMultiplier(const DefenseTarget& target) const
@@ -30,38 +74,83 @@ std::vector<DefenseHit> CastleDefenseModel::advance(float delta, const std::vect
 {
     std::vector<DefenseHit> hits;
     if (!std::isfinite(delta) || delta <= 0) return hits;
-    _cooldown = std::max(0.0f, _cooldown - delta);
-    if (_cooldown == 0 && _stats.towers > 0 && !targets.empty())
-    {
-        const auto nearest = std::min_element(targets.begin(), targets.end(), [](const auto& a, const auto& b) {
-            return a.distanceToWall < b.distanceToWall || (a.distanceToWall == b.distanceToWall && a.id < b.id);
-        });
-        for (int i = 0; i < _stats.towers && _bolts.size() < 128; ++i)
-            _bolts.push_back({_towers[i], nearest->id});
-        _cooldown = std::max(.1f, _stats.towerInterval);
-    }
+
+    std::unordered_set<MonsterInstanceId> claimed;
+    for (const auto& bolt : _bolts)
+        if (bolt.target) claimed.insert(bolt.target);
+
+    const float travel = std::max(1.0f, _stats.boltSpeed) * delta;
     for (auto& bolt : _bolts)
     {
-        const auto target = std::find_if(targets.begin(), targets.end(), [&](const auto& t) { return t.id == bolt.target; });
-        if (target == targets.end()) { bolt.target = 0; continue; }
-        const float d = distance(bolt.position, target->position);
-        const float travel = std::max(1.0f, _stats.boltSpeed) * delta;
-        if (d <= travel)
+        const auto tracked = std::find_if(targets.begin(), targets.end(),
+            [&](const auto& target) { return bolt.target && target.id == bolt.target; });
+        const DefenseTarget* target = tracked == targets.end() ? nullptr : &*tracked;
+        if (target)
         {
-            hits.push_back({target->id, static_cast<int>(std::ceil(_stats.towerDamage))});
-            if (_stats.splashRatio > 0)
-                for (const auto& other : targets)
-                    if (other.id != target->id && distance(other.position, target->position) <= _stats.splashRadius)
-                        hits.push_back({other.id, static_cast<int>(std::ceil(_stats.towerDamage * _stats.splashRatio)), true});
+            const auto offset = offsetTo(bolt.position, target->position);
+            if ((offset.x != 0 || offset.y != 0) && !isAhead(bolt, offset))
+            {
+                claimed.erase(bolt.target);
+                target = nullptr;
+            }
+        }
+        if (!target)
+        {
             bolt.target = 0;
+            target = retarget(bolt, _stats.retargetWidth, targets, claimed);
+            if (target)
+            {
+                bolt.target = target->id;
+                claimed.insert(bolt.target);
+            }
         }
-        else
+
+        const float step = std::min(travel, bolt.remainingDistance);
+        if (target)
         {
-            bolt.position.x += (target->position.x - bolt.position.x) * travel / d;
-            bolt.position.y += (target->position.y - bolt.position.y) * travel / d;
+            const auto offset = offsetTo(bolt.position, target->position);
+            const float distance = std::hypot(offset.x, offset.y);
+            if (distance <= step)
+            {
+                hits.push_back({target->id, static_cast<int>(std::ceil(_stats.towerDamage)), DamageKind::Magic});
+                bolt.remainingDistance = 0;
+                continue;
+            }
+            bolt.direction = unitDirection(offset, distance);
         }
+        bolt.position.x += bolt.direction.x * step;
+        bolt.position.y += bolt.direction.y * step;
+        bolt.remainingDistance -= step;
     }
-    _bolts.erase(std::remove_if(_bolts.begin(), _bolts.end(), [](const auto& b) { return !b.target; }), _bolts.end());
+    _bolts.erase(std::remove_if(_bolts.begin(), _bolts.end(),
+        [](const MagicBolt& bolt) { return bolt.remainingDistance <= 0; }), _bolts.end());
+
+    // In-flight bolts get first pick of available targets before either tower fires.
+    for (int tower = 0; tower < _stats.towers; ++tower)
+    {
+        auto& cooldown = _cooldowns[tower];
+        cooldown = std::max(0.0f, cooldown - delta);
+        if (cooldown > 0 || _bolts.size() >= MAX_BOLTS) continue;
+
+        const DefenseTarget* nearest = nullptr;
+        for (const auto& candidate : targets)
+        {
+            if (!candidate.id || claimed.count(candidate.id)) continue;
+            if (!nearest || candidate.distanceToWall < nearest->distanceToWall ||
+                (candidate.distanceToWall == nearest->distanceToWall && candidate.id < nearest->id))
+                nearest = &candidate;
+        }
+        if (!nearest) continue;
+
+        const auto origin = _towers[tower];
+        const auto offset = offsetTo(origin, nearest->position);
+        const float distance = std::hypot(offset.x, offset.y);
+        const auto direction = distance > 0 ? unitDirection(offset, distance) : SpellPoint{1, 0};
+        _bolts.push_back({origin, nearest->id, direction, direction, distance + EXTRA_FLIGHT_DISTANCE});
+        claimed.insert(nearest->id);
+        cooldown = std::max(.1f, _stats.towerInterval);
+    }
+
     std::set<MonsterInstanceId> present;
     for (const auto& target : targets)
     {

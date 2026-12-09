@@ -40,6 +40,16 @@ TEST_SUITE("DamageReflection")
         CHECK_EQ(resolveCombatDamage(100, 0, 0, {5, 1, 1}).reflected, 0);
     }
 
+    TEST_CASE("magic damage bypasses armor and still respects blocking and reflection")
+    {
+        const auto magic = resolveCombatDamage(100, 40, 30, {0, .5f, 0}, DamageKind::Magic);
+        CHECK_EQ(magic.remainingHealth, 60);
+        CHECK_EQ(magic.reflected, 20);
+        const auto blocked = resolveCombatDamage(100, 40, 30, {0, .5f, 0}, DamageKind::Magic, true);
+        CHECK_EQ(blocked.remainingHealth, 100);
+        CHECK_EQ(blocked.reflected, 0);
+    }
+
     TEST_CASE("small positive reflection rounds up and invalid or huge inputs stay bounded")
     {
         CHECK_EQ(resolveCombatDamage(100, 1, 0, {0, .01f, 0}).reflected, 1);

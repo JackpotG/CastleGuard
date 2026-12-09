@@ -198,6 +198,7 @@ bool MainScene::init()
     addChild(_worldRoot, 0);
     _battleRoot = Node::create();
     _worldRoot->addChild(_battleRoot, 1);
+    _castleDefenseView.init(_worldRoot, _battleRoot);
     initEconomyUI();
     _coinPickups.init(_battleRoot);
     _combatHud.init(this);
@@ -218,7 +219,6 @@ bool MainScene::init()
     initMonsterPool();
     _enemyBolts.init(_battleRoot);
     _fireballs.init(_battleRoot);
-    _castleDefenseView.init(_battleRoot);
     _effects.init(_battleRoot);
     srand((unsigned int)time(nullptr));  // 随机车道用（真随机源，调试期足够）
 
@@ -309,7 +309,7 @@ void MainScene::buildBattlefield(BattleLayout layout)
     _fireballs.clear();
     _researchCasts.clear();
     _castleDefense.clearProjectiles();
-    _castleDefenseView.clear();
+    _castleDefenseView.clearProjectiles();
     _effects.clear();
     _arrowRain.clear();
     _aimingSkill = -1;
@@ -437,7 +437,7 @@ void MainScene::buildBattlefield(BattleLayout layout)
         }
         const float centerX = (origin.x + right) * 0.5f;
         _battlefield->addChild(wall, 1);
-        _battlefield->addChild(merlons, 1);
+        wall->addChild(merlons);
         _battleWall = wall;
         wall->setVisible(_gameMode != GameMode::Campaign);
 
@@ -1064,6 +1064,7 @@ void MainScene::drawSandboxTab()
                        _sandboxDraft.highestClearedStage);
         data.debugApplyPlayerData(_sandboxDraft);
         syncSandboxDraft();
+        refreshCampaignFacilities();
         _wallMaxHP = data.wallMaxHealth();
         _wallHP = std::min(_wallHP, _wallMaxHP);
         refreshEconomyHUD();
@@ -1082,6 +1083,7 @@ void MainScene::drawSandboxTab()
         {
             data.debugResetPlayerData();
             syncSandboxDraft();
+            refreshCampaignFacilities();
             _wallMaxHP = data.wallMaxHealth();
             _wallHP = std::min(_wallHP, _wallMaxHP);
             refreshEconomyHUD();
@@ -1165,7 +1167,7 @@ void MainScene::killMonster(Monster& m)
 // 扣血统一入口：箭、火球、闪电都走这里。扣血与击杀分离，加新怪时不用再动伤害逻辑
 bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
 {
-    if (!m.active || m.state == MonsterState::Dead || dmg <= 0 || (kind == DamageKind::Attack && _wallHP <= 0))
+    if (!m.active || m.state == MonsterState::Dead || dmg <= 0 || (kind != DamageKind::Reflected && _wallHP <= 0))
     {
         return false;
     }
@@ -2061,7 +2063,7 @@ void MainScene::clearField()
     _fireballs.clear();
     _researchCasts.clear();
     _castleDefense.clearProjectiles();
-    _castleDefenseView.clear();
+    _castleDefenseView.clearProjectiles();
     _effects.clear();
     _arrowRain.clear();
 }
@@ -2130,6 +2132,7 @@ void MainScene::showModeSelect()
 {
     stopContinuousFire();
     clearField();
+    _castleDefenseView.setFacilities(0, 0);
     _settlementView.hide();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
@@ -2173,6 +2176,7 @@ void MainScene::showCampaignMenu(bool animateReturn)
     setCombatControlsVisible(false);
     if (_battleLayout != BattleLayout::Oblique25D)
         buildBattlefield(BattleLayout::Oblique25D);
+    refreshCampaignFacilities();
     refreshEconomyHUD();
     const float pan = ModeHomePanel::cityPanDistance(_director->getVisibleSize());
     _campaignMenuPanel->setPosition(Vec2(0.0f, -pan));
@@ -2200,6 +2204,7 @@ void MainScene::showRoguelikeMenu()
 {
     stopContinuousFire();
     clearField();
+    _castleDefenseView.setFacilities(0, 0);
     _gameMode = GameMode::Endless;
     _settlementView.hide();
     _upgradePanel->setVisible(false);
@@ -2240,6 +2245,7 @@ void MainScene::showDevelopmentMenu()
     stopContinuousFire();
     _battleSettings.hide();
     clearField();
+    _castleDefenseView.setFacilities(0, 0);
     _settlementView.hide();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
@@ -2317,6 +2323,7 @@ void MainScene::beginCampaignBattle()
         offerCampaignReward(pendingStage);
         return;
     }
+    refreshCampaignFacilities();
     _campaignTransitioning = true;
     _battleRoot->setVisible(true);
     _worldRoot->runAction(Sequence::create(
@@ -2496,6 +2503,10 @@ void MainScene::initEconomyUI()
     _settlementView.init(this);
     _upgradePanel = UpgradePanel::create();
     _upgradePanel->setStartRunCallback([this]() { resetGame(); });
+    _upgradePanel->setPurchaseCallback([this]() {
+        refreshCampaignFacilities();
+        refreshEconomyHUD();
+    });
     _upgradePanel->setCloseCallback([this]() {
         showCampaignMenu();
         AXLOGI("[Progression][CampaignCity] workshop closed");

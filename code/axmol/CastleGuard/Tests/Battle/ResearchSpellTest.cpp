@@ -93,22 +93,100 @@ TEST_SUITE("OriginalResearchBattle")
         CHECK_EQ(resources.mana(), 100);
         CHECK_EQ(resources.cooldownRemaining(2), 0);
     }
-    TEST_CASE("tower bolts home by instance id and splash excludes primary target")
+    TEST_CASE("towers reserve distinct targets and deal single-target magic damage")
     {
         CastleDefenseModel model;
-        CastleDefenseStats stats; stats.towers = 2; stats.towerDamage = 40; stats.splashRatio = .5f;
+        CastleDefenseStats stats;
+        stats.towers = 2;
         stats.boltSpeed = 1000;
-        model.reset(stats, {}, {});
-        const std::vector<DefenseTarget> targets{{1,{0,10},10,true},{2,{5,20},20,true},{3,{200,200},100,true}};
-        const auto hits = model.advance(.1f, targets);
-        REQUIRE_EQ(hits.size(), 4);
-        CHECK_EQ(hits[0].id, 1); CHECK_EQ(hits[0].damage, 40);
-        CHECK_EQ(hits[1].id, 2); CHECK_EQ(hits[1].damage, 20); CHECK(hits[1].splash);
+        model.reset(stats, {}, {10, 0});
+        const std::vector<DefenseTarget> targets{{1, {0, 10}, 10}, {2, {5, 20}, 20}, {3, {6, 20}, 21}};
         CHECK(model.advance(.1f, targets).empty());
-        stats.boltSpeed = 1; model.reset(stats, {}, {});
-        model.advance(.1f, targets); CHECK_EQ(model.bolts().size(), 2);
-        model.advance(.1f, {{4,{0,10},10,true}}); // Pool slot reused: old bolt cannot hit new identity.
+        REQUIRE_EQ(model.bolts().size(), 2);
+        CHECK_EQ(model.bolts()[0].target, 1);
+        CHECK_EQ(model.bolts()[1].target, 2);
+        const auto hits = model.advance(.1f, targets);
+        REQUIRE_EQ(hits.size(), 2);
+        CHECK_EQ(hits[0].id, 1);
+        CHECK_EQ(hits[1].id, 2);
+        for (const auto& hit : hits)
+        {
+            CHECK_EQ(hit.damage, 40);
+            CHECK(hit.kind == DamageKind::Magic);
+        }
+        CHECK(model.advance(.1f, targets).empty());
+
+        stats.boltSpeed = 10;
+        stats.towerInterval = .1f;
+        model.reset(stats, {}, {10, 0});
+        const std::vector<DefenseTarget> oneTarget{{1, {0, 100}, 100}};
+        CHECK(model.advance(.1f, oneTarget).empty());
+        CHECK(model.advance(.1f, oneTarget).empty());
+        REQUIRE_EQ(model.bolts().size(), 1);
+        CHECK_EQ(model.bolts().front().target, 1);
+    }
+    TEST_CASE("orphaned tower bolt flies straight until a reachable forward target appears")
+    {
+        CastleDefenseModel model;
+        CastleDefenseStats stats;
+        stats.towers = 1;
+        stats.boltSpeed = 100;
+        stats.towerInterval = 60;
+        stats.retargetWidth = 12;
+        model.reset(stats, {}, {});
+        const std::vector<DefenseTarget> initial{{1, {100, 0}, 100}};
+        model.advance(.1f, initial);
+        model.advance(.2f, initial);
+
+        // Discard candidates behind the bolt, outside its path, or beyond its remaining range.
+        const std::vector<DefenseTarget> unreachable{
+            {2, {10, 0}, 10}, {3, {60, 20}, 60}, {4, {900, 0}, 900}};
+        CHECK(model.advance(.2f, unreachable).empty());
+        REQUIRE_EQ(model.bolts().size(), 1);
+        CHECK_EQ(model.bolts().front().target, 0);
+        CHECK_EQ(model.bolts().front().position.x, 40);
+        CHECK_EQ(model.bolts().front().position.y, 0);
+        auto reachable = unreachable;
+        reachable.push_back({5, {70, 8}, 70});
+        reachable.push_back({6, {80, 0}, 80});
+        const auto hits = model.advance(.4f, reachable);
+        REQUIRE_EQ(hits.size(), 1);
+        CHECK_EQ(hits.front().id, 5);
         CHECK(model.bolts().empty());
+    }
+    TEST_CASE("tower bolts retain their heading when a target moves behind and expire after their range")
+    {
+        CastleDefenseModel model;
+        CastleDefenseStats stats;
+        stats.towers = 1;
+        stats.boltSpeed = 100;
+        stats.towerInterval = 60;
+        model.reset(stats, {}, {});
+        const std::vector<DefenseTarget> targets{{1, {50, 0}, 50}};
+        model.advance(.1f, targets);
+        model.advance(.3f, targets);
+        CHECK(model.advance(.3f, {{1, {10, 0}, 10}}).empty());
+        REQUIRE_EQ(model.bolts().size(), 1);
+        CHECK_EQ(model.bolts().front().target, 0);
+        CHECK_EQ(model.bolts().front().position.x, doctest::Approx(60));
+        CHECK(model.advance(4, {}).empty());
+        CHECK(model.bolts().empty());
+    }
+    TEST_CASE("retargeting keeps the other tower's active target reserved")
+    {
+        CastleDefenseModel model;
+        CastleDefenseStats stats;
+        stats.towers = 2;
+        stats.boltSpeed = 100;
+        stats.towerInterval = 60;
+        model.reset(stats, {}, {});
+        const DefenseTarget reserved{2, {110, 0}, 110};
+        const DefenseTarget available{3, {140, 10}, 140};
+        model.advance(.1f, {{1, {100, 0}, 100}, reserved, available});
+        CHECK(model.advance(.2f, {reserved, available}).empty());
+        REQUIRE_EQ(model.bolts().size(), 2);
+        CHECK_EQ(model.bolts()[0].target, available.id);
+        CHECK_EQ(model.bolts()[1].target, reserved.id);
     }
     TEST_CASE("lava affects ground targets in its band and preserves fractional damage")
     {

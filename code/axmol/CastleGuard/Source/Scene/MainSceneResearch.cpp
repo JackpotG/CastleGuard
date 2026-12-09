@@ -8,8 +8,15 @@ using namespace ax;
 void MainScene::layoutResearchBattle(const Vec2& origin, const Size& size)
 {
     _castleDefenseView.layout(Rect(origin, size), laneWallPos(0), _battleLayout == BattleLayout::Oblique25D);
-    _castleDefense.setTowerOrigins(_castleDefenseView.towerPosition(0), _castleDefenseView.towerPosition(1));
-    if (_researchBattle) _castleDefenseView.refresh(_castleDefense);
+    _castleDefense.setTowerOrigins(_castleDefenseView.towerMuzzle(0), _castleDefenseView.towerMuzzle(1));
+}
+
+void MainScene::refreshCampaignFacilities()
+{
+    if (!isCampaignCityMenuOpen()) return;
+    const auto& data = GameData::getInstance();
+    const auto stats = data.usesResearchTree() ? data.castleDefenseStats() : CastleDefenseStats{};
+    _castleDefenseView.setFacilities(stats.towers, stats.lavaWidth);
 }
 
 void MainScene::configureResearchBattle()
@@ -31,7 +38,7 @@ void MainScene::configureResearchBattle()
             icons.emplace_back(node && !node->icon.empty() ? node->icon : researchSpellKey(_battleSpells[slot]));
         }
         _skillResources.configure(data.attributeValue("mana_capacity"), costs, cooldowns);
-        _castleDefense.reset(data.castleDefenseStats(), _castleDefenseView.towerPosition(0), _castleDefenseView.towerPosition(1));
+        _castleDefense.reset(data.castleDefenseStats(), _castleDefenseView.towerMuzzle(0), _castleDefenseView.towerMuzzle(1));
     }
     else
     {
@@ -47,7 +54,8 @@ void MainScene::configureResearchBattle()
     const auto size = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
     _skillHud.layout(origin, size, _battleLayout == BattleLayout::Oblique25D);
-    layoutResearchBattle(origin, size);
+    const auto& defense = _castleDefense.stats();
+    _castleDefenseView.setFacilities(defense.towers, defense.lavaWidth);
     AXLOGI("[Progression] battle configured: research={}, towers={}, lavaWidth={}, manaCapacity={}",
         _researchBattle, _castleDefense.stats().towers, _castleDefense.stats().lavaWidth, _skillResources.maximumMana());
 }
@@ -94,10 +102,7 @@ void MainScene::updateResearchBattle(float delta)
     for (const auto& hit : _castleDefense.advance(delta, targets))
     {
         if (auto* monster = livingMonster(hit.id))
-        {
-            damageMonster(*monster, hit.damage);
-            if (hit.splash) _effects.spawn(3, monster->node->getPosition(), monster->bodyR + 8, .15f);
-        }
+            damageMonster(*monster, hit.damage, hit.kind);
     }
-    _castleDefenseView.refresh(_castleDefense);
+    _castleDefenseView.drawProjectiles(_castleDefense.bolts());
 }

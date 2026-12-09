@@ -22,7 +22,7 @@ public:
 private:
     void purchase();
     ax::Node* _loadout = nullptr;
-    void layoutContent();
+    void layoutContent(float width);
     int _id = -1;
     bool _skill = false;
     float _width = 0;

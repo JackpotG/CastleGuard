@@ -4,7 +4,7 @@
 
 using MonsterInstanceId = uint64_t;
 
-enum class DamageKind { Attack, Reflected };
+enum class DamageKind { Attack, Magic, Reflected };
 
 struct DamageReflection
 {

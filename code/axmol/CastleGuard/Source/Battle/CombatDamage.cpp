@@ -16,8 +16,8 @@ DamageResult resolveCombatDamage(float health, int damage, int armor, DamageRefl
     result.remainingHealth = std::isfinite(health) ? std::max(0.0f, health) : 0.0f;
     if (blocked || damage <= 0 || result.remainingHealth <= 0.0f) return result;
 
-    // 反伤直接扣血，不再次减甲，也不产生下一次反伤。
-    const int reduced = kind == DamageKind::Reflected ? damage : damageAfterArmor(damage, armor);
+    // 魔法和反伤绕过物理护甲。反伤仍只结算一次。
+    const int reduced = kind == DamageKind::Attack ? damageAfterArmor(damage, armor) : damage;
     result.applied = std::min(result.remainingHealth, static_cast<float>(reduced));
     result.remainingHealth -= result.applied;
     if (kind == DamageKind::Reflected) return result;

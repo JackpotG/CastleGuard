@@ -237,17 +237,16 @@ void ModeHomePanel::layoutCity(const Vec2& origin, const Size& visibleSize)
     _cityArt->drawLine(Vec2(left, wallFaceTop + h * 0.032f),
                        Vec2(right, wallFaceTop + h * 0.032f),
                        Color4F(0.65f, 0.65f, 0.67f, 0.60f), 2.0f);
-    const float towerW = w * 0.105f;
-    for (float towerX : {left + w * 0.15f, right - w * 0.15f - towerW})
+    for (bool rightSide : {false, true})
     {
-        _cityArt->drawSolidRect(Vec2(towerX, wallBase - h * 0.025f),
-                                Vec2(towerX + towerW, wallFaceTop),
+        const Rect deck = castle_world_layout::cornerTowerDeck(Rect(origin, visibleSize), cityTop, rightSide);
+        const Vec2 towerFoot(deck.getMinX(), wallBase - h * 0.025f);
+        const Vec2 towerTop(deck.getMaxX(), deck.getMaxY());
+        _cityArt->drawSolidRect(towerFoot, Vec2(deck.getMaxX(), deck.getMinY()),
                                 Color4F(0.39f, 0.44f, 0.47f, 1.0f));
-        _cityArt->drawSolidRect(Vec2(towerX, wallFaceTop),
-                                Vec2(towerX + towerW, cityTop),
+        _cityArt->drawSolidRect(deck.origin, towerTop,
                                 Color4F(0.57f, 0.59f, 0.60f, 1.0f));
-        _cityArt->drawRect(Vec2(towerX, wallBase - h * 0.025f), Vec2(towerX + towerW, cityTop),
-                           Color4F(0.24f, 0.31f, 0.35f, 1.0f), 3.0f);
+        _cityArt->drawRect(towerFoot, towerTop, Color4F(0.24f, 0.31f, 0.35f, 1.0f), 3.0f);
     }
     const float gateHalfW = w * 0.085f;
     const Vec2 gate[] = {

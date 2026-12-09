@@ -50,6 +50,7 @@ bool UpgradePanel::init()
         showResult(result);
         _details->refresh();
         refresh();
+        if (result.purchased() && _purchaseCallback) _purchaseCallback();
     });
     addChild(_details, 3);
     const char* tabNames[] = {"基础属性", "法术研究", "城防强化"};

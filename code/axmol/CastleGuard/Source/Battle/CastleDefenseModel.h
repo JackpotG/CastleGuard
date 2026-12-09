@@ -3,6 +3,7 @@
 #include "Battle/CombatDamage.h"
 #include "Battle/ResearchSpell.h"
 
+#include <array>
 #include <unordered_map>
 #include <vector>
 
@@ -10,7 +11,7 @@ struct CastleDefenseStats
 {
     int towers = 0;
     float towerDamage = 40, towerInterval = 1.5f, boltSpeed = 360;
-    float splashRatio = 0, splashRadius = 44;
+    float retargetWidth = 44;
     float lavaWidth = 0, lavaDamage = 20, lavaSlow = 0;
 };
 struct DefenseTarget
@@ -20,8 +21,21 @@ struct DefenseTarget
     float distanceToWall = 0;
     bool grounded = true;
 };
-struct DefenseHit { MonsterInstanceId id; int damage; bool splash = false; };
-struct MagicBolt { SpellPoint position; MonsterInstanceId target; };
+struct DefenseHit
+{
+    MonsterInstanceId id;
+    int damage;
+    DamageKind kind = DamageKind::Attack;
+};
+
+struct MagicBolt
+{
+    SpellPoint position;
+    MonsterInstanceId target;
+    SpellPoint direction;
+    SpellPoint launchDirection;
+    float remainingDistance;
+};
 
 // Owns tower cadence, homing bolts, and each target's fractional lava damage.
 class CastleDefenseModel
@@ -37,7 +51,7 @@ public:
 private:
     CastleDefenseStats _stats;
     SpellPoint _towers[2];
-    float _cooldown = 0;
+    std::array<float, 2> _cooldowns{};
     std::vector<MagicBolt> _bolts;
     std::unordered_map<MonsterInstanceId, float> _lavaRemainders;
 };

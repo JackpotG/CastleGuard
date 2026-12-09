@@ -85,8 +85,8 @@ std::vector<UpgradeAttribute> defaultUpgradeAttributes()
             {"magic_tower_damage", "魔法弹伤害", 40, 0, 99999},
             {"magic_tower_interval", "魔法塔射击间隔", 1.5f, .1f, 60},
             {"magic_bolt_speed", "魔法弹速度", 360, 1, 3000},
-            {"magic_splash_ratio", "魔法弹溅射伤害比例", 0, 0, 10},
-            {"magic_splash_radius", "魔法弹溅射半径", 44, 1, 500},
+            {"magic_splash_ratio", "魔法弹追迹宽度加成比例", 0, 0, 10},
+            {"magic_splash_radius", "魔法弹追迹基础半宽", 44, 1, 500},
             {"lava_width", "熔岩宽度", 0, 0, 300},
             {"lava_damage", "熔岩每秒伤害", 20, 0, 99999},
             {"lava_slow", "熔岩降低移动速度比例", 0, 0, .95f}};
@@ -333,6 +333,7 @@ float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vec
 {
     double base = attribute.baseValue, addition = 0, logMultiplier = 0;
     bool activeReflection = false;
+    bool hasPurchasedEffect = false;
     for (const auto& node : upgrades)
     {
         const int level = node.clampLevel(progression.upgradeLevel(node.id));
@@ -344,6 +345,7 @@ float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vec
         for (const auto& effect : node.effects)
         {
             if (effect.attribute != attribute.key) continue;
+            hasPurchasedEffect = hasPurchasedEffect || level > 0;
             const double value = node.effectValueAtLevel(effect, level);
             if (effect.operation == "set") base = value;
             else if (effect.operation == "add") addition += value;
@@ -351,6 +353,8 @@ float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vec
         }
     }
     if (isReflectionAttribute(attribute.key) && !activeReflection) return 0;
+    // Placing a facility requires a purchased upgrade that supplies its count or width.
+    if (!hasPurchasedEffect && (attribute.key == "magic_tower_count" || attribute.key == "lava_width")) return 0;
     // Aggregation order is independent of file order. Clamp before consumers convert to integer combat stats.
     const double result = (base + addition) * std::exp(std::clamp(logMultiplier, -700.0, 700.0));
     return static_cast<float>(std::clamp(result, static_cast<double>(attribute.minimum), static_cast<double>(attribute.maximum)));

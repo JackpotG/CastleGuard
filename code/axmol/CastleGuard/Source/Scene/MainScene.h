@@ -325,6 +325,7 @@ private:
 
     void configureResearchBattle();
     void layoutResearchBattle(const ax::Vec2& origin, const ax::Size& size);
+    void refreshCampaignFacilities();
     void updateResearchBattle(float delta);
     void resolveResearchBurst(const SpellBurst& burst);
     std::string equippedSpellName(int slot) const;
