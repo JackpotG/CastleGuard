@@ -66,6 +66,11 @@ if(CG_DEBUG_TOOLS AND MACOSX)
   set_property(SOURCE Source/App/PlannerWorkbench.cpp APPEND PROPERTY COMPILE_DEFINITIONS
     "CG_PLANNER_PROJECT_ROOT=\"${CG_PLANNER_PROJECT_ROOT}\"")
 endif()
+# 图集烘焙实验（docs/16）：开启后启动画面换成实验场景，不进入游戏。默认关闭。
+# 只给这两个源文件注入宏，开关切换时只重编它们。
+option(CG_ATLAS_EXPERIMENT "Run the atlas bake experiment instead of the game" OFF)
+set_property(SOURCE Source/App/AppDelegate.cpp Source/App/AtlasBakeExperiment.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+  "CG_ATLAS_EXPERIMENT=$<BOOL:${CG_ATLAS_EXPERIMENT}>")
 option(CG_CAMPAIGN_FIRST_CLEAR_LOOT "Enable the campaign first-clear loot choice" OFF)
 set_property(SOURCE Source/Progression/GameData.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   "CG_CAMPAIGN_FIRST_CLEAR_LOOT=$<BOOL:${CG_CAMPAIGN_FIRST_CLEAR_LOOT}>")

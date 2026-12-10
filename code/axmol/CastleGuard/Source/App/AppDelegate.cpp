@@ -24,6 +24,7 @@
  ****************************************************************************/
 
 #include "App/AppDelegate.h"
+#include "App/AtlasBakeExperiment.h"
 #include "Scene/MainScene.h"
 
 #define USE_AUDIO_ENGINE 1
@@ -83,6 +84,11 @@ bool AppDelegate::applicationDidFinishLaunching()
                                     ResolutionPolicy::SHOW_ALL);
 
 #if !_AX_TESTS
+#    if CG_ATLAS_EXPERIMENT
+    // 开发期实验：不进入游戏，见 docs/16
+    director->runWithScene(AtlasBakeExperiment::createScene());
+    return true;
+#    endif
     // create a scene. it's an autorelease object
     auto scene = utils::createInstance<MainScene>();
     if (!scene)

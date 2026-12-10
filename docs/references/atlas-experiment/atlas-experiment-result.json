@@ -1,0 +1,36 @@
+{
+  "environment": "vendor=; renderer=Apple M4; version=macOS_GPUFamily2_v1",
+  "readbackUsable": true,
+  "routeAMode": 2,
+  "fidelity": [
+    {"region": "icons", "route": "B", "meanAbsDiff": 1.476, "pctOver32": 2.293},
+    {"region": "icons", "route": "A0", "meanAbsDiff": 16.460, "pctOver32": 13.831},
+    {"region": "icons", "route": "A1", "meanAbsDiff": 26.046, "pctOver32": 20.470},
+    {"region": "icons", "route": "A2", "meanAbsDiff": 1.476, "pctOver32": 2.293},
+    {"region": "icons", "route": "A3", "meanAbsDiff": 25.980, "pctOver32": 20.418},
+    {"region": "bows", "route": "B", "meanAbsDiff": 0.519, "pctOver32": 0.807},
+    {"region": "bows", "route": "A0", "meanAbsDiff": 7.369, "pctOver32": 9.934},
+    {"region": "bows", "route": "A1", "meanAbsDiff": 14.664, "pctOver32": 13.719},
+    {"region": "bows", "route": "A2", "meanAbsDiff": 0.519, "pctOver32": 0.807},
+    {"region": "bows", "route": "A3", "meanAbsDiff": 14.718, "pctOver32": 13.534},
+    {"region": "monsters+arrows", "route": "B", "meanAbsDiff": 0.603, "pctOver32": 1.185},
+    {"region": "monsters+arrows", "route": "A0", "meanAbsDiff": 3.629, "pctOver32": 6.520},
+    {"region": "monsters+arrows", "route": "A1", "meanAbsDiff": 11.655, "pctOver32": 12.139},
+    {"region": "monsters+arrows", "route": "A2", "meanAbsDiff": 0.603, "pctOver32": 1.185},
+    {"region": "monsters+arrows", "route": "A3", "meanAbsDiff": 11.216, "pctOver32": 11.843}
+  ],
+  "results": [
+    {"mode": "DrawNode", "count": 100, "cpuMsPerFrame": 0.492, "batches": 100.0, "vertices": 39300, "fps": 60.4},
+    {"mode": "Sprite(atlas)", "count": 100, "cpuMsPerFrame": 0.420, "batches": 1.0, "vertices": 600, "fps": 60.5},
+    {"mode": "Sprite(atlas)+DrawNode interleaved", "count": 100, "cpuMsPerFrame": 0.846, "batches": 200.0, "vertices": 1500, "fps": 60.4},
+    {"mode": "DrawNode", "count": 300, "cpuMsPerFrame": 0.957, "batches": 300.0, "vertices": 117900, "fps": 60.4},
+    {"mode": "Sprite(atlas)", "count": 300, "cpuMsPerFrame": 0.592, "batches": 1.0, "vertices": 1800, "fps": 60.3},
+    {"mode": "Sprite(atlas)+DrawNode interleaved", "count": 300, "cpuMsPerFrame": 2.016, "batches": 600.0, "vertices": 4500, "fps": 60.3},
+    {"mode": "DrawNode", "count": 600, "cpuMsPerFrame": 1.685, "batches": 600.0, "vertices": 235800, "fps": 60.5},
+    {"mode": "Sprite(atlas)", "count": 600, "cpuMsPerFrame": 1.041, "batches": 1.0, "vertices": 3600, "fps": 60.2},
+    {"mode": "Sprite(atlas)+DrawNode interleaved", "count": 600, "cpuMsPerFrame": 3.449, "batches": 1200.0, "vertices": 9000, "fps": 60.4},
+    {"mode": "DrawNode", "count": 1200, "cpuMsPerFrame": 2.921, "batches": 1200.0, "vertices": 471600, "fps": 60.6},
+    {"mode": "Sprite(atlas)", "count": 1200, "cpuMsPerFrame": 1.780, "batches": 1.0, "vertices": 7200, "fps": 60.4},
+    {"mode": "Sprite(atlas)+DrawNode interleaved", "count": 1200, "cpuMsPerFrame": 4.084, "batches": 2400.0, "vertices": 18000, "fps": 60.4}
+  ]
+}
