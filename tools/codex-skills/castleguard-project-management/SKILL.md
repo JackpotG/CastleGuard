@@ -5,6 +5,21 @@ description: Manage CastleGuard task order, scope, and verification evidence. Us
 
 # CastleGuard Project Management
 
+## 开工前：同步所有同名 skill（先于一切）
+
+同一个 skill 在多处各有一份：仓库的 Codex 源（`tools/codex-skills/`）、Claude Code 版（`.claude/skills/`）、本机的 `~/.codex/skills/`、可能存在的 `~/.claude/skills/`，以及其他 git 工作树。其他开发环境改了其中一份并推送后，本机不拉取、不刷新，就会按旧规则做事。因此：
+
+1. 每个会话的第一步，在读 `docs/00` 之前，从仓库根目录运行 `python3 tools/sync_skills.py`（Windows 用 `python`）。它先 `git fetch`，再比对所有同名副本，并检查 Claude 版是否落后于 Codex 源。长会话中途如果执行过 `git pull`、切换分支或有人说过 skill 改了，再运行一次。
+2. 按输出处理，退出码非 0 时不得带着可能过期的规则继续实现：
+   - `BEHIND`：远端有未拉取的 skill 改动。先 `git status`；工作树无冲突才执行 `git pull --ff-only`，然后重读 skill 再继续。有本地改动或不能快进时停下，问 Stark。
+   - `DRIFT`：Codex 源在上次对齐后变了。读它的新规则（`git diff` 或直接读文件），把变化合并进 Claude 版，保留其独有的标题与说明，再运行 `python3 tools/sync_skills.py --stamp` 记录新哈希。
+   - `OUTDATED` 中标 `STALE` 或 `MISSING` 的已安装副本：运行 `python3 tools/sync_skills.py --apply`。脚本只覆盖能证明是历史旧版的副本。
+   - 标 `DIVERGED` 的副本含有仓库历史里没有的改动，可能是别处尚未提交的编辑。不要覆盖，把比对命令的结果交给 Stark 决定。
+   - 其他工作树的副本只报告，不由脚本改写。
+3. `git fetch` 失败（离线）时告诉 Stark 规则可能不是最新，用 `--no-fetch` 继续本地比对，等联网后补跑。
+4. 自己修改任一同名 skill 文件时，在同一次改动里更新所有副本：先改 Codex 源，再同步 Claude 版，运行 `--stamp`，需要时运行 `--apply` 刷新本机已安装的副本，最后重跑脚本直到 `RESULT: 所有同名 skill 副本一致`。改动提交和推送前，其他环境都看不到它，收尾时提醒 Stark 提交推送，提交仍须 Stark 明确授权。
+5. 修改同步脚本 `tools/sync_skills.py` 本身也走同一流程。
+
 ## 从当前请求出发
 
 从仓库根目录读 `AGENTS.md` 和 `docs/00-项目状态与任务索引.md`。任务和范围按用户最新明确决定、`docs/00`、`docs/03` 的同编号条目、对应设计、README 摘要依次取准。发布顺序按项目约定串行推进。

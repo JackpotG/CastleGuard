@@ -1,0 +1,46 @@
+---
+name: castleguard-project-management
+description: Manage CastleGuard task order, scope, and verification evidence. Use at the start of EVERY task in the CastleGuard repository - progress and commit reviews, documentation, environment setup, implementation, milestone closeout - and before reading docs/00. First syncs all same-named skill copies so rules changed in another development environment are not missed.
+---
+
+<!-- derived-from: tools/codex-skills/castleguard-project-management/SKILL.md sha256=ff2c89c44faadca34304e55f3defd79bbfe53bd09662d902c005022f54979dc3 -->
+
+# CastleGuard 项目管理（Claude Code 版）
+
+本文件派生自仓库内 Codex 版 `tools/codex-skills/castleguard-project-management/SKILL.md`。除本标题、本段说明和“校验和推进”里的状态检查命令外，其余内容与 Codex 版相同，“开工前同步”一节两边保持同一段文字。上面的 `derived-from` 记录的是最近一次对齐时 Codex 源的哈希，由 `tools/sync_skills.py` 维护，不要手改。
+
+## 开工前：同步所有同名 skill（先于一切）
+
+同一个 skill 在多处各有一份：仓库的 Codex 源（`tools/codex-skills/`）、Claude Code 版（`.claude/skills/`）、本机的 `~/.codex/skills/`、可能存在的 `~/.claude/skills/`，以及其他 git 工作树。其他开发环境改了其中一份并推送后，本机不拉取、不刷新，就会按旧规则做事。因此：
+
+1. 每个会话的第一步，在读 `docs/00` 之前，从仓库根目录运行 `python3 tools/sync_skills.py`（Windows 用 `python`）。它先 `git fetch`，再比对所有同名副本，并检查 Claude 版是否落后于 Codex 源。长会话中途如果执行过 `git pull`、切换分支或有人说过 skill 改了，再运行一次。
+2. 按输出处理，退出码非 0 时不得带着可能过期的规则继续实现：
+   - `BEHIND`：远端有未拉取的 skill 改动。先 `git status`；工作树无冲突才执行 `git pull --ff-only`，然后重读 skill 再继续。有本地改动或不能快进时停下，问 Stark。
+   - `DRIFT`：Codex 源在上次对齐后变了。读它的新规则（`git diff` 或直接读文件），把变化合并进 Claude 版，保留其独有的标题与说明，再运行 `python3 tools/sync_skills.py --stamp` 记录新哈希。
+   - `OUTDATED` 中标 `STALE` 或 `MISSING` 的已安装副本：运行 `python3 tools/sync_skills.py --apply`。脚本只覆盖能证明是历史旧版的副本。
+   - 标 `DIVERGED` 的副本含有仓库历史里没有的改动，可能是别处尚未提交的编辑。不要覆盖，把比对命令的结果交给 Stark 决定。
+   - 其他工作树的副本只报告，不由脚本改写。
+3. `git fetch` 失败（离线）时告诉 Stark 规则可能不是最新，用 `--no-fetch` 继续本地比对，等联网后补跑。
+4. 自己修改任一同名 skill 文件时，在同一次改动里更新所有副本：先改 Codex 源，再同步 Claude 版，运行 `--stamp`，需要时运行 `--apply` 刷新本机已安装的副本，最后重跑脚本直到 `RESULT: 所有同名 skill 副本一致`。改动提交和推送前，其他环境都看不到它，收尾时提醒 Stark 提交推送，提交仍须 Stark 明确授权。
+5. 修改同步脚本 `tools/sync_skills.py` 本身也走同一流程。
+
+## 从当前请求出发
+
+从仓库根目录读 `AGENTS.md` 和 `docs/00-项目状态与任务索引.md`。任务和范围按用户最新明确决定、`docs/00`、`docs/03` 的同编号条目、对应设计、README 摘要依次取准。发布顺序按项目约定串行推进。
+
+- 查看进度或提交范围时，核对文档、暂存区、未暂存改动和未跟踪文件。Git 状态和测试结果各自取证。提交、暂存和推送依据用户的明确授权。
+- 整理文档或搭环境时，按本次请求验收。启动流程见 `docs/configuration/项目启动指南.md`，工具链背景、排雷和实测记录见 `docs/04`。
+- 实现主线时，从唯一的 `NOW` 找到 `docs/03` 同编号条目及其设计。开工前说明编号、验收条件和受影响的依赖。涉及 `MainScene` 或 `GameData` 的职责调整时，查阅 `docs/11`。
+- Stark 的概念性问题按 `AGENTS.md` 的格式归档到 `docs/05`。
+
+## 文档归类
+
+按文档的主要用途选位置。项目背景、决策、设计、进度和里程碑验收进入 `docs/` 下的编号序列。安装依赖、换机、启动、构建、打包和工具配置的操作说明进入 `docs/configuration/`，标题和文件名使用无编号的主题名。项目记录可以保留必要的验收证据，并链接到可复用的配置步骤。移动文档时同步更新 README、AGENTS、skill 和受影响的交叉链接。
+
+## 校验和推进
+
+从仓库根目录运行 `python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`（Windows 用 `python`）。检查器校验唯一当前任务和详细清单的顺序，Claude 版不另存一份副本，直接用这个脚本。
+
+按任务验收条件记录日期、命令、实际结果和待验证项。配表功能的证据应覆盖编辑器、游戏解析与执行、校验测试和旧数据兼容。已经有配表数量或设计稿的项目，仍按对应验收条件记进度。
+
+完成当前任务时，在 `docs/00` 记录证据并推进唯一的 `NOW`，同步 `docs/03` 勾选项和 README 的当前任务摘要，再跑状态校验。单独的审查、维护或环境请求继续沿用原任务指针，除非用户明确改顺序或该任务已经达到验收条件。
