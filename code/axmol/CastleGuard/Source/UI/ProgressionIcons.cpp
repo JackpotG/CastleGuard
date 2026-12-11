@@ -2,6 +2,7 @@
 #include "rapidjson/document.h"
 
 #include <algorithm>
+#include <cstdint>
 
 using namespace ax;
 
@@ -9,15 +10,50 @@ namespace ProgressionIcons
 {
 namespace
 {
-const rapidjson::Document& catalog()
+struct Catalog
 {
-    static const auto document = [] {
-        rapidjson::Document doc;
-        const auto json = FileUtils::getInstance()->getStringFromFile("config/progression-icons.json");
-        doc.Parse(json.c_str());
-        return doc;
+    std::string text;
+    rapidjson::Document document;
+
+    bool usable() const
+    {
+        return !document.HasParseError() && document.IsObject() && document.HasMember("icons") &&
+               document["icons"].IsArray();
+    }
+};
+
+const Catalog& catalog()
+{
+    static const auto loaded = [] {
+        Catalog result;
+        result.text = FileUtils::getInstance()->getStringFromFile("config/progression-icons.json");
+        result.document.Parse(result.text.c_str());
+        return result;
     }();
-    return document;
+    return loaded;
+}
+
+const rapidjson::Value* findIcon(const rapidjson::Document& doc, const std::string& id, bool aliases)
+{
+    if (id.empty()) return nullptr;
+    for (const auto& icon : doc["icons"].GetArray())
+    {
+        if (id == icon["id"].GetString()) return &icon;
+        if (aliases) for (const auto& alias : icon["aliases"].GetArray())
+            if (id == alias.GetString()) return &icon;
+    }
+    return nullptr;
+}
+
+// draw 与 resolve 共用的解析顺序，保证图集帧和矢量图选中同一个图标。
+const rapidjson::Value* lookup(const rapidjson::Document& doc, const std::string& requested,
+                               const std::string& key, const std::string& attribute)
+{
+    auto* icon = findIcon(doc, requested, false);
+    if (!icon) icon = findIcon(doc, key, true);
+    if (!icon) icon = findIcon(doc, attribute, true);
+    if (!icon) icon = findIcon(doc, "generic", false);
+    return icon;
 }
 
 Color4F color(const rapidjson::Value& icon, const std::string& tone, float opacity)
@@ -30,29 +66,48 @@ Color4F color(const rapidjson::Value& icon, const std::string& tone, float opaci
 }
 }
 
+std::string resolve(const std::string& icon, const std::string& key, const std::string& attribute)
+{
+    const auto& data = catalog();
+    if (!data.usable()) return {};
+    const auto* found = lookup(data.document, icon, key, attribute);
+    return found ? std::string((*found)["id"].GetString()) : std::string();
+}
+
+std::vector<std::string> ids()
+{
+    std::vector<std::string> result;
+    const auto& data = catalog();
+    if (!data.usable()) return result;
+    for (const auto& icon : data.document["icons"].GetArray()) result.emplace_back(icon["id"].GetString());
+    return result;
+}
+
+std::string catalogHash()
+{
+    // FNV-1a 64 位；跳过回车符，使 Windows 与 macOS 的换行设置不影响结果。
+    std::uint64_t hash = 1469598103934665603ULL;
+    for (const char c : catalog().text)
+    {
+        if (c == '\r') continue;
+        hash = (hash ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+    }
+    static constexpr char digits[] = "0123456789abcdef";
+    std::string hex(16, '0');
+    for (int i = 15; i >= 0; --i, hash >>= 4) hex[i] = digits[hash & 0xF];
+    return hex;
+}
+
 void draw(DrawNode* art, const std::string& requested, const std::string& key,
           const std::string& attribute, float radius, float opacity)
 {
-    const auto& doc = catalog();
-    if (doc.HasParseError() || !doc.IsObject() || !doc.HasMember("icons") || !doc["icons"].IsArray())
+    const auto& data = catalog();
+    if (!data.usable())
     {
         art->drawCircle(Vec2::ZERO, radius * .6f, 0, 24, false, Color4F(.8f,.7f,.4f,opacity),2);
         return;
     }
-    const auto find = [&](const std::string& id, bool aliases) -> const rapidjson::Value* {
-        if (id.empty()) return nullptr;
-        for (const auto& icon : doc["icons"].GetArray())
-        {
-            if (id == icon["id"].GetString()) return &icon;
-            if (aliases) for (const auto& alias : icon["aliases"].GetArray())
-                if (id == alias.GetString()) return &icon;
-        }
-        return nullptr;
-    };
-    auto* icon = find(requested, false);
-    if (!icon) icon = find(key, true);
-    if (!icon) icon = find(attribute, true);
-    if (!icon) icon = find("generic", false);
+    const auto* icon = lookup(data.document, requested, key, attribute);
     if (!icon) return;
     const float scale = radius / 29;
     for (const auto& shape : (*icon)["shapes"].GetArray())

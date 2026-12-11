@@ -1,4 +1,6 @@
 #include "UI/UpgradePanel.h"
+#include "UI/IconFrames.h"
+#include "UI/IconView.h"
 #include "UI/UpgradeDetailPanel.h"
 #include "UI/UpgradeVisuals.h"
 
@@ -17,6 +19,7 @@ constexpr float NODE_WIDTH            = 122.0f;
 constexpr float NODE_HEIGHT           = 108.0f;
 constexpr float NODE_ROW_HEIGHT       = 168.0f;
 constexpr Vec2 ICON_POSITION(-3, 14);
+constexpr Vec2 BADGE_POSITION(43, 31);  // 卡片右上角的等级／状态角标
 constexpr float ICON_RING_WIDTH       = 1.25f;
 constexpr float CLOSE_BUTTON_SIZE     = 64.0f;
 
@@ -68,8 +71,11 @@ bool UpgradePanel::init()
         _tabs[i]->addClickEventListener([this, section = sections[i]](Object*) { switchSection(section); });
         addChild(_tabs[i], 3);
     }
-    _walletArt = DrawNode::create();
-    addChild(_walletArt, 2);
+    for (auto*& icon : _walletIcons)
+    {
+        icon = IconView::create();
+        addChild(icon, 2);
+    }
     for (auto*& label : _wallet)
     {
         label = addText(this, "", 21, Vec2(0, .5f));
@@ -112,14 +118,9 @@ bool UpgradePanel::init()
     _closeButton->ignoreContentAdaptWithSize(false);
     _closeButton->setContentSize(Size(CLOSE_BUTTON_SIZE, CLOSE_BUTTON_SIZE));
     _closeButton->setAnchorPoint(Vec2(0.5f, 0.5f));
-    auto* closeIcon = DrawNode::create();
-    const Vec2 closeCenter(CLOSE_BUTTON_SIZE * 0.5f, CLOSE_BUTTON_SIZE * 0.5f);
-    closeIcon->drawSolidCircle(closeCenter, 23.0f, 0.0f, 24, Color4F(.20f, .25f, .22f, 1));
-    const Color4F closeColor(.91f, .83f, .65f, 1);
-    closeIcon->drawLine(closeCenter + Vec2(-10.0f, -10.0f),
-                        closeCenter + Vec2(10.0f, 10.0f), closeColor, 3.0f);
-    closeIcon->drawLine(closeCenter + Vec2(-10.0f, 10.0f),
-                        closeCenter + Vec2(10.0f, -10.0f), closeColor, 3.0f);
+    auto* closeIcon = IconView::create();
+    closeIcon->setPosition(Vec2(CLOSE_BUTTON_SIZE * 0.5f, CLOSE_BUTTON_SIZE * 0.5f));
+    closeIcon->show(IconFrames::UI_CLOSE);
     _closeButton->addChild(closeIcon);
     _closeButton->addClickEventListener([this](Object*) {
         setVisible(false);
@@ -174,11 +175,11 @@ void UpgradePanel::layout(const Vec2& origin, const Size& visibleSize)
     UpgradeVisuals::drawFrame(_panel, Rect(panelMin, Size(panelW, panelH)), Color4F(.075f, .105f, .095f, 1));
     _panel->drawSolidRect(panelMin + Vec2(8, panelH - 100), panelMax - Vec2(8, 8), Color4F(.12f, .16f, .135f, 1));
     _title->setPosition(Vec2(center.x, panelMax.y - 34));
-    _walletArt->clear();
     for (size_t i = 0; i < _wallet.size(); ++i)
     {
         const Vec2 position(center.x - 112 + i * 132, panelMax.y - 78);
-        UpgradeVisuals::drawCurrency(_walletArt, i == 0 ? Currency::Coins : Currency::Crystals, position, 10);
+        _walletIcons[i]->setPosition(position);
+        _walletIcons[i]->show(UpgradeVisuals::currencyFrame(i == 0 ? Currency::Coins : Currency::Crystals, 10));
         _wallet[i]->setPosition(position + Vec2(19, 0));
     }
     const Section sections[] = {Section::Attributes, Section::Research, Section::Defense};
@@ -248,6 +249,11 @@ UpgradePanel::TreeNodeView UpgradePanel::createTreeNode(int id, bool skill, cons
     node.icon = DrawNode::create();
     node.icon->setPosition(ICON_POSITION);
     node.graphic->addChild(node.icon);
+    node.glyph = IconView::create();
+    node.icon->addChild(node.glyph);
+    node.status = IconView::create();
+    node.status->setPosition(BADGE_POSITION);
+    node.graphic->addChild(node.status);
     node.title = addText(_tree, "", 18, Vec2(.5f, .5f), 3);
     node.title->setPosition(position + Vec2(0, -32));
     node.level = addText(_tree, "", 13, Vec2(.5f, .5f), 3);
@@ -554,20 +560,23 @@ void UpgradePanel::drawNode(TreeNodeView& node, NodeState state, bool affordable
     node.icon->clear();
     node.icon->drawSolidCircle(Vec2::ZERO, node.radius, 0.0f, 32, Color4F(.08f, .13f, .11f, 1));
     node.icon->drawCircle(Vec2::ZERO, node.radius, 0.0f, 32, false, line, ICON_RING_WIDTH);
-    UpgradeVisuals::drawIcon(node.icon, node.id, node.skill, node.radius,
-                    Color4F(text.r / 255.0f, text.g / 255.0f, text.b / 255.0f, 1.0f));
+    node.glyph->show(UpgradeVisuals::iconFrame(node.id, node.skill), node.radius);
     node.title->setTextColor(text);
-    const Vec2 badge(43,31);
+    const Vec2 badge = BADGE_POSITION;
     node.graphic->drawSolidCircle(badge, 10, 0, 20, Color4F(.08f, .12f, .10f, 1));
     node.graphic->drawCircle(badge, 10, 0, 20, false, line, 1);
     if (state == NodeState::Locked || node.skill || state == NodeState::Completed)
     {
         node.level->setVisible(false);
-        UpgradeVisuals::drawStatus(node.graphic, state == NodeState::Locked ? UpgradeVisuals::StatusIcon::Lock
-            : state == NodeState::Completed ? UpgradeVisuals::StatusIcon::Check : UpgradeVisuals::StatusIcon::Up,
-            badge, 6, line);
+        node.status->show(UpgradeVisuals::statusFrame(state == NodeState::Locked ? UpgradeVisuals::StatusIcon::Lock
+            : state == NodeState::Completed ? UpgradeVisuals::StatusIcon::Check : UpgradeVisuals::StatusIcon::Up, 6),
+            0.0f, line);
     }
-    else node.level->setVisible(true);
+    else
+    {
+        node.level->setVisible(true);
+        node.status->setVisible(false);
+    }
     node.level->setTextColor(UpgradeVisuals::TEXT);
     node.target->setTouchEnabled(true);
 }

@@ -6,6 +6,8 @@
 #include <array>
 #include <string>
 
+class IconView;
+
 class SettlementView
 {
 public:
@@ -37,7 +39,7 @@ private:
     ax::Node* _layer = nullptr;
     ax::DrawNode* _backdrop = nullptr;
     ax::DrawNode* _panel = nullptr;
-    ax::DrawNode* _art = nullptr;
+    std::array<IconView*, 3> _icons{};  // 击杀、金币、水晶
     std::array<ax::Label*, 3> _captions{};
     std::array<ax::Label*, 3> _values{};
     ax::Node* _restartButton = nullptr;

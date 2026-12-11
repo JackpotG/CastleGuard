@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 
+class IconView;
+
 enum class ChoiceIcon { None, Coins, Crystals, Supplies, WallKit, ManaCharm };
 
 struct ThreeChoiceCard
@@ -41,7 +43,7 @@ private:
     struct ChoiceView
     {
         ax::DrawNode* background  = nullptr;
-        ax::DrawNode* icon        = nullptr;
+        IconView* icon            = nullptr;
         ax::ui::Text* title       = nullptr;
         ax::ui::Text* description = nullptr;
         ax::ui::Text* detail      = nullptr;

@@ -25,6 +25,8 @@
 
 #include "App/AppDelegate.h"
 #include "App/AtlasBakeExperiment.h"
+#include "App/IconSheetCheck.h"
+#include "App/IconSheetExporter.h"
 #include "Scene/MainScene.h"
 
 #define USE_AUDIO_ENGINE 1
@@ -84,6 +86,18 @@ bool AppDelegate::applicationDidFinishLaunching()
                                     ResolutionPolicy::SHOW_ALL);
 
 #if !_AX_TESTS
+    // 开发工具：设置 CG_EXPORT_UI_ICONS 导出图标图集，设置 CG_CHECK_UI_ICONS 检查图集是否过期；
+    // 两者都不进入游戏，见 docs/17
+    if (auto* tool = IconSheetExporter::createSceneIfRequested())
+    {
+        director->runWithScene(tool);
+        return true;
+    }
+    if (auto* tool = IconSheetCheck::createSceneIfRequested())
+    {
+        director->runWithScene(tool);
+        return true;
+    }
 #    if CG_ATLAS_EXPERIMENT
     // 开发期实验：不进入游戏，见 docs/16
     director->runWithScene(AtlasBakeExperiment::createScene());

@@ -1,0 +1,70 @@
+#include "UI/IconView.h"
+
+#include "UI/IconSheet.h"
+
+using namespace ax;
+
+IconView* IconView::create()
+{
+    auto* view = new IconView();
+    if (view->init())
+    {
+        view->autorelease();
+        return view;
+    }
+    delete view;
+    return nullptr;
+}
+
+bool IconView::init()
+{
+    if (!Node::init()) return false;
+    _sprite = Sprite::create();
+    _sprite->setVisible(false);
+    addChild(_sprite);
+    return true;
+}
+
+void IconView::show(const std::string& frame, float radius, const Color4F& tint)
+{
+    setVisible(true);
+    if (frame == _frame && radius == _radius && tint == _tint) return;
+
+    const auto* entry = IconSheet::find(frame);
+    _frame.clear();
+    _sprite->setVisible(false);
+    if (_vector) _vector->setVisible(false);
+    if (!entry)
+    {
+        AXLOGE("[IconSheet] unknown icon frame '{}'", frame);
+        return;
+    }
+
+    const float scale = (radius > 0.0f ? radius : entry->reference) / entry->reference;
+    if (IconSheet::load() && SpriteFrameCache::getInstance()->getSpriteFrameByName(frame))
+    {
+        _sprite->setSpriteFrame(frame);
+        _sprite->setScale(scale / IconSheet::BAKE_SCALE);
+        const auto rgb = entry->tinted ? tint : Color4F::WHITE;
+        _sprite->setColor(Color3B(static_cast<uint8_t>(rgb.r * 255.0f + 0.5f),
+                                  static_cast<uint8_t>(rgb.g * 255.0f + 0.5f),
+                                  static_cast<uint8_t>(rgb.b * 255.0f + 0.5f)));
+        _sprite->setOpacity(static_cast<uint8_t>(tint.a * 255.0f + 0.5f));
+        _sprite->setVisible(true);
+    }
+    else
+    {
+        if (!_vector)
+        {
+            _vector = DrawNode::create();
+            addChild(_vector);
+        }
+        _vector->clear();
+        entry->draw(_vector, tint);
+        _vector->setScale(scale);
+        _vector->setVisible(true);
+    }
+    _frame = frame;
+    _radius = radius;
+    _tint = tint;
+}

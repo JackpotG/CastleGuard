@@ -1,5 +1,8 @@
 #include "UI/BattleSettingsPanel.h"
 
+#include "UI/IconFrames.h"
+#include "UI/IconView.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -13,17 +16,11 @@ void BattleSettingsPanel::init(Scene* scene)
                              Color4F(0.10f, 0.18f, 0.20f, 0.91f));
     buttonArt->drawRect(Vec2::ZERO, Vec2(64.0f, 64.0f),
                         Color4F(0.78f, 0.83f, 0.76f, 1.0f), 2.0f);
-    const Vec2 gearCenter(32.0f, 39.0f);
-    for (int i = 0; i < 8; ++i)
-    {
-        const float angle = i * 0.785398f;
-        buttonArt->drawLine(gearCenter + Vec2(cosf(angle), sinf(angle)) * 12.0f,
-                            gearCenter + Vec2(cosf(angle), sinf(angle)) * 17.0f,
-                            Color4F::WHITE, 4.0f);
-    }
-    buttonArt->drawCircle(gearCenter, 10.0f, 0.0f, 20, false, Color4F::WHITE);
-    buttonArt->drawSolidCircle(gearCenter, 3.0f, 0.0f, 12, Color4F::WHITE);
     _button->addChild(buttonArt);
+    auto* gear = IconView::create();
+    gear->setPosition(Vec2(32.0f, 39.0f));
+    gear->show(IconFrames::UI_GEAR);
+    _button->addChild(gear);
     auto* buttonLabel = Label::createWithSystemFont("设置", "Arial", 17);
     buttonLabel->setPosition(Vec2(32.0f, 12.0f));
     _button->addChild(buttonLabel);

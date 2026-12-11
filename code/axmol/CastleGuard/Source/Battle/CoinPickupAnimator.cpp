@@ -1,5 +1,8 @@
 #include "Battle/CoinPickupAnimator.h"
 
+#include "UI/IconFrames.h"
+#include "UI/IconView.h"
+
 #include <algorithm>
 
 using namespace ax;
@@ -18,11 +21,9 @@ void CoinPickupAnimator::init(Node* parent)
     {
         Pickup pickup;
         pickup.popup = Node::create();
-        auto popupIcon = DrawNode::create();
-        popupIcon->drawSolidCircle(Vec2(-14.0f, 0.0f), 8.0f, 0.0f, 16,
-                                   Color4F(0.95f, 0.65f, 0.12f, 1.0f));
-        popupIcon->drawCircle(Vec2(-14.0f, 0.0f), 6.0f, 0.0f, 16, false,
-                              Color4F(1.0f, 0.88f, 0.35f, 1.0f), 1.5f);
+        auto popupIcon = IconView::create();
+        popupIcon->setPosition(Vec2(-14.0f, 0.0f));
+        popupIcon->show(IconFrames::PICKUP_POPUP_COIN);
         pickup.popup->addChild(popupIcon);
         pickup.popupAmount = Label::createWithSystemFont("", "Arial", 22);
         pickup.popupAmount->setAnchorPoint(Vec2(0.0f, 0.5f));
@@ -33,11 +34,8 @@ void CoinPickupAnimator::init(Node* parent)
         pickup.popup->setVisible(false);
         parent->addChild(pickup.popup, 5);
 
-        pickup.coin = DrawNode::create();
-        pickup.coin->drawSolidCircle(Vec2::ZERO, 7.0f, 0.0f, 16,
-                                    Color4F(0.95f, 0.65f, 0.12f, 1.0f));
-        pickup.coin->drawCircle(Vec2::ZERO, 5.0f, 0.0f, 16, false,
-                                Color4F(1.0f, 0.88f, 0.35f, 1.0f), 1.5f);
+        pickup.coin = IconView::create();
+        pickup.coin->show(IconFrames::PICKUP_COIN);
         pickup.coin->setVisible(false);
         parent->addChild(pickup.coin, 5);
         _pool.push_back(pickup);

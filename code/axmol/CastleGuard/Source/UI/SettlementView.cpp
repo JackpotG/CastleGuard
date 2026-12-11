@@ -1,5 +1,8 @@
 #include "UI/SettlementView.h"
 
+#include "UI/IconFrames.h"
+#include "UI/IconView.h"
+
 #include <algorithm>
 
 using namespace ax;
@@ -21,8 +24,14 @@ void SettlementView::init(Scene* scene)
     _layer->addChild(_backdrop, 0);
     _panel = DrawNode::create();
     _layer->addChild(_panel, 1);
-    _art = DrawNode::create();
-    _layer->addChild(_art, 2);
+    constexpr const char* iconFrames[] = {IconFrames::RESULT_TARGET, IconFrames::RESULT_COIN,
+                                          IconFrames::RESULT_CRYSTAL};
+    for (size_t i = 0; i < _icons.size(); ++i)
+    {
+        _icons[i] = IconView::create();
+        _icons[i]->show(iconFrames[i]);
+        _layer->addChild(_icons[i], 2);
+    }
     constexpr const char* captions[] = {"击杀", "金币", "水晶"};
     for (size_t i = 0; i < _values.size(); ++i)
     {
@@ -118,10 +127,9 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     _rewards->setVisible(!campaign);
     _rewards->setPosition(Vec2(center.x, center.y + panelH * 0.10f));
     _totals->setPosition(Vec2(center.x, center.y - panelH * (campaign ? 0.20f : 0.18f)));
-    _art->clear();
-    _art->setVisible(campaign);
     for (size_t i = 0; i < _values.size(); ++i)
     {
+        _icons[i]->setVisible(campaign);
         _captions[i]->setVisible(campaign);
         _values[i]->setVisible(campaign);
     }
@@ -133,30 +141,10 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
         const Vec2 target(center.x - spacing, iconY);
         const Vec2 coin(center.x, iconY);
         const Vec2 crystal(center.x + spacing, iconY);
-        const Color4F crosshair(1.0f, 0.65f, 0.55f, 1.0f);
-        _art->drawCircle(target, 20.0f, 0.0f, 32, false, crosshair, 3.5f);
-        const Vec2 directions[] = {Vec2(1, 0), Vec2(-1, 0), Vec2(0, 1), Vec2(0, -1)};
-        for (const auto& direction : directions)
-            _art->drawLine(target + direction * 13.0f, target + direction * 27.0f, crosshair, 3.5f);
-        _art->drawSolidCircle(target, 4.0f, 0.0f, 16, crosshair);
-
-        _art->drawSolidCircle(coin, 25.0f, 0.0f, 32, Color4F(0.96f, 0.71f, 0.22f, 1.0f));
-        _art->drawCircle(coin, 18.0f, 0.0f, 32, false, Color4F(0.60f, 0.34f, 0.08f, 1.0f), 2.5f);
-        _art->drawLine(coin + Vec2(0.0f, -9.0f), coin + Vec2(0.0f, 9.0f),
-                       Color4F(1.0f, 0.96f, 0.64f, 1.0f), 5.0f);
-
-        const Vec2 gem[] = {crystal + Vec2(-25.0f, 8.0f), crystal + Vec2(-14.0f, 22.0f),
-                            crystal + Vec2(14.0f, 22.0f), crystal + Vec2(25.0f, 8.0f),
-                            crystal + Vec2(0.0f, -26.0f)};
-        _art->drawSolidPoly(gem, 5, Color4F(0.31f, 0.73f, 0.91f, 1.0f));
-        _art->drawSolidPoly(gem, 4, Color4F(0.73f, 0.94f, 1.0f, 1.0f));
-        const Color4F facet(0.17f, 0.47f, 0.65f, 1.0f);
-        _art->drawLine(crystal + Vec2(-9.0f, 8.0f), gem[4], facet, 2.5f);
-        _art->drawLine(crystal + Vec2(9.0f, 8.0f), gem[4], facet, 2.5f);
-
         const Vec2 iconPositions[] = {target, coin, crystal};
         for (size_t i = 0; i < _values.size(); ++i)
         {
+            _icons[i]->setPosition(iconPositions[i]);
             _captions[i]->setPosition(iconPositions[i] + Vec2(0.0f, -47.0f));
             _values[i]->setPosition(iconPositions[i] + Vec2(0.0f, -83.0f));
         }

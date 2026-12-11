@@ -1,5 +1,6 @@
 #include "UI/UpgradeVisuals.h"
 #include "Progression/GameData.h"
+#include "UI/IconFrames.h"
 #include "UI/ProgressionIcons.h"
 
 #include <algorithm>
@@ -51,20 +52,45 @@ std::string valueText(const UpgradeDefinition& definition, int level)
     return result;
 }
 
-void drawIcon(DrawNode* graphic, int id, bool skill, float radius, const Color4F& color)
+namespace
+{
+// 养成节点或技能的图标线索：显式图标 id、稳定键、首个效果的属性键。矢量图与图集帧都按它解析。
+struct IconHints { std::string icon, key, attribute; };
+
+IconHints iconHints(int id, bool skill)
 {
     const auto& data = GameData::getInstance();
     if (skill)
     {
         const auto& definition = data.skillDefinition(static_cast<SkillId>(id));
-        ProgressionIcons::draw(graphic, definition.icon, definition.key, "", radius, color.a);
+        return {definition.icon, definition.key, ""};
     }
-    else
-    {
-        const auto& definition = data.upgradeDefinition(static_cast<UpgradeId>(id));
-        ProgressionIcons::draw(graphic, definition.icon, definition.key,
-            definition.effects.empty() ? "" : definition.effects.front().attribute, radius, color.a);
-    }
+    const auto& definition = data.upgradeDefinition(static_cast<UpgradeId>(id));
+    return {definition.icon, definition.key,
+            definition.effects.empty() ? "" : definition.effects.front().attribute};
+}
+}
+
+void drawIcon(DrawNode* graphic, int id, bool skill, float radius, const Color4F& color)
+{
+    const auto hints = iconHints(id, skill);
+    ProgressionIcons::draw(graphic, hints.icon, hints.key, hints.attribute, radius, color.a);
+}
+
+std::string iconFrame(int id, bool skill)
+{
+    const auto hints = iconHints(id, skill);
+    return IconFrames::progression(ProgressionIcons::resolve(hints.icon, hints.key, hints.attribute));
+}
+
+std::string statusFrame(StatusIcon icon, int radius)
+{
+    return IconFrames::status(icon == StatusIcon::Lock ? "lock" : icon == StatusIcon::Check ? "check" : "up", radius);
+}
+
+std::string currencyFrame(Currency currency, int radius)
+{
+    return IconFrames::currency(currency == Currency::Coins ? "coins" : "crystals", radius);
 }
 
 void drawFrame(DrawNode* art, const Rect& bounds, const Color4F& fill)

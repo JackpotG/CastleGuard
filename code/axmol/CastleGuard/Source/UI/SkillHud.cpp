@@ -1,6 +1,8 @@
 #include "UI/SkillHud.h"
 
 #include "UI/BattleHudLayout.h"
+#include "UI/IconFrames.h"
+#include "UI/IconView.h"
 #include "UI/ProgressionIcons.h"
 #include "Progression/GameData.h"
 
@@ -38,11 +40,11 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
             const Vec2 dir(cosf(angle), sinf(angle));
             bg->drawLine(c + dir * (s * 0.36f), c + dir * (s * 0.42f), rune, 2.0f);
         }
-        auto* glyph = DrawNode::create();
+        auto* glyph = IconView::create();
         glyph->setPosition(c);
         _glyphs[i] = glyph;
         const auto& skill = GameData::getInstance().skillDefinition(static_cast<SkillId>(i));
-        ProgressionIcons::draw(glyph, skill.icon, skill.key, "", s * .32f);
+        glyph->show(IconFrames::progression(ProgressionIcons::resolve(skill.icon, skill.key, "")), s * .32f);
         btn->addChild(glyph, 1);
         btn->addChild(bg, 0);
 
@@ -85,8 +87,10 @@ void SkillHud::configure(const std::vector<std::string>& iconKeys)
     _count = std::clamp(static_cast<int>(iconKeys.size()), 1, SkillResources::COUNT);
     for (int i = 0; i < SkillResources::COUNT; ++i)
     {
-        _glyphs[i]->clear();
-        if (i < _count && !iconKeys[i].empty()) ProgressionIcons::draw(_glyphs[i], "", iconKeys[i], "", SKILL_BTN_SIZE * .32f);
+        if (i < _count && !iconKeys[i].empty())
+            _glyphs[i]->show(IconFrames::progression(ProgressionIcons::resolve("", iconKeys[i], "")), SKILL_BTN_SIZE * .32f);
+        else
+            _glyphs[i]->setVisible(false);
         _buttons[i]->setVisible(_controlsVisible && i < _count);
     }
 }

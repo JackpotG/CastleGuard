@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+class IconView;
 class UpgradeDetailPanel;
 
 // 局外成长界面：只负责把 GameData 的配置/状态映射成可滚动 UI。
@@ -50,7 +51,9 @@ private:
         float radius    = 25.0f;
         bool skill      = false;
         ax::DrawNode* graphic  = nullptr;
-        ax::DrawNode* icon     = nullptr;
+        ax::DrawNode* icon     = nullptr;  // 圆形底与描边
+        IconView* glyph        = nullptr;  // 图标精灵，挂在 icon 上
+        IconView* status       = nullptr;  // 右上角锁定／完成／可升级角标，挂在 graphic 上
         ax::ui::Text* title    = nullptr;
         ax::ui::Text* level    = nullptr;
         ax::ui::Button* target = nullptr;
@@ -75,7 +78,7 @@ private:
     std::array<ax::ui::Button*, 3> _tabs{};
     std::array<ax::DrawNode*, 3> _tabArt{};
     std::array<ax::ui::Text*, 2> _wallet{};
-    ax::DrawNode* _walletArt = nullptr;
+    std::array<IconView*, 2> _walletIcons{};
     ax::ui::Text* _feedback       = nullptr;
     ax::ui::ScrollView* _scroll   = nullptr;
     ax::ui::Layout* _tree        = nullptr;

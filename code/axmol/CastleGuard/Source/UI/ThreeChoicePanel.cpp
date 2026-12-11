@@ -1,5 +1,8 @@
 #include "UI/ThreeChoicePanel.h"
 
+#include "UI/IconFrames.h"
+#include "UI/IconView.h"
+
 #include <algorithm>
 
 using namespace ax;
@@ -20,46 +23,19 @@ void drawButton(DrawNode* background, const Size& size)
                          Color4F(0.72f, 1.0f, 0.82f, 1.0f), 2.0f);
 }
 
-void drawChoiceIcon(DrawNode* art, ChoiceIcon icon)
+// 奖励图标对应的图集帧；没有图标时返回 nullptr。矢量原稿在 IconArt。
+const char* choiceFrame(ChoiceIcon icon)
 {
-    art->clear();
-    const Color4F gold(0.96f, 0.72f, 0.22f, 1.0f);
-    const Color4F crystal(0.39f, 0.82f, 0.94f, 1.0f);
-    if (icon == ChoiceIcon::Coins || icon == ChoiceIcon::Supplies)
+    switch (icon)
     {
-        const float x = icon == ChoiceIcon::Supplies ? -14.0f : 0.0f;
-        art->drawSolidCircle(Vec2(x, 0.0f), 22.0f, 0.0f, 24, gold);
-        art->drawCircle(Vec2(x, 0.0f), 16.0f, 0.0f, 24, false,
-                        Color4F(1.0f, 0.90f, 0.46f, 1.0f), 3.0f);
+    case ChoiceIcon::Coins: return IconFrames::CHOICE_COINS;
+    case ChoiceIcon::Crystals: return IconFrames::CHOICE_CRYSTALS;
+    case ChoiceIcon::Supplies: return IconFrames::CHOICE_SUPPLIES;
+    case ChoiceIcon::WallKit: return IconFrames::CHOICE_WALL_KIT;
+    case ChoiceIcon::ManaCharm: return IconFrames::CHOICE_MANA_CHARM;
+    case ChoiceIcon::None: break;
     }
-    if (icon == ChoiceIcon::Crystals || icon == ChoiceIcon::Supplies)
-    {
-        const float x = icon == ChoiceIcon::Supplies ? 17.0f : 0.0f;
-        const Vec2 gem[] = {Vec2(x, 25.0f), Vec2(x + 20.0f, 4.0f),
-                            Vec2(x + 12.0f, -20.0f), Vec2(x - 12.0f, -20.0f),
-                            Vec2(x - 20.0f, 4.0f)};
-        art->drawSolidPoly(gem, 5, crystal);
-        art->drawLine(gem[0], gem[2], Color4F(0.80f, 0.97f, 1.0f, 1.0f), 2.0f);
-    }
-    if (icon == ChoiceIcon::WallKit)
-    {
-        const Vec2 shield[] = {Vec2(-23.0f, 20.0f), Vec2(23.0f, 20.0f),
-                               Vec2(19.0f, -12.0f), Vec2(0.0f, -27.0f),
-                               Vec2(-19.0f, -12.0f)};
-        art->drawSolidPoly(shield, 5, Color4F(0.62f, 0.69f, 0.67f, 1.0f));
-        art->drawLine(Vec2(-11.0f, 3.0f), Vec2(11.0f, 3.0f),
-                      Color4F(0.24f, 0.38f, 0.36f, 1.0f), 4.0f);
-        art->drawLine(Vec2(0.0f, 14.0f), Vec2(0.0f, -9.0f),
-                      Color4F(0.24f, 0.38f, 0.36f, 1.0f), 4.0f);
-    }
-    if (icon == ChoiceIcon::ManaCharm)
-    {
-        art->drawCircle(Vec2::ZERO, 25.0f, 0.0f, 28, false, crystal, 3.0f);
-        const Vec2 rune[] = {Vec2(0.0f, 20.0f), Vec2(15.0f, 0.0f),
-                             Vec2(0.0f, -20.0f), Vec2(-15.0f, 0.0f)};
-        art->drawSolidPoly(rune, 4, crystal);
-        art->drawLine(rune[0], rune[2], Color4F(0.84f, 1.0f, 1.0f, 1.0f), 2.0f);
-    }
+    return nullptr;
 }
 }  // namespace
 
@@ -85,7 +61,7 @@ bool ThreeChoicePanel::init()
         auto& view = _views[i];
         view.background = DrawNode::create();
         addChild(view.background, 2);
-        view.icon = DrawNode::create();
+        view.icon = IconView::create();
         addChild(view.icon, 3);
         view.title = ui::Text::create("", "Arial", 29);
         view.title->setAnchorPoint(Vec2(0.0f, 0.5f));
@@ -164,9 +140,10 @@ void ThreeChoicePanel::layout(const Vec2& origin, const Size& visibleSize)
 
         if (_iconLayout)
         {
-            drawChoiceIcon(view.icon, _cards[i].icon);
+            const char* frame = choiceFrame(_cards[i].icon);
             view.icon->setPosition(Vec2(rowMin.x + 62.0f, rowMin.y + rowH * 0.5f));
-            view.icon->setVisible(true);
+            if (frame) view.icon->show(frame);
+            else view.icon->setVisible(false);
             view.title->setPosition(Vec2(rowMin.x + 112.0f, rowMin.y + rowH * 0.64f));
             view.description->setTextAreaSize(Size(rowW - 132.0f, 42.0f));
             view.description->setPosition(Vec2(rowMin.x + 112.0f, rowMin.y + rowH * 0.36f));

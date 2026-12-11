@@ -1,6 +1,7 @@
 #include "UI/UpgradeDetailPanel.h"
 
 #include "Progression/GameData.h"
+#include "UI/IconView.h"
 #include "UI/UpgradeVisuals.h"
 
 #include <algorithm>
@@ -47,8 +48,9 @@ bool UpgradeDetailPanel::init()
     _content->addChild(_requirements);
     _contentArt = DrawNode::create();
     _content->addChild(_contentArt);
-    _costArt = DrawNode::create();
-    addChild(_costArt);
+    _costIcon = IconView::create();
+    _costIcon->setPosition(Vec2(30, FOOTER_HEIGHT * .5f));
+    addChild(_costIcon);
     _cost = label(24, this);
     _cost->setAnchorPoint(Vec2(0, .5f));
     _purchaseButton = ui::Button::create();
@@ -58,6 +60,9 @@ bool UpgradeDetailPanel::init()
     _purchaseButton->setTitleColor(Color3B(UpgradeVisuals::TEXT));
     _buttonArt = DrawNode::create();
     _purchaseButton->addChild(_buttonArt, -1);
+    _buttonStatus = IconView::create();
+    _buttonStatus->setPosition(Vec2(24, 18));
+    _buttonArt->addChild(_buttonStatus);
     _purchaseButton->addClickEventListener([this](Object*) { purchase(); });
     addChild(_purchaseButton);
     setVisible(false);
@@ -108,10 +113,11 @@ void drawRequirements(Node* container, float width, const std::vector<std::pair<
     for (const auto& [met, text] : requirements)
     {
         auto* row = Node::create();
-        auto* icon = DrawNode::create();
+        auto* icon = IconView::create();
         const auto color = met ? UpgradeVisuals::GREEN : UpgradeVisuals::WARNING;
-        UpgradeVisuals::drawStatus(icon, met ? UpgradeVisuals::StatusIcon::Check : UpgradeVisuals::StatusIcon::Lock,
-            Vec2(8,-10), 7, Color4F(color));
+        icon->setPosition(Vec2(8,-10));
+        icon->show(UpgradeVisuals::statusFrame(met ? UpgradeVisuals::StatusIcon::Check : UpgradeVisuals::StatusIcon::Lock, 7),
+            0.0f, Color4F(color));
         row->addChild(icon);
         auto* label = ui::Text::create(text, "Arial", 16);
         label->setTextColor(color);
@@ -220,17 +226,17 @@ void UpgradeDetailPanel::refresh()
     _current->setString(content.current);
     _next->setString(content.next);
     drawRequirements(_requirements, contentWidth, content.requirements);
-    _costArt->clear();
     const bool showCost = !content.complete && content.cost > 0;
-    if (showCost) UpgradeVisuals::drawCurrency(_costArt, content.currency, Vec2(30, FOOTER_HEIGHT * .5f), 11);
+    if (showCost) _costIcon->show(UpgradeVisuals::currencyFrame(content.currency, 11));
+    else _costIcon->setVisible(false);
     _cost->setString(showCost ? std::to_string(content.cost) : "");
     _cost->setTextColor(content.ready && !affordable ? UpgradeVisuals::WARNING : UpgradeVisuals::TEXT);
     _purchaseButton->setTitleText(content.ready && !affordable ? "资源不足" : content.action);
     _purchaseButton->setTouchEnabled(enabled);
     UpgradeVisuals::drawButton(_buttonArt, _purchaseButton->getContentSize(), enabled);
-    UpgradeVisuals::drawStatus(_buttonArt, content.complete ? UpgradeVisuals::StatusIcon::Check
-        : content.ready ? UpgradeVisuals::StatusIcon::Up : UpgradeVisuals::StatusIcon::Lock,
-        Vec2(24,18), 8, Color4F(content.complete ? UpgradeVisuals::GREEN : UpgradeVisuals::MUTED));
+    _buttonStatus->show(UpgradeVisuals::statusFrame(content.complete ? UpgradeVisuals::StatusIcon::Check
+        : content.ready ? UpgradeVisuals::StatusIcon::Up : UpgradeVisuals::StatusIcon::Lock, 8),
+        0.0f, Color4F(content.complete ? UpgradeVisuals::GREEN : UpgradeVisuals::MUTED));
     _loadout->removeAllChildren();
     _loadout->setContentSize(Size(contentWidth, 0));
     if (_id >= 0 && !_skill)

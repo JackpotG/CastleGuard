@@ -1,0 +1,124 @@
+#include "UI/IconSheet.h"
+
+#include "UI/IconArt.h"
+#include "UI/IconFrames.h"
+#include "UI/ProgressionIcons.h"
+#include "UI/UpgradeVisuals.h"
+
+#include <unordered_map>
+
+using namespace ax;
+
+namespace IconSheet
+{
+namespace
+{
+// 目录图标的范围是 ±27（含线宽），按 29 的参考半径绘制。
+constexpr float PROGRESSION_HALF = 28.0f;
+constexpr float PROGRESSION_REFERENCE = 29.0f;
+
+Entry fixedEntry(const char* frame, float half, void (*art)(DrawNode*))
+{
+    return Entry{frame, half, 1.0f, false, [art](DrawNode* node, const Color4F&) { art(node); }};
+}
+
+std::vector<Entry> build()
+{
+    std::vector<Entry> result;
+    for (const auto& id : ProgressionIcons::ids())
+    {
+        result.push_back(Entry{IconFrames::progression(id), PROGRESSION_HALF, PROGRESSION_REFERENCE, false,
+            [id](DrawNode* node, const Color4F& tint) {
+                ProgressionIcons::draw(node, id, "", "", PROGRESSION_REFERENCE, tint.a);
+            }});
+    }
+
+    using UpgradeVisuals::StatusIcon;
+    for (const auto icon : {StatusIcon::Lock, StatusIcon::Check, StatusIcon::Up})
+    {
+        for (const int radius : UpgradeVisuals::STATUS_RADII)
+        {
+            result.push_back(Entry{UpgradeVisuals::statusFrame(icon, radius), radius + 3.0f,
+                static_cast<float>(radius), true,
+                [icon, radius](DrawNode* node, const Color4F& tint) {
+                    UpgradeVisuals::drawStatus(node, icon, Vec2::ZERO, static_cast<float>(radius), tint);
+                }});
+        }
+    }
+    for (const auto currency : {Currency::Coins, Currency::Crystals})
+    {
+        for (const int radius : UpgradeVisuals::CURRENCY_RADII)
+        {
+            result.push_back(Entry{UpgradeVisuals::currencyFrame(currency, radius), radius + 3.0f,
+                static_cast<float>(radius), false,
+                [currency, radius](DrawNode* node, const Color4F&) {
+                    UpgradeVisuals::drawCurrency(node, currency, Vec2::ZERO, static_cast<float>(radius));
+                }});
+        }
+    }
+
+    result.push_back(fixedEntry(IconFrames::CHOICE_COINS, 26, IconArt::drawChoiceCoins));
+    result.push_back(fixedEntry(IconFrames::CHOICE_CRYSTALS, 28, IconArt::drawChoiceCrystals));
+    result.push_back(fixedEntry(IconFrames::CHOICE_SUPPLIES, 40, IconArt::drawChoiceSupplies));
+    result.push_back(fixedEntry(IconFrames::CHOICE_WALL_KIT, 30, IconArt::drawChoiceWallKit));
+    result.push_back(fixedEntry(IconFrames::CHOICE_MANA_CHARM, 30, IconArt::drawChoiceManaCharm));
+    result.push_back(fixedEntry(IconFrames::RESULT_TARGET, 32, IconArt::drawResultTarget));
+    result.push_back(fixedEntry(IconFrames::RESULT_COIN, 28, IconArt::drawResultCoin));
+    result.push_back(fixedEntry(IconFrames::RESULT_CRYSTAL, 28, IconArt::drawResultCrystal));
+    result.push_back(fixedEntry(IconFrames::UI_CLOSE, 26, IconArt::drawClose));
+    result.push_back(fixedEntry(IconFrames::UI_GEAR, 22, IconArt::drawGear));
+    result.push_back(fixedEntry(IconFrames::PICKUP_COIN, 10, IconArt::drawPickupCoin));
+    result.push_back(fixedEntry(IconFrames::PICKUP_POPUP_COIN, 10, IconArt::drawPickupPopupCoin));
+    return result;
+}
+}  // namespace
+
+const std::vector<Entry>& entries()
+{
+    static const auto all = build();
+    return all;
+}
+
+const Entry* find(const std::string& frame)
+{
+    static const auto index = [] {
+        std::unordered_map<std::string, const Entry*> map;
+        for (const auto& entry : entries()) map.emplace(entry.frame, &entry);
+        return map;
+    }();
+    const auto found = index.find(frame);
+    return found == index.end() ? nullptr : found->second;
+}
+
+bool load()
+{
+    auto* cache = SpriteFrameCache::getInstance();
+    if (!cache->isSpriteFramesWithFileLoaded(PLIST))
+    {
+        if (!FileUtils::getInstance()->isFileExist(PLIST))
+        {
+            static bool reported = false;  // 缺图集时每个图标都会尝试载入，只报一次
+            if (!reported) AXLOGE("[IconSheet] atlas {} is missing; icons fall back to vector drawing", PLIST);
+            reported = true;
+            return false;
+        }
+        cache->addSpriteFramesWithFile(PLIST);
+    }
+    // 任取一帧找到图集纹理；图标缩小显示时用 mipmap 抑制锯齿。图集是 2 的幂尺寸，满足 mipmap 要求。
+    auto* frame = cache->getSpriteFrameByName(entries().front().frame);
+    if (!frame || !frame->getTexture())
+    {
+        AXLOGE("[IconSheet] atlas {} loaded but frame {} is absent", PLIST, entries().front().frame);
+        return false;
+    }
+    auto* texture = frame->getTexture();
+    if (!texture->hasMipmaps())
+    {
+        texture->generateMipmap();
+        texture->setTexParameters(Texture2D::TexParams(backend::SamplerFilter::LINEAR,
+            backend::SamplerFilter::LINEAR_MIPMAP_LINEAR, backend::SamplerAddressMode::CLAMP_TO_EDGE,
+            backend::SamplerAddressMode::CLAMP_TO_EDGE));
+    }
+    return true;
+}
+}  // namespace IconSheet

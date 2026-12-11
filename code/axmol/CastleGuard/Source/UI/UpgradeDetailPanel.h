@@ -6,6 +6,8 @@
 
 #include <functional>
 
+class IconView;
+
 // 选中节点的检查与购买区域；只消费 GameData 的规则和数据。
 class UpgradeDetailPanel : public ax::Node
 {
@@ -35,9 +37,10 @@ private:
     ax::ui::Text* _next = nullptr;
     ax::Node* _requirements = nullptr;
     ax::DrawNode* _contentArt = nullptr;
-    ax::DrawNode* _costArt = nullptr;
+    IconView* _costIcon = nullptr;
     ax::ui::Text* _cost = nullptr;
     ax::ui::Button* _purchaseButton = nullptr;
     ax::DrawNode* _buttonArt = nullptr;
+    IconView* _buttonStatus = nullptr;
     std::function<void(const PurchaseResult&)> _purchaseCallback;
 };

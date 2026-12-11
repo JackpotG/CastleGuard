@@ -20,4 +20,12 @@ void drawStatus(ax::DrawNode* art, StatusIcon icon, const ax::Vec2& center, floa
                 const ax::Color4F& color);
 void drawCurrency(ax::DrawNode* art, Currency currency, const ax::Vec2& center, float radius);
 std::string valueText(const UpgradeDefinition& definition, int level);
+
+// 图集帧名。上面的 draw* 是矢量原稿，也是烘焙图集的来源；界面运行时显示这里命名的图集帧。
+// 状态和货币图标的线宽固定，所以只烘焙下面列出的半径；界面新增半径时要先加进列表并重新导出图集。
+inline constexpr int STATUS_RADII[] = {6, 7, 8};
+inline constexpr int CURRENCY_RADII[] = {10, 11};
+std::string iconFrame(int id, bool skill);
+std::string statusFrame(StatusIcon icon, int radius);
+std::string currencyFrame(Currency currency, int radius);
 }

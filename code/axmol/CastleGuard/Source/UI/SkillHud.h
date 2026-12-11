@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+class IconView;
+
 // Owns combat skill controls and their presentation; gameplay state stays with its owners.
 class SkillHud
 {
@@ -29,7 +31,7 @@ public:
 private:
     int _count = SkillResources::COUNT;
     bool _controlsVisible = true;
-    ax::DrawNode* _glyphs[SkillResources::COUNT]{};
+    IconView* _glyphs[SkillResources::COUNT]{};
     ax::Label* _manaText = nullptr;
     ax::Node* _buttons[SkillResources::COUNT] = {nullptr};
     ax::Rect _buttonRects[SkillResources::COUNT];
