@@ -47,10 +47,12 @@ public:
 
     void update(float) override
     {
-        if (_started) return;
-        _started = true;
-        if (!IconSheet::load()) finish(false, "FAILED: the atlas could not be loaded");
-        IconSheetBaker::bake([this](IconSheetBaker::Outcome outcome) { compare(std::move(outcome)); });
+        if (_pending < 0) return;
+        const int page = _pending;
+        _pending = -1;  // 烘焙与读回是异步的；下一页等读回回调结束后的下一帧再开始
+        if (!IconSheet::load(page))
+            finish(false, std::string("FAILED: the atlas page could not be loaded: ") + IconSheet::pageInfo(page).name);
+        IconSheetBaker::bake(page, [this](IconSheetBaker::Outcome outcome) { compare(std::move(outcome)); });
     }
 
 private:
@@ -69,8 +71,9 @@ private:
 
         RefPtr<Image> committed = new Image();
         committed->release();  // RefPtr 已持有一份引用，抵消 new 的初始引用
-        if (!committed->initWithImageFile(IconSheet::PNG))
-            finish(false, "MISMATCH, re-export the atlas: cannot read " + std::string(IconSheet::PNG));
+        const std::string png = IconSheet::pngPath(fresh.page);
+        if (!committed->initWithImageFile(png))
+            finish(false, "MISMATCH, re-export the atlas: cannot read " + png);
         if (committed->getWidth() != fresh.width || committed->getHeight() != fresh.height)
             finish(false, "MISMATCH, re-export the atlas: size differs, fresh " + std::to_string(fresh.width) + "x" +
                               std::to_string(fresh.height) + ", committed " + std::to_string(committed->getWidth()) +
@@ -91,7 +94,6 @@ private:
 
         const auto a = premultipliedBytes(*fresh.image);
         const auto b = premultipliedBytes(*committed);
-        std::vector<CellResult> results;
         for (const auto& slot : fresh.slots)
         {
             CellResult cell;
@@ -112,9 +114,15 @@ private:
             if (cell.covered == 0) finish(false, "FAILED: nothing drawn for " + cell.frame);
             cell.meanDiff = static_cast<float>(sum) / cell.covered;
             cell.badRatio = static_cast<float>(bad) / cell.covered;
-            results.push_back(cell);
+            _results.push_back(cell);
         }
 
+        if (fresh.page + 1 < IconSheet::PAGE_COUNT)
+        {
+            _pending = fresh.page + 1;
+            return;
+        }
+        auto& results = _results;
         std::sort(results.begin(), results.end(),
                   [](const CellResult& l, const CellResult& r) { return l.badRatio > r.badRatio; });
         double meanSum = 0;
@@ -129,7 +137,8 @@ private:
                        ProgressionIcons::catalogHash());
     }
 
-    bool _started = false;
+    int _pending = 0;  // 下一个要检查的页；-1 表示正在烘焙
+    std::vector<CellResult> _results;  // 各页累计
 };
 }  // namespace
 

@@ -3,8 +3,10 @@
 #include "Battle/BattleArt.h"
 #include "Scene/BattlefieldArt.h"
 #include "Scene/CastleWallArt.h"
+#include "Scene/CityGroundArt.h"
 #include "Scene/WallFacilityArt.h"
 #include "Scene/WallSupplyArt.h"
+#include "UI/CityBuildingArt.h"
 #include "UI/HudArt.h"
 #include "UI/IconArt.h"
 #include "UI/IconFrames.h"
@@ -88,9 +90,28 @@ std::vector<Entry> build()
     for (auto& entry : castle_wall_art::sheetEntries()) result.push_back(std::move(entry));
     // 城墙设施：魔法塔、弩炮、滚油锅、火盆、战旗、火焰（原稿在 Scene/WallFacilityArt）
     for (auto& entry : wall_facility_art::sheetEntries()) result.push_back(std::move(entry));
+    // 主城（单独一页图集）：地面圆盘（原稿在 Scene/CityGroundArt）、建筑（原稿在 UI/CityBuildingArt）
+    for (auto& entry : city_ground_art::sheetEntries()) result.push_back(std::move(entry));
+    for (auto& entry : city_building_art::sheetEntries()) result.push_back(std::move(entry));
     return result;
 }
 }  // namespace
+
+const PageInfo& pageInfo(int page)
+{
+    static const PageInfo pages[PAGE_COUNT] = {{"game-art", 2048}, {"city-art", 1024}};
+    return pages[page >= 0 && page < PAGE_COUNT ? page : PAGE_GAME];
+}
+
+std::string plistPath(int page)
+{
+    return std::string("atlas/") + pageInfo(page).name + ".plist";
+}
+
+std::string pngPath(int page)
+{
+    return std::string("atlas/") + pageInfo(page).name + ".png";
+}
 
 const std::vector<Entry>& entries()
 {
@@ -109,25 +130,35 @@ const Entry* find(const std::string& frame)
     return found == index.end() ? nullptr : found->second;
 }
 
-bool load()
+std::vector<const Entry*> entriesOfPage(int page)
 {
+    std::vector<const Entry*> result;
+    for (const auto& entry : entries())
+        if (entry.page == page) result.push_back(&entry);
+    return result;
+}
+
+bool load(int page)
+{
+    static bool reported[PAGE_COUNT] = {};  // 缺图集时每个图标都会尝试载入，每页只报一次
+    const std::string plist = plistPath(page);
     auto* cache = SpriteFrameCache::getInstance();
-    if (!cache->isSpriteFramesWithFileLoaded(PLIST))
+    if (!cache->isSpriteFramesWithFileLoaded(plist))
     {
-        if (!FileUtils::getInstance()->isFileExist(PLIST))
+        if (!FileUtils::getInstance()->isFileExist(plist))
         {
-            static bool reported = false;  // 缺图集时每个图标都会尝试载入，只报一次
-            if (!reported) AXLOGE("[IconSheet] atlas {} is missing; icons fall back to vector drawing", PLIST);
-            reported = true;
+            if (!reported[page]) AXLOGE("[IconSheet] atlas {} is missing; its icons fall back to vector drawing", plist);
+            reported[page] = true;
             return false;
         }
-        cache->addSpriteFramesWithFile(PLIST);
+        cache->addSpriteFramesWithFile(plist);
     }
-    // 任取一帧找到图集纹理；图标缩小显示时用 mipmap 抑制锯齿。图集是 2 的幂尺寸，满足 mipmap 要求。
-    auto* frame = cache->getSpriteFrameByName(entries().front().frame);
+    // 任取本页一帧找到图集纹理；图标缩小显示时用 mipmap 抑制锯齿。图集是 2 的幂尺寸，满足 mipmap 要求。
+    const auto onPage = entriesOfPage(page);
+    auto* frame = onPage.empty() ? nullptr : cache->getSpriteFrameByName(onPage.front()->frame);
     if (!frame || !frame->getTexture())
     {
-        AXLOGE("[IconSheet] atlas {} loaded but frame {} is absent", PLIST, entries().front().frame);
+        AXLOGE("[IconSheet] atlas {} loaded but its first frame is absent", plist);
         return false;
     }
     auto* texture = frame->getTexture();

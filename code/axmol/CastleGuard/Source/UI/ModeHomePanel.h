@@ -13,6 +13,7 @@ enum class ModeHomeKind
 };
 
 class CityBuildingView;
+class CityGroundView;
 
 // 两个模式各持有一个主页实例；闯关城内属于共享世界，肉鸽主页保持屏幕面板。
 class ModeHomePanel : public ax::Node
@@ -45,7 +46,7 @@ private:
     ax::DrawNode* _startButtonBg  = nullptr;
     ax::ui::Button* _workshopButton = nullptr;
     ax::DrawNode* _workshopButtonBg = nullptr;
-    ax::DrawNode* _cityArt = nullptr;
+    CityGroundView* _ground = nullptr;  // 闯关主城的地面（底色、道路、广场、树）
     ax::Rect _wallHitRect;
     CityBuildingView* _workshopFacility = nullptr;
     CityBuildingView* _cottage = nullptr;

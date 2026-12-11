@@ -7,13 +7,26 @@
 #include <string>
 #include <vector>
 
-// 游戏美术图集：登记全部图标与战斗美术的矢量原稿，并负责载入烘焙结果 Content/atlas/game-art.{png,plist}。
+// 游戏美术图集：登记全部图标与战斗美术的矢量原稿，并负责载入烘焙结果 Content/atlas/<页名>.{png,plist}。
+// 图集分成几“页”（独立的纹理）：游戏页放战斗与界面美术，主城页放主城地面与建筑。
+// 帧名全局唯一，显示方只用帧名，不关心帧在哪一页。
 // 流程：矢量绘制函数 →（开发版导出器 IconSheetExporter 烘焙）→ PNG + plist → 运行时 IconView 显示精灵。
 // 矢量绘制是唯一的图形来源，位图不手改；改了绘制代码或 progression-icons.json 后要重新导出。
 namespace IconSheet
 {
-inline constexpr const char* PLIST = "atlas/game-art.plist";
-inline constexpr const char* PNG = "atlas/game-art.png";
+inline constexpr int PAGE_GAME = 0;  // game-art：图标、战斗、战斗界面、城墙
+inline constexpr int PAGE_CITY = 1;  // city-art：主城地面与建筑
+inline constexpr int PAGE_COUNT = 2;
+
+struct PageInfo
+{
+    const char* name;  // 文件名主干：atlas/<name>.png 与 atlas/<name>.plist
+    int maxHeight;     // 本页最高可用多少像素（实际高度取不小于用量的 2 的幂）
+};
+const PageInfo& pageInfo(int page);
+std::string plistPath(int page);
+std::string pngPath(int page);
+
 // 烘焙分辨率是设计单位的倍数；显示时精灵缩小回 1/倍率。个别大而粗的图形可在登记里改用别的倍率。
 inline constexpr float BAKE_SCALE = 2.0f;
 
@@ -32,6 +45,7 @@ struct Entry
     // 横向半宽。0 表示与 half 相同（方格）；城墙砖块、墙垛这类细长部件用它把格子做成长方形，
     // 这时 half 只管纵向。放在最后，前面的成员保持原有的聚合初始化顺序。
     float halfX = 0;
+    int page = PAGE_GAME;  // 烘焙进哪一页
 };
 
 // 本帧实际使用的烘焙倍率。
@@ -46,7 +60,10 @@ inline int cellHeight(const Entry& entry) { return static_cast<int>(std::ceil(en
 // 全部帧，顺序固定；导出器、测试和显示共用这一份登记。
 const std::vector<Entry>& entries();
 const Entry* find(const std::string& frame);
+// 某一页的全部帧，顺序与 entries() 中的相对顺序一致。
+std::vector<const Entry*> entriesOfPage(int page);
 
-// 首次调用时载入图集并为纹理生成 mipmap；图集缺失或损坏返回 false（已记日志）。
-bool load();
+// 首次调用时载入这一页并为纹理生成 mipmap；图集缺失或损坏返回 false（已记日志）。各页独立，
+// 一页缺失只影响这一页的帧（退回矢量绘制），不拖累别的页。
+bool load(int page);
 }  // namespace IconSheet

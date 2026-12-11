@@ -45,7 +45,7 @@ void IconView::show(const std::string& frame, float radius, const Color4F& tint)
 
     const float scale = (radius > 0.0f ? radius : entry->reference) / entry->reference;
     const float bake = IconSheet::bakeScale(*entry);
-    if (IconSheet::load() && SpriteFrameCache::getInstance()->getSpriteFrameByName(frame))
+    if (IconSheet::load(entry->page) && SpriteFrameCache::getInstance()->getSpriteFrameByName(frame))
     {
         _sprite->setSpriteFrame(frame);
         // 锚点 = 枢轴点在整格里的相对位置，缩放和旋转都围绕它，枢轴点始终落在本节点原点。

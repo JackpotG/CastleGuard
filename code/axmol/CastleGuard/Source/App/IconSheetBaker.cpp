@@ -15,7 +15,6 @@ namespace IconSheetBaker
 namespace
 {
 constexpr int ATLAS_WIDTH = 1024;
-constexpr int MAX_ATLAS_HEIGHT = 2048;
 constexpr int PADDING = 4;     // 格间留白：缩小显示和 mipmap 采样不会串到邻格
 constexpr int CLIP_ALPHA = 4;  // 格子最外圈出现高于此值的透明度，说明图标超出了登记的范围
 
@@ -37,16 +36,24 @@ bool contains(const Region& outer, const Region& inner)
            inner.y + inner.h <= outer.y + outer.h;
 }
 
-// 按给定顺序装入；成功返回 true，并给出实际用到的行数。binHeight 只是上限，不是结果高度。
-bool pack(const std::vector<size_t>& order, int binHeight, std::vector<Slot>& slots, int& usedRows)
+// 选空闲区域的规则。最佳短边匹配适合排得很满的页；左下优先（尽量放低、再靠左）适合大块不多的稀疏页，
+// 它会把第二块排到第一块的旁边，而不是下方。
+enum class Rule
 {
-    const auto& entries = IconSheet::entries();
+    ShortSide,
+    BottomLeft,
+};
+
+// 按给定顺序装入；成功返回 true，并给出实际用到的行数。binHeight 只是上限，不是结果高度。
+bool pack(const std::vector<const IconSheet::Entry*>& cells, const std::vector<size_t>& order, int binHeight,
+          Rule rule, std::vector<Slot>& slots, int& usedRows)
+{
     std::vector<Region> free{{0, 0, ATLAS_WIDTH, binHeight}};
     usedRows = 0;
     for (const size_t i : order)
     {
-        const int w = IconSheet::cellWidth(entries[i]);
-        const int h = IconSheet::cellHeight(entries[i]);
+        const int w = IconSheet::cellWidth(*cells[i]);
+        const int h = IconSheet::cellHeight(*cells[i]);
         const int needW = w + PADDING;
         const int needH = h + PADDING;
 
@@ -55,8 +62,21 @@ bool pack(const std::vector<size_t>& order, int binHeight, std::vector<Slot>& sl
         for (const auto& region : free)
         {
             if (region.w < needW || region.h < needH) continue;
-            const long long key[4] = {std::min(region.w - needW, region.h - needH),
-                                      std::max(region.w - needW, region.h - needH), region.y, region.x};
+            long long key[4];
+            if (rule == Rule::ShortSide)
+            {
+                key[0] = std::min(region.w - needW, region.h - needH);
+                key[1] = std::max(region.w - needW, region.h - needH);
+                key[2] = region.y;
+                key[3] = region.x;
+            }
+            else
+            {
+                key[0] = region.y + needH;  // 放下后的底边，越低越好
+                key[1] = region.x;
+                key[2] = region.y;
+                key[3] = 0;
+            }
             if (!best || std::lexicographical_compare(key, key + 4, bestKey, bestKey + 4))
             {
                 best = &region;
@@ -66,7 +86,7 @@ bool pack(const std::vector<size_t>& order, int binHeight, std::vector<Slot>& sl
         if (!best) return false;
 
         const Region placed{best->x, best->y, needW, needH};
-        slots[i] = Slot{&entries[i], placed.x + PADDING, placed.y + PADDING, w, h};
+        slots[i] = Slot{cells[i], placed.x + PADDING, placed.y + PADDING, w, h};
         usedRows = std::max(usedRows, placed.y + needH);
 
         // 把与新格相交的空闲区域切开，再剔除被别的空闲区域包含的碎块。
@@ -97,12 +117,13 @@ bool pack(const std::vector<size_t>& order, int binHeight, std::vector<Slot>& sl
     return true;
 }
 
-// 排布：试几种排序，取占用行数最少的一种。返回图集高度（2 的幂），放不下返回 0。
-int layout(std::vector<Slot>& slots)
+// 排布某一页：试几种排序，取占用行数最少的一种。返回图集高度（2 的幂），放不下返回 0。
+int layout(int page, std::vector<Slot>& slots)
 {
-    const auto& entries = IconSheet::entries();
-    slots.assign(entries.size(), Slot{});
-    std::vector<size_t> base(entries.size());
+    const auto cells = IconSheet::entriesOfPage(page);
+    const int maxHeight = IconSheet::pageInfo(page).maxHeight;
+    slots.assign(cells.size(), Slot{});
+    std::vector<size_t> base(cells.size());
     std::iota(base.begin(), base.end(), size_t{0});
 
     using Key = int (*)(const IconSheet::Entry&);
@@ -113,26 +134,30 @@ int layout(std::vector<Slot>& slots)
         [](const IconSheet::Entry& e) { return IconSheet::cellWidth(e); },
     };
 
+    // 先试最佳短边匹配（已提交的游戏页就是这样排的），再试左下优先；只有严格更省才换，平手保留先试的结果，
+    // 这样已经排满的页不会因为加了新规则而无谓地改变布局。
     std::vector<Slot> best;
     int bestRows = 0;
-    for (const Key key : keys)
-    {
-        auto order = base;
-        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return key(entries[a]) > key(entries[b]); });
-        std::vector<Slot> trial(entries.size());
-        int rows = 0;
-        if (pack(order, MAX_ATLAS_HEIGHT, trial, rows) && (bestRows == 0 || rows < bestRows))
+    for (const Rule rule : {Rule::ShortSide, Rule::BottomLeft})
+        for (const Key key : keys)
         {
-            best = std::move(trial);
-            bestRows = rows;
+            auto order = base;
+            std::stable_sort(order.begin(), order.end(),
+                             [&](size_t a, size_t b) { return key(*cells[a]) > key(*cells[b]); });
+            std::vector<Slot> trial(cells.size());
+            int rows = 0;
+            if (pack(cells, order, maxHeight, rule, trial, rows) && (bestRows == 0 || rows < bestRows))
+            {
+                best = std::move(trial);
+                bestRows = rows;
+            }
         }
-    }
     if (bestRows == 0) return 0;
     slots = std::move(best);
-    AXLOGI("[IconSheet] layout uses {} of the atlas rows", bestRows);
+    AXLOGI("[IconSheet] page {} layout uses {} of {} rows", IconSheet::pageInfo(page).name, bestRows, maxHeight);
     int height = 1;
     while (height < bestRows) height *= 2;
-    return height <= MAX_ATLAS_HEIGHT ? height : 0;
+    return height <= maxHeight ? height : 0;
 }
 
 // 逐格检查读回的图像：每格都有内容、内容不触及格边、格外没有任何像素。
@@ -203,19 +228,22 @@ struct Keepalive
 };
 }  // namespace
 
-void bake(std::function<void(Outcome)> done)
+void bake(int page, std::function<void(Outcome)> done)
 {
     auto* director = Director::getInstance();
     Result result;
-    result.height = layout(result.slots);
+    result.page = page;
+    result.height = layout(page, result.slots);
     result.width = ATLAS_WIDTH;
     if (result.height == 0)
     {
-        done(Outcome{"icons do not fit in a 1024x2048 atlas", {}});
+        done(Outcome{std::string("icons do not fit in the ") + IconSheet::pageInfo(page).name + " atlas page (1024x" +
+                         std::to_string(IconSheet::pageInfo(page).maxHeight) + ")",
+                     {}});
         return;
     }
-    AXLOGI("[IconSheet] baking {} frames into {}x{} (default scale {})", result.slots.size(), result.width,
-           result.height, IconSheet::BAKE_SCALE);
+    AXLOGI("[IconSheet] baking page {}: {} frames into {}x{} (default scale {})", IconSheet::pageInfo(page).name,
+           result.slots.size(), result.width, result.height, IconSheet::BAKE_SCALE);
 
     auto keep = std::make_shared<Keepalive>();
     keep->target = RenderTexture::create(result.width, result.height, backend::PixelFormat::RGBA8);

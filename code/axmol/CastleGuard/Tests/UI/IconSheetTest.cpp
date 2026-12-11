@@ -92,52 +92,78 @@ TEST_SUITE("IconSheet")
         CHECK(ProgressionIcons::resolve(alias, "", "") == "generic");
     }
 
-    TEST_CASE("the committed atlas matches the registry")
+    TEST_CASE("every frame belongs to an existing page, and every page has frames")
     {
-        auto* files = FileUtils::getInstance();
-        REQUIRE(files->isFileExist(IconSheet::PNG));
-        const ValueMap plist = files->getValueMapFromFile(IconSheet::PLIST);
-        REQUIRE_FALSE(plist.empty());
-
-        const auto& meta = plist.at("metadata").asValueMap();
-        CHECK(meta.at("format").asInt() == 3);
-        CHECK(meta.at("realTextureFileName").asString() == "game-art.png");
-        // 图标目录或烘焙倍率变了而没重新导出，会在这里失败；矢量绘制代码变了请运行 CG_CHECK_UI_ICONS。
-        CHECK_MESSAGE(meta.at("sourceHash").asString() == ProgressionIcons::catalogHash(),
-                      "progression-icons.json changed after the atlas was exported; re-export it (docs/17)");
-        CHECK(meta.at("bakeScale").asFloat() == doctest::Approx(IconSheet::BAKE_SCALE));
-
-        int atlasW = 0, atlasH = 0;
-        REQUIRE(std::sscanf(meta.at("size").asString().c_str(), "{%d,%d}", &atlasW, &atlasH) == 2);
-        const auto isPowerOfTwo = [](int value) { return value > 0 && (value & (value - 1)) == 0; };
-        CHECK(isPowerOfTwo(atlasW));  // mipmap 需要 2 的幂尺寸
-        CHECK(isPowerOfTwo(atlasH));
-
-        const auto& frames = plist.at("frames").asValueMap();
-        CHECK(frames.size() == IconSheet::entries().size());
-        std::vector<IntRect> rects;
         for (const auto& entry : IconSheet::entries())
         {
             INFO(entry.frame);
-            const auto found = frames.find(entry.frame);
-            REQUIRE(found != frames.end());
-            const auto& frame = found->second.asValueMap();
-            const IntRect rect = parseRect(frame.at("textureRect").asString());
-            CHECK(rect.w == IconSheet::cellWidth(entry));  // 图标登记的范围变了而没重新导出
-            CHECK(rect.h == IconSheet::cellHeight(entry));
-            CHECK(rect.x >= 0);
-            CHECK(rect.y >= 0);
-            CHECK(rect.x + rect.w <= atlasW);
-            CHECK(rect.y + rect.h <= atlasH);
-            CHECK_FALSE(frame.at("textureRotated").asBool());
-            rects.push_back(rect);
+            CHECK(entry.page >= 0);
+            CHECK(entry.page < IconSheet::PAGE_COUNT);
         }
-        for (size_t i = 0; i < rects.size(); ++i)
-            for (size_t j = i + 1; j < rects.size(); ++j)
+        for (int page = 0; page < IconSheet::PAGE_COUNT; ++page)
+        {
+            INFO(IconSheet::pageInfo(page).name);
+            CHECK_FALSE(IconSheet::entriesOfPage(page).empty());
+            CHECK(IconSheet::pageInfo(page).maxHeight >= 512);
+        }
+    }
+
+    TEST_CASE("the committed atlas pages match the registry")
+    {
+        auto* files = FileUtils::getInstance();
+        const auto isPowerOfTwo = [](int value) { return value > 0 && (value & (value - 1)) == 0; };
+        size_t frameTotal = 0;
+        for (int page = 0; page < IconSheet::PAGE_COUNT; ++page)
+        {
+            const std::string name = IconSheet::pageInfo(page).name;
+            INFO(name);
+            REQUIRE(files->isFileExist(IconSheet::pngPath(page)));
+            const ValueMap plist = files->getValueMapFromFile(IconSheet::plistPath(page));
+            REQUIRE_FALSE(plist.empty());
+
+            const auto& meta = plist.at("metadata").asValueMap();
+            CHECK(meta.at("format").asInt() == 3);
+            CHECK(meta.at("realTextureFileName").asString() == name + ".png");
+            // 图标目录或烘焙倍率变了而没重新导出，会在这里失败；矢量绘制代码变了请运行 CG_CHECK_UI_ICONS。
+            CHECK_MESSAGE(meta.at("sourceHash").asString() == ProgressionIcons::catalogHash(),
+                          "progression-icons.json changed after the atlas was exported; re-export it (docs/17)");
+            CHECK(meta.at("bakeScale").asFloat() == doctest::Approx(IconSheet::BAKE_SCALE));
+
+            int atlasW = 0, atlasH = 0;
+            REQUIRE(std::sscanf(meta.at("size").asString().c_str(), "{%d,%d}", &atlasW, &atlasH) == 2);
+            CHECK(isPowerOfTwo(atlasW));  // mipmap 需要 2 的幂尺寸
+            CHECK(isPowerOfTwo(atlasH));
+            CHECK(atlasH <= IconSheet::pageInfo(page).maxHeight);
+
+            const auto& frames = plist.at("frames").asValueMap();
+            const auto onPage = IconSheet::entriesOfPage(page);
+            CHECK(frames.size() == onPage.size());
+            frameTotal += onPage.size();
+            std::vector<IntRect> rects;
+            for (const auto* entry : onPage)
             {
-                const bool apart = rects[i].x + rects[i].w <= rects[j].x || rects[j].x + rects[j].w <= rects[i].x ||
-                                   rects[i].y + rects[i].h <= rects[j].y || rects[j].y + rects[j].h <= rects[i].y;
-                CHECK_MESSAGE(apart, IconSheet::entries()[i].frame << " overlaps " << IconSheet::entries()[j].frame);
+                INFO(entry->frame);
+                const auto found = frames.find(entry->frame);
+                REQUIRE(found != frames.end());
+                const auto& frame = found->second.asValueMap();
+                const IntRect rect = parseRect(frame.at("textureRect").asString());
+                CHECK(rect.w == IconSheet::cellWidth(*entry));  // 图标登记的范围变了而没重新导出
+                CHECK(rect.h == IconSheet::cellHeight(*entry));
+                CHECK(rect.x >= 0);
+                CHECK(rect.y >= 0);
+                CHECK(rect.x + rect.w <= atlasW);
+                CHECK(rect.y + rect.h <= atlasH);
+                CHECK_FALSE(frame.at("textureRotated").asBool());
+                rects.push_back(rect);
             }
+            for (size_t i = 0; i < rects.size(); ++i)
+                for (size_t j = i + 1; j < rects.size(); ++j)
+                {
+                    const bool apart = rects[i].x + rects[i].w <= rects[j].x || rects[j].x + rects[j].w <= rects[i].x ||
+                                       rects[i].y + rects[i].h <= rects[j].y || rects[j].y + rects[j].h <= rects[i].y;
+                    CHECK_MESSAGE(apart, onPage[i]->frame << " overlaps " << onPage[j]->frame);
+                }
+        }
+        CHECK(frameTotal == IconSheet::entries().size());
     }
 }
