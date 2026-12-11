@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <numeric>
 
@@ -25,9 +26,7 @@ int layout(std::vector<Slot>& slots)
     slots.assign(entries.size(), Slot{});
     std::vector<size_t> order(entries.size());
     std::iota(order.begin(), order.end(), size_t{0});
-    const auto size = [&](size_t i) {
-        return static_cast<int>(std::ceil(entries[i].half * 2.0f * IconSheet::BAKE_SCALE));
-    };
+    const auto size = [&](size_t i) { return IconSheet::cellSize(entries[i]); };
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return size(a) > size(b); });
 
     int x = PADDING, y = PADDING, rowHeight = 0;
@@ -69,7 +68,9 @@ bool verify(const uint8_t* rgba, int width, int height, const std::vector<Slot>&
                 const bool edge = x == slot.x || x == slot.x + slot.w - 1 || y == slot.y || y == slot.y + slot.h - 1;
                 if (edge && alpha(x, y) > CLIP_ALPHA)
                 {
-                    why = "icon touches its cell edge (increase 'half'): " + slot.entry->frame;
+                    why = "icon touches its cell edge (increase 'half'): " + slot.entry->frame + " at cell pixel (" +
+                          std::to_string(x - slot.x) + "," + std::to_string(y - slot.y) + ") of " +
+                          std::to_string(slot.w) + "x" + std::to_string(slot.h);
                     return false;
                 }
             }
@@ -126,8 +127,8 @@ void bake(std::function<void(Outcome)> done)
         done(Outcome{"icons do not fit in a 1024x2048 atlas", {}});
         return;
     }
-    AXLOGI("[IconSheet] baking {} frames into {}x{} (scale {})", result.slots.size(), result.width, result.height,
-           IconSheet::BAKE_SCALE);
+    AXLOGI("[IconSheet] baking {} frames into {}x{} (default scale {})", result.slots.size(), result.width,
+           result.height, IconSheet::BAKE_SCALE);
 
     auto keep = std::make_shared<Keepalive>();
     keep->target = RenderTexture::create(result.width, result.height, backend::PixelFormat::RGBA8);
@@ -137,7 +138,7 @@ void bake(std::function<void(Outcome)> done)
     {
         auto* art = DrawNode::create();
         slot.entry->draw(art, Color4F::WHITE);
-        art->setScale(IconSheet::BAKE_SCALE);
+        art->setScale(IconSheet::bakeScale(*slot.entry));
         // 渲染目标坐标自下而上；图像坐标自上而下，verify 会确认实际读回的行序。
         art->setPosition(Vec2(slot.x + slot.w * 0.5f, result.height - (slot.y + slot.h * 0.5f)));
         art->retain();
@@ -161,7 +162,15 @@ void bake(std::function<void(Outcome)> done)
             result.flipped = true;
             if (!verify(image->getData(), result.width, result.height, result.slots, why))
             {
-                done(Outcome{first, {}});
+                // 两种行序都不通过：哪一种是真实行序要看图集本身，两条原因都给出来；
+                // 设了 CG_BAKE_DUMP 就把读回的图像存下来供查看（已翻转过的行序）
+                if (const char* dump = std::getenv("CG_BAKE_DUMP"); dump && *dump)
+                {
+                    flipRows(image->getData(), result.width, result.height);  // 还原成读回时的行序
+                    if (image->hasPremultipliedAlpha()) image->reversePremultipliedAlpha();
+                    image->saveToFile(dump, false);
+                }
+                done(Outcome{first + " [as read] / " + why + " [rows flipped]", {}});
                 return;
             }
         }

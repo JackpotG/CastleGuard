@@ -44,13 +44,13 @@ private:
         // PNG 存非预乘格式，与其他工具和引擎载入时的预期一致。
         if (result.image->hasPremultipliedAlpha()) result.image->reversePremultipliedAlpha();
 
-        const std::string png = _directory + "/ui-icons.png";
-        const std::string plist = _directory + "/ui-icons.plist";
+        const std::string png = _directory + "/game-art.png";
+        const std::string plist = _directory + "/game-art.plist";
         auto* files = FileUtils::getInstance();
         if (!files->isDirectoryExist(_directory) && !files->createDirectories(_directory))
             fail("cannot create output directory " + _directory);
         if (!result.image->saveToFile(png, false)) fail("cannot write " + png);
-        if (!files->writeStringToFile(IconSheetBaker::plistText(result, "ui-icons.png"), plist))
+        if (!files->writeStringToFile(IconSheetBaker::plistText(result, "game-art.png"), plist))
             fail("cannot write " + plist);
         AXLOGI("[IconSheet] exported {} frames, {}x{}, rows flipped: {}, sourceHash {}", result.slots.size(),
                result.width, result.height, result.flipped ? "yes" : "no", ProgressionIcons::catalogHash());

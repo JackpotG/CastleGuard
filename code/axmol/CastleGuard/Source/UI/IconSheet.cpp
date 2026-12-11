@@ -1,5 +1,6 @@
 #include "UI/IconSheet.h"
 
+#include "Battle/BattleArt.h"
 #include "UI/IconArt.h"
 #include "UI/IconFrames.h"
 #include "UI/ProgressionIcons.h"
@@ -69,6 +70,9 @@ std::vector<Entry> build()
     result.push_back(fixedEntry(IconFrames::UI_GEAR, 22, IconArt::drawGear));
     result.push_back(fixedEntry(IconFrames::PICKUP_COIN, 10, IconArt::drawPickupCoin));
     result.push_back(fixedEntry(IconFrames::PICKUP_POPUP_COIN, 10, IconArt::drawPickupPopupCoin));
+
+    // 战斗美术：怪物、状态标记、弓箭、弹丸、特效部件（原稿在 Battle/BattleArt）
+    for (auto& entry : BattleArt::sheetEntries()) result.push_back(std::move(entry));
     return result;
 }
 }  // namespace

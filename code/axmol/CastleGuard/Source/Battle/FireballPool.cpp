@@ -1,5 +1,7 @@
 #include "Battle/FireballPool.h"
 
+#include "Battle/BattleFrames.h"
+
 using namespace ax;
 
 namespace
@@ -15,9 +17,8 @@ void FireballPool::init(Node* battleRoot)
     for (int i = 0; i < POOL_SIZE; ++i)
     {
         Fireball fireball;
-        fireball.node = DrawNode::create();
-        fireball.node->drawSolidCircle(Vec2::ZERO, 11.0f, 0.0f, 14, Color4F(0.95f, 0.40f, 0.08f, 1.0f));
-        fireball.node->drawSolidCircle(Vec2::ZERO, 5.0f, 0.0f, 10, Color4F(1.0f, 0.88f, 0.40f, 1.0f));
+        fireball.node = IconView::create();
+        fireball.node->show(BattleFrames::FIREBALL);
         fireball.node->setVisible(false);
         battleRoot->addChild(fireball.node, 4);
         _pool.push_back(fireball);

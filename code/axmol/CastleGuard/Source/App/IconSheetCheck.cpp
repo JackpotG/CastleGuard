@@ -69,8 +69,8 @@ private:
 
         RefPtr<Image> committed = new Image();
         committed->release();  // RefPtr 已持有一份引用，抵消 new 的初始引用
-        if (!committed->initWithImageFile("atlas/ui-icons.png"))
-            finish(false, "MISMATCH, re-export the atlas: cannot read atlas/ui-icons.png");
+        if (!committed->initWithImageFile(IconSheet::PNG))
+            finish(false, "MISMATCH, re-export the atlas: cannot read " + std::string(IconSheet::PNG));
         if (committed->getWidth() != fresh.width || committed->getHeight() != fresh.height)
             finish(false, "MISMATCH, re-export the atlas: size differs, fresh " + std::to_string(fresh.width) + "x" +
                               std::to_string(fresh.height) + ", committed " + std::to_string(committed->getWidth()) +

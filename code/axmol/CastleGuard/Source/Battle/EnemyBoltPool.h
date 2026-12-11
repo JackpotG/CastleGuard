@@ -2,6 +2,7 @@
 
 #include "axmol.h"
 #include "Battle/CombatDamage.h"
+#include "UI/IconView.h"
 
 #include <functional>
 #include <vector>
@@ -17,7 +18,7 @@ public:
 private:
     struct Bolt
     {
-        ax::DrawNode* node = nullptr;
+        IconView* node = nullptr;  // 图集精灵，帧见 BattleFrames::ENEMY_BOLT
         ax::Vec2 velocity;
         ax::Vec2 targetPos;
         int damage = 0;

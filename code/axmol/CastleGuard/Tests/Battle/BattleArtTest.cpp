@@ -1,0 +1,62 @@
+#include "Battle/BattleArt.h"
+#include "Battle/BattleFrames.h"
+#include "UI/IconSheet.h"
+#include "doctest/doctest.h"
+
+#include <cmath>
+
+TEST_SUITE("BattleArt")
+{
+    TEST_CASE("every monster type has a registered frame, and only the aegis has a shielded one")
+    {
+        for (int index = 0; index < static_cast<int>(MonsterType::Count); ++index)
+        {
+            const auto type = static_cast<MonsterType>(index);
+            const auto frame = BattleFrames::monster(type);
+            INFO(frame);
+            CHECK(IconSheet::find(frame) != nullptr);
+            CHECK((IconSheet::find(BattleFrames::monster(type, true)) != nullptr) == (type == MonsterType::Aegis));
+        }
+    }
+
+    TEST_CASE("every battle frame name used at runtime is registered with a usable cell")
+    {
+        for (const char* frame : {BattleFrames::MARK_SLOW, BattleFrames::MARK_STUN, BattleFrames::MARK_WINDUP,
+                                  BattleFrames::BOW, BattleFrames::ARROW, BattleFrames::ENEMY_BOLT,
+                                  BattleFrames::FIREBALL, BattleFrames::FX_DISC, BattleFrames::FX_RING_SMALL,
+                                  BattleFrames::FX_RING_MEDIUM, BattleFrames::FX_RING_LARGE,
+                                  BattleFrames::FX_LIGHTNING, BattleFrames::FX_STREAK})
+        {
+            INFO(frame);
+            const auto* entry = IconSheet::find(frame);
+            REQUIRE(entry != nullptr);
+            // 枢轴点（脚底、落点等）必须落在格子里，否则精灵的锚点会跑到图外
+            CHECK(std::abs(entry->pivot.x) < entry->half);
+            CHECK(std::abs(entry->pivot.y) < entry->half);
+            CHECK(IconSheet::bakeScale(*entry) > 0.0f);
+        }
+    }
+
+    TEST_CASE("monster frames put the feet at the pivot, one body radius below the cell center")
+    {
+        const auto* entry = IconSheet::find(BattleFrames::monster(MonsterType::Normal));
+        REQUIRE(entry != nullptr);
+        CHECK(entry->reference == doctest::Approx(BattleArt::MONSTER_REFERENCE));
+        CHECK(entry->pivot.x == doctest::Approx(0.0f));
+        CHECK(entry->pivot.y == doctest::Approx(-BattleArt::MONSTER_REFERENCE));
+    }
+
+    TEST_CASE("ring frames are chosen by radius and scaled around their baked radius")
+    {
+        CHECK(std::string(BattleArt::ringFrameFor(20.0f)) == BattleFrames::FX_RING_SMALL);
+        CHECK(std::string(BattleArt::ringFrameFor(60.0f)) == BattleFrames::FX_RING_MEDIUM);
+        CHECK(std::string(BattleArt::ringFrameFor(110.0f)) == BattleFrames::FX_RING_LARGE);
+        for (const float radius : {10.0f, 44.0f, 45.0f, 84.0f, 85.0f, 200.0f})
+        {
+            const auto* entry = IconSheet::find(BattleArt::ringFrameFor(radius));
+            REQUIRE(entry != nullptr);
+            // 选档与烘焙半径一致：IconView 按 radius / reference 缩放，reference 必须就是该档的烘焙半径
+            CHECK(entry->reference == doctest::Approx(BattleArt::ringReferenceFor(radius)));
+        }
+    }
+}

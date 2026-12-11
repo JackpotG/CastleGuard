@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Battle/RunBuff.h"
+#include "UI/IconView.h"
 #include "axmol.h"
 
 #include <functional>
@@ -46,7 +47,7 @@ public:
 private:
     struct Arrow
     {
-        ax::DrawNode* node = nullptr;
+        IconView* node = nullptr;  // 图集精灵，帧见 BattleFrames::ARROW
         ax::Vec2 velocity;
         int damage = 1;
         float knockbackDistance = 0.0f;

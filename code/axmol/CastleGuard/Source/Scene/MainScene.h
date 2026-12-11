@@ -41,6 +41,7 @@
 #include "Battle/MonsterBalance.h"
 #include "Battle/PlayerArcher.h"
 #include "Battle/RunBuff.h"
+#include "UI/IconView.h"
 #include "UI/SettlementView.h"
 #include "Battle/SkillResources.h"
 #include "UI/SkillHud.h"
@@ -175,7 +176,7 @@ private:
         MonsterInstanceId instanceId = 0;  // 每次出生更换，弹丸不能误伤池中复用后的对象
         CombatAbilities abilities;
         ResearchEnemyStatus researchStatus;
-        ax::DrawNode* node = nullptr;   // 占位外观（池化复用；出生时才按类型画皮）
+        IconView* node = nullptr;       // 外观（池化复用；出生时按类型选图集帧，脚底为节点原点）
         int lane           = 0;         // 车道编号（统一数据模型：车道 + 推进）
         ax::Vec2 targetPos;             // 推进终点（出生点+同一份抖动，保证走直线不纠偏）
         ax::Vec2 wanderTarget;          // 游荡航点（飞行怪专用：攻击期间持续飞往的下一个点）
@@ -201,9 +202,9 @@ private:
         ax::Vec2 knockbackDirection;    // 指向远离城墙的单位向量
         float knockbackRemaining = 0.0f;  // 尚未平滑结算的击退距离
         float hp            = 1.0f;    // 当前血量；整点箭伤仍能命中小数血量
-        ax::DrawNode* slowMark = nullptr;  // 冰冻标记（蓝环，挂在怪节点上，减速时可见）
-        ax::DrawNode* stunMark = nullptr;  // 麻痹标记（黄电纹，麻痹时可见）
-        ax::DrawNode* windupMark = nullptr;  // 蓄力标记（橙环，飞行怪攻击前摇时可见）
+        IconView* slowMark = nullptr;    // 冰冻标记（蓝环，挂在怪节点上，减速时可见）
+        IconView* stunMark = nullptr;    // 麻痹标记（黄电纹，麻痹时可见）
+        IconView* windupMark = nullptr;  // 蓄力标记（橙环，飞行怪攻击前摇时可见）
         bool active        = false;
     };
     void initMonsterPool();
@@ -216,7 +217,7 @@ private:
     // 槽位初始化：类型数值/外观/状态复位全在这里——两个生怪入口共用，不重复写
     void setupMonster(Monster& m, MonsterType type, const ax::Vec2& spawnPos, const ax::Vec2& targetPos,
                       float configuredSpeed = 0.0f);
-    void applyMonsterSkin(Monster& m);    // 按类型重画占位外观（槽位与外观分离）
+    void applyMonsterSkin(Monster& m);    // 按类型（和护盾状态）选外观帧（槽位与外观分离）
     void updateMonsters(float delta);     // 每帧驱动移动/攻击/死亡
     ax::Vec2 laneSpawnPos(int lane) const;  // 车道 → 出怪位置（按当前布局计算）
     ax::Vec2 laneWallPos(int lane) const;   // 车道 → 城墙目标点（按当前布局计算）

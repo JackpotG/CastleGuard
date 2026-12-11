@@ -1,5 +1,7 @@
 #include "Battle/EnemyBoltPool.h"
 
+#include "Battle/BattleFrames.h"
+
 using namespace ax;
 
 namespace
@@ -15,9 +17,8 @@ void EnemyBoltPool::init(Node* battleRoot)
     for (int i = 0; i < POOL_SIZE; ++i)
     {
         Bolt bolt;
-        bolt.node = DrawNode::create();
-        bolt.node->drawSolidCircle(Vec2::ZERO, 6.0f, 0.0f, 12, Color4F(0.75f, 0.35f, 0.90f, 1.0f));
-        bolt.node->drawSolidCircle(Vec2::ZERO, 3.0f, 0.0f, 10, Color4F(1.0f, 1.0f, 1.0f, 0.9f));
+        bolt.node = IconView::create();
+        bolt.node->show(BattleFrames::ENEMY_BOLT);
         bolt.node->setVisible(false);
         battleRoot->addChild(bolt.node, 2);
         _bolts.push_back(bolt);

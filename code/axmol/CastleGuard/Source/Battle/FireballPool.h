@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/IconView.h"
 #include "axmol.h"
 
 #include <functional>
@@ -16,7 +17,7 @@ public:
 private:
     struct Fireball
     {
-        ax::DrawNode* node = nullptr;
+        IconView* node = nullptr;  // 图集精灵，帧见 BattleFrames::FIREBALL
         ax::Vec2 from;
         ax::Vec2 target;
         float progress = 0.0f;

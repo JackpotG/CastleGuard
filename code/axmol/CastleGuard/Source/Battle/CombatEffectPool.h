@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/IconView.h"
 #include "axmol.h"
 
 #include <vector>
@@ -15,7 +16,9 @@ public:
 private:
     struct Effect
     {
-        ax::DrawNode* node = nullptr;
+        ax::Node* node = nullptr;   // 位置容器，下挂两个图集精灵
+        IconView* body = nullptr;   // 圆盘、雷电或箭雨落痕
+        IconView* ring = nullptr;   // 圆环
         float age = 0.0f;
         float duration = 0.0f;
         int kind = 0;

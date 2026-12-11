@@ -25,6 +25,7 @@
 
 #include "Scene/MainScene.h"
 
+#include "Battle/BattleFrames.h"
 #include "Scene/BattlefieldArt.h"
 #include "UI/BattleHudLayout.h"
 #include "Scene/CastleWorldLayout.h"
@@ -93,7 +94,6 @@ constexpr float SIDE_HOUSE_X_RATIO = 0.10f;
 
 // ---- 怪物系统 ----
 constexpr int   MONSTER_POOL_SIZE     = 48;     // 对象池容量：同时在屏怪物上限（怪群）
-constexpr float MONSTER_BODY_R        = 11.0f;  // 身体半径（占位圆，脚底为节点原点）
 // 类型血量/速度/体型/行为数值统一归 MonsterBalance，场景只保留行为规则与表现常量。
 constexpr float MONSTER_BREATH_SCALE_X = 0.04f;   // 横向 ±4%，与纵向反相形成挤压/伸展
 constexpr float MONSTER_BREATH_SCALE_Y = 0.08f;   // 纵向 ±8%，约 4px 峰谷差，缩放后仍清晰可见
@@ -1311,30 +1311,19 @@ void MainScene::initMonsterPool()
     for (int i = 0; i < MONSTER_POOL_SIZE; ++i)
     {
         Monster m;
-        m.node = DrawNode::create();  // 空壳：外观推迟到出生时按类型画（槽位与外观分离）
+        m.node = IconView::create();  // 空壳：外观推迟到出生时按类型选帧（槽位与外观分离）
         m.node->setVisible(false);
         _battleRoot->addChild(m.node, 2);  // zOrder 2：战场之上、箭矢（3）之下
-        // 冰冻标记：蓝色圆环，画在怪身体上方，slowTimer>0 时才可见
-        // （DrawNode 画完颜色就固定了，没法整体变色，减速外观用叠加节点实现）
-        m.slowMark = DrawNode::create();
-        m.slowMark->drawCircle(Vec2(0, MONSTER_BODY_R), MONSTER_BODY_R + 5.0f, 0.0f, 20, false,
-                               Color4F(0.35f, 0.75f, 1.0f, 0.9f), 3.0f);
+        // 三个状态标记都是怪物节点的子精灵，状态持续期间才显示，位置与怪物同为脚底原点。
+        // 冰冻：蓝色圆环；麻痹：黄色锯齿电纹（闪电技能的 stun 视觉）；蓄力：橙色光环（飞行怪攻击前摇的提示）。
+        // 具体帧和大小在 setupMonster 里按体型设置。
+        m.slowMark = IconView::create();
         m.slowMark->setVisible(false);
         m.node->addChild(m.slowMark, 1);
-        // 麻痹标记：黄色锯齿电纹（两道折线），闪电技能的 stun 视觉
-        m.stunMark = DrawNode::create();
-        m.stunMark->drawLine(Vec2(-6, MONSTER_BODY_R * 2.4f), Vec2(0, MONSTER_BODY_R * 2.0f),
-                             Color4F(1.0f, 0.9f, 0.2f, 1.0f), 3.0f);
-        m.stunMark->drawLine(Vec2(0, MONSTER_BODY_R * 2.0f), Vec2(-4, MONSTER_BODY_R * 1.6f),
-                             Color4F(1.0f, 0.9f, 0.2f, 1.0f), 3.0f);
-        m.stunMark->drawLine(Vec2(6, MONSTER_BODY_R * 2.4f), Vec2(2, MONSTER_BODY_R * 2.0f),
-                             Color4F(1.0f, 0.9f, 0.2f, 1.0f), 3.0f);
+        m.stunMark = IconView::create();
         m.stunMark->setVisible(false);
         m.node->addChild(m.stunMark, 1);
-        // 蓄力标记：橙色光环（飞行怪攻击前摇的视觉提示——"它要出手了"）
-        m.windupMark = DrawNode::create();
-        m.windupMark->drawCircle(Vec2(0, MONSTER_BODY_R), MONSTER_BODY_R + 7.0f, 0.0f, 24, false,
-                                 Color4F(1.0f, 0.65f, 0.15f, 0.95f), 3.5f);
+        m.windupMark = IconView::create();
         m.windupMark->setVisible(false);
         m.node->addChild(m.windupMark, 1);
         _monsterPool.push_back(m);
@@ -1344,104 +1333,14 @@ void MainScene::initMonsterPool()
            MONSTER_BREATH_SPEED_MIN, MONSTER_BREATH_SPEED_MAX);
 }
 
-// 按类型画皮。读图识怪原则：每种怪都有专属的"零件"（盾环/引信/翅膀/十字…），
-// 玩家不用记颜色，看零件就知道威胁类型和应对方式
+// 按类型选皮。读图识怪原则：每种怪都有专属的"零件"（盾环/引信/翅膀/十字…），
+// 玩家不用记颜色，看零件就知道威胁类型和应对方式。图形原稿在 Battle/BattleArt::drawMonster，
+// 开发版导出器把它烘焙成图集帧；这里只选帧并按体型缩放。
+// 护符怪带金环的那一帧只在 shieldCharges>0 时用，破盾后再调一次本函数就换成无环帧。
 void MainScene::applyMonsterSkin(Monster& m)
 {
-    m.node->clear();  // DrawNode 可以清空重画，池化复用的关键（注意：只清自身，子节点标记不受影响）
-    const float r = m.bodyR;
-    const float k = r / MONSTER_BODY_R;  // 五官随体型等比缩放
-    Color4F body;
-    switch (m.type)
-    {
-    case MonsterType::Fast:     body = Color4F(0.90f, 0.50f, 0.15f, 1.0f); break;  // 橙
-    case MonsterType::Ranged:   body = Color4F(0.62f, 0.30f, 0.72f, 1.0f); break;  // 紫
-    case MonsterType::Shield:   body = Color4F(0.28f, 0.52f, 0.62f, 1.0f); break;  // 青钢
-    case MonsterType::Bomber:   body = Color4F(0.22f, 0.20f, 0.20f, 1.0f); break;  // 黑
-    case MonsterType::Flyer:    body = Color4F(0.88f, 0.88f, 0.82f, 1.0f); break;  // 浅白
-    case MonsterType::Healer:   body = Color4F(0.42f, 0.78f, 0.45f, 1.0f); break;  // 浅绿
-    case MonsterType::Splitter: body = Color4F(0.85f, 0.35f, 0.60f, 1.0f); break;  // 品红
-    case MonsterType::Rager:    body = Color4F(0.55f, 0.10f, 0.08f, 1.0f); break;  // 深红
-    case MonsterType::Ghost:    body = Color4F(0.80f, 0.88f, 0.95f, 1.0f); break;  // 幽白
-    case MonsterType::Summoner: body = Color4F(0.35f, 0.18f, 0.50f, 1.0f); break;  // 深紫
-    case MonsterType::Aegis:    body = Color4F(0.95f, 0.82f, 0.28f, 1.0f); break;  // 亮黄
-    case MonsterType::Boss:     body = Color4F(0.45f, 0.15f, 0.35f, 1.0f); break;  // 暗紫红
-    default:                    body = Color4F(0.72f, 0.22f, 0.18f, 1.0f); break;  // 红
-    }
-    const Color4F horn(0.50f, 0.12f, 0.10f, 1.0f);
-    m.node->drawSolidCircle(Vec2(0, r), r, 0.0f, 20, body);  // 身体
-    if (m.type != MonsterType::Ghost)  // 幽灵无角：轮廓圆润=非实体
-    {
-        m.node->drawSolidTriangle(Vec2(-r * 0.7f, r * 1.7f), Vec2(-r * 0.2f, r * 1.8f),
-                                  Vec2(-r * 0.5f, r * 2.3f), horn, horn);  // 左角
-        m.node->drawSolidTriangle(Vec2(r * 0.7f, r * 1.7f), Vec2(r * 0.2f, r * 1.8f),
-                                  Vec2(r * 0.5f, r * 2.3f), horn, horn);   // 右角
-    }
-    m.node->drawSolidCircle(Vec2(-5 * k, r + 3 * k), 2.5f * k, 0.0f, 8, Color4F::WHITE);  // 左眼
-    m.node->drawSolidCircle(Vec2(5 * k, r + 3 * k), 2.5f * k, 0.0f, 8, Color4F::WHITE);   // 右眼
-    // ---- 类型特征件 ----
-    if (m.type == MonsterType::Shield)
-    {
-        // 盾环：头顶一道亮青色弧线护盾（免箭的视觉承诺）
-        m.node->drawCircle(Vec2(0, r), r + 4.0f, 0.0f, 24, false, Color4F(0.55f, 0.90f, 1.0f, 0.95f), 3.0f);
-    }
-    else if (m.type == MonsterType::Bomber)
-    {
-        // 引信：头顶一撮橙色火花 + 腹部橙心（"我会爆"的危险信号）
-        m.node->drawSolidCircle(Vec2(0, r), r * 0.45f, 0.0f, 12, Color4F(1.0f, 0.55f, 0.10f, 1.0f));
-        m.node->drawLine(Vec2(0, r * 1.8f), Vec2(3 * k, r * 2.5f), Color4F(0.6f, 0.5f, 0.4f, 1.0f), 2.0f);
-        m.node->drawSolidCircle(Vec2(3 * k, r * 2.6f), 2.2f * k, 0.0f, 8, Color4F(1.0f, 0.75f, 0.15f, 1.0f));
-    }
-    else if (m.type == MonsterType::Flyer)
-    {
-        // 翅膀：身体两侧各一片三角形羽翼（会飞的游击手，看一眼就知道走位不老实）
-        const Color4F wing(0.70f, 0.78f, 0.85f, 1.0f);
-        m.node->drawSolidTriangle(Vec2(-r * 0.8f, r * 1.2f), Vec2(-r * 2.0f, r * 1.9f),
-                                  Vec2(-r * 0.8f, r * 0.6f), wing, wing);  // 左翼
-        m.node->drawSolidTriangle(Vec2(r * 0.8f, r * 1.2f), Vec2(r * 2.0f, r * 1.9f),
-                                  Vec2(r * 0.8f, r * 0.6f), wing, wing);   // 右翼
-    }
-    else if (m.type == MonsterType::Healer)
-    {
-        // 十字：头顶白色治疗十字（"我在给队友加血"）
-        const float cy = r * 2.4f;
-        m.node->drawSolidRect(Vec2(-1.8f * k, cy - 6 * k), Vec2(1.8f * k, cy + 6 * k), Color4F::WHITE);
-        m.node->drawSolidRect(Vec2(-6 * k, cy - 1.8f * k), Vec2(6 * k, cy + 1.8f * k), Color4F::WHITE);
-    }
-    else if (m.type == MonsterType::Splitter)
-    {
-        // 裂缝：身体中间一道白色竖缝（"我会一分为二"）
-        m.node->drawLine(Vec2(0, r * 0.3f), Vec2(0, r * 1.8f), Color4F(1, 1, 1, 0.85f), 2.5f);
-    }
-    else if (m.type == MonsterType::Rager)
-    {
-        // 怒眉：两道倒八斜线（"别把我打残"）
-        const Color4F brow(0.15f, 0.05f, 0.05f, 1.0f);
-        m.node->drawLine(Vec2(-8 * k, r + 8 * k), Vec2(-2 * k, r + 5 * k), brow, 2.5f);
-        m.node->drawLine(Vec2(8 * k, r + 8 * k), Vec2(2 * k, r + 5 * k), brow, 2.5f);
-    }
-    else if (m.type == MonsterType::Summoner)
-    {
-        // 法杖：身侧竖杖 + 顶端悬浮亮点（"我在造兵"）
-        m.node->drawLine(Vec2(r * 1.2f, 0), Vec2(r * 1.2f, r * 2.6f), Color4F(0.45f, 0.30f, 0.20f, 1.0f), 3.0f);
-        m.node->drawSolidCircle(Vec2(r * 1.2f, r * 2.8f), 2.5f * k, 0.0f, 8, Color4F(0.85f, 0.55f, 1.0f, 1.0f));
-    }
-    else if (m.type == MonsterType::Aegis && m.shieldCharges > 0)
-    {
-        // 护符泡：金色厚环（破盾后 applyMonsterSkin 重画，环就没了）
-        m.node->drawCircle(Vec2(0, r), r + 5.0f, 0.0f, 26, false, Color4F(1.0f, 0.85f, 0.25f, 0.95f), 4.0f);
-    }
-    else if (m.type == MonsterType::Boss)
-    {
-        // 王冠：头顶三个尖三角（全场最大的怪 + 唯一的冠）
-        const Color4F crown(1.0f, 0.80f, 0.20f, 1.0f);
-        for (int i = -1; i <= 1; ++i)
-        {
-            const float cx = i * r * 0.55f;
-            m.node->drawSolidTriangle(Vec2(cx - r * 0.22f, r * 1.9f), Vec2(cx + r * 0.22f, r * 1.9f),
-                                      Vec2(cx, r * 2.5f), crown, crown);
-        }
-    }
+    const bool shielded = m.type == MonsterType::Aegis && m.shieldCharges > 0;
+    m.node->show(BattleFrames::monster(m.type, shielded), m.bodyR);
 }
 
 // 出生点按出生方向算：spawn=出怪线（默认）；left/right=侧翼，从屏外滑入
@@ -1532,10 +1431,13 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     {
         m.shieldCharges = 1;
     }
-    const float markerScale = m.bodyR / MONSTER_BODY_R;
-    m.slowMark->setScale(markerScale);
-    m.stunMark->setScale(markerScale);
-    m.windupMark->setScale(markerScale);
+    // 状态标记按体型缩放；show 会顺手把节点设为可见，所以紧跟着隐藏，之后由 updateMonsters 按状态显隐
+    m.slowMark->show(BattleFrames::MARK_SLOW, m.bodyR);
+    m.slowMark->setVisible(false);
+    m.stunMark->show(BattleFrames::MARK_STUN, m.bodyR);
+    m.stunMark->setVisible(false);
+    m.windupMark->show(BattleFrames::MARK_WINDUP, m.bodyR);
+    m.windupMark->setVisible(false);
     // 开火距离与攻击间隔：近战贴墙啃；远程/治疗/召唤按战场纵深比例停在各自的
     // 功能位（比例而非写死像素，横竖屏都成立）；飞行怪/Boss 进场后开始游荡
     const auto visibleSize = _director->getVisibleSize();

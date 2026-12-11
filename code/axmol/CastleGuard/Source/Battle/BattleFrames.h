@@ -1,0 +1,37 @@
+#pragma once
+
+#include "Campaign/CampaignConfig.h"
+
+#include <string>
+
+// 战斗美术在图集里的稳定帧名，格式“分类/名称”。只做命名，不依赖绘制或图集代码。
+// 绘制方（BattleArt）、显示方（怪物池、弹丸池、特效池）和测试都从这里取名字。
+namespace BattleFrames
+{
+// 怪物按类型一帧；护符怪另有一帧带金色护盾环，破盾后换回无环的那帧。
+inline std::string monster(MonsterType type, bool shielded = false)
+{
+    std::string name = "monster/";
+    name += monsterTypeId(type);
+    if (shielded) name += "-shielded";
+    return name;
+}
+
+// 怪物状态标记：叠在怪物身上，按状态显隐。
+inline constexpr const char* MARK_SLOW = "monster/mark-slow";
+inline constexpr const char* MARK_STUN = "monster/mark-stun";
+inline constexpr const char* MARK_WINDUP = "monster/mark-windup";
+
+inline constexpr const char* BOW = "weapon/bow";
+inline constexpr const char* ARROW = "weapon/arrow";
+inline constexpr const char* ENEMY_BOLT = "projectile/enemy-bolt";
+inline constexpr const char* FIREBALL = "projectile/fireball";
+
+// 特效部件：白色烘焙的圆盘与三档圆环（按半径选档），运行时着色、缩放、改透明度来播放动画。
+inline constexpr const char* FX_DISC = "fx/disc";
+inline constexpr const char* FX_RING_SMALL = "fx/ring-small";
+inline constexpr const char* FX_RING_MEDIUM = "fx/ring-medium";
+inline constexpr const char* FX_RING_LARGE = "fx/ring-large";
+inline constexpr const char* FX_LIGHTNING = "fx/lightning";
+inline constexpr const char* FX_STREAK = "fx/streak";
+}  // namespace BattleFrames

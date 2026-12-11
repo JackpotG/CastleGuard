@@ -95,13 +95,13 @@ TEST_SUITE("IconSheet")
     TEST_CASE("the committed atlas matches the registry")
     {
         auto* files = FileUtils::getInstance();
-        REQUIRE(files->isFileExist("atlas/ui-icons.png"));
+        REQUIRE(files->isFileExist(IconSheet::PNG));
         const ValueMap plist = files->getValueMapFromFile(IconSheet::PLIST);
         REQUIRE_FALSE(plist.empty());
 
         const auto& meta = plist.at("metadata").asValueMap();
         CHECK(meta.at("format").asInt() == 3);
-        CHECK(meta.at("realTextureFileName").asString() == "ui-icons.png");
+        CHECK(meta.at("realTextureFileName").asString() == "game-art.png");
         // 图标目录或烘焙倍率变了而没重新导出，会在这里失败；矢量绘制代码变了请运行 CG_CHECK_UI_ICONS。
         CHECK_MESSAGE(meta.at("sourceHash").asString() == ProgressionIcons::catalogHash(),
                       "progression-icons.json changed after the atlas was exported; re-export it (docs/17)");
@@ -123,7 +123,7 @@ TEST_SUITE("IconSheet")
             REQUIRE(found != frames.end());
             const auto& frame = found->second.asValueMap();
             const IntRect rect = parseRect(frame.at("textureRect").asString());
-            const int cell = static_cast<int>(std::ceil(entry.half * 2.0f * IconSheet::BAKE_SCALE));
+            const int cell = IconSheet::cellSize(entry);
             CHECK(rect.w == cell);  // 图标登记的范围变了而没重新导出
             CHECK(rect.h == cell);
             CHECK(rect.x >= 0);

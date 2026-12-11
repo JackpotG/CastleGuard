@@ -1,5 +1,7 @@
 #include "Battle/PlayerArcher.h"
 
+#include "Battle/BattleFrames.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,28 +28,9 @@ Node* PlayerArcher::createBow(float rotation, Node*& visual, Node*& arrowMount)
     auto* weapon = Node::create();
     visual = Node::create();
     arrowMount = Node::create();
-    auto* bow = DrawNode::create();
-    const Color4F outline(0.16f, 0.09f, 0.04f, 1.0f);
-    const Color4F wood(0.72f, 0.40f, 0.14f, 1.0f);
-    const Color4F highlight(0.94f, 0.68f, 0.26f, 1.0f);
-    const Color4F stringColor(0.88f, 0.90f, 0.86f, 0.95f);
-    const Vec2 leftTip(-36.0f, 13.0f);
-    const Vec2 leftMid(-23.0f, 23.0f);
-    const Vec2 center(0.0f, 29.0f);
-    const Vec2 rightMid(23.0f, 23.0f);
-    const Vec2 rightTip(36.0f, 13.0f);
-
-    bow->drawLine(leftTip, leftMid, outline, 9.0f);
-    bow->drawLine(leftMid, center, outline, 9.0f);
-    bow->drawLine(center, rightMid, outline, 9.0f);
-    bow->drawLine(rightMid, rightTip, outline, 9.0f);
-    bow->drawLine(leftTip, leftMid, wood, 5.0f);
-    bow->drawLine(leftMid, center, highlight, 5.0f);
-    bow->drawLine(center, rightMid, highlight, 5.0f);
-    bow->drawLine(rightMid, rightTip, wood, 5.0f);
-    bow->drawLine(leftTip, rightTip, stringColor, 2.0f);
-    bow->drawSolidRect(Vec2(-5.0f, 23.0f), Vec2(5.0f, 35.0f),
-                       Color4F(0.24f, 0.14f, 0.07f, 1.0f));
+    // 弓身是图集精灵；开火动画（animateFire）缩放的是 visual 节点，与显示方式无关
+    auto* bow = IconView::create();
+    bow->show(BattleFrames::BOW);
 
     visual->addChild(bow);
     weapon->addChild(visual);
@@ -63,11 +46,8 @@ void PlayerArcher::init(Node* battleRoot)
     for (int i = 0; i < ARROW_POOL_SIZE; ++i)
     {
         Arrow arrow;
-        arrow.node = DrawNode::create();
-        arrow.node->drawSolidRect(Vec2(-12, -1.5f), Vec2(8, 1.5f), Color4F(0.85f, 0.72f, 0.40f, 1.0f));
-        arrow.node->drawSolidTriangle(Vec2(8, 4.5f), Vec2(8, -4.5f), Vec2(18, 0),
-                                     Color4F(0.92f, 0.90f, 0.85f, 1.0f),
-                                     Color4F(0.92f, 0.90f, 0.85f, 1.0f));
+        arrow.node = IconView::create();
+        arrow.node->show(BattleFrames::ARROW);
         arrow.node->setVisible(false);
         _battleRoot->addChild(arrow.node, 3);
         _arrows.push_back(arrow);
