@@ -18,7 +18,8 @@ TEST_SUITE("HudArt")
             REQUIRE(entry != nullptr);
             CHECK(entry->half > 0.0f);
             CHECK(entry->reference > 0.0f);
-            CHECK(IconSheet::cellSize(*entry) > 0);
+            CHECK(IconSheet::cellWidth(*entry) > 0);
+            CHECK(IconSheet::cellHeight(*entry) > 0);
         }
     }
 

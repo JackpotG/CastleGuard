@@ -49,8 +49,9 @@ void IconView::show(const std::string& frame, float radius, const Color4F& tint)
     {
         _sprite->setSpriteFrame(frame);
         // 锚点 = 枢轴点在整格里的相对位置，缩放和旋转都围绕它，枢轴点始终落在本节点原点。
-        const float cell = static_cast<float>(IconSheet::cellSize(*entry));
-        _sprite->setAnchorPoint(Vec2(0.5f + entry->pivot.x * bake / cell, 0.5f + entry->pivot.y * bake / cell));
+        const float cellW = static_cast<float>(IconSheet::cellWidth(*entry));
+        const float cellH = static_cast<float>(IconSheet::cellHeight(*entry));
+        _sprite->setAnchorPoint(Vec2(0.5f + entry->pivot.x * bake / cellW, 0.5f + entry->pivot.y * bake / cellH));
         _sprite->setScale(scale / bake);
         const auto rgb = entry->tinted ? tint : Color4F::WHITE;
         _sprite->setColor(Color3B(static_cast<uint8_t>(rgb.r * 255.0f + 0.5f),

@@ -29,8 +29,11 @@
 #include "Scene/BattlefieldArt.h"
 #include "Scene/BattlefieldProps.h"
 #include "UI/BattleHudLayout.h"
-#include "UI/CastleWallView.h"
+#include "Scene/CastleWallArt.h"
 #include "Scene/CastleWorldLayout.h"
+#include "UI/CastleWallView.h"
+#include "UI/IconView.h"
+#include "UI/WallFacilityView.h"
 #if CG_DEBUG_TOOLS
 #    include "App/PlannerWorkbench.h"
 #    include "UI/DevelopmentMenuPanel.h"
@@ -183,7 +186,12 @@ bool MainScene::init()
     addChild(_worldRoot, 0);
     _battleRoot = Node::create();
     _worldRoot->addChild(_battleRoot, 1);
-    _castleDefenseView.init(_worldRoot, _battleRoot);
+    // 城墙设施（战场坐标，画在战场之上、弓之下）：魔法塔由城防成长放上去，火盆、战旗是默认陈设。
+    _wallFacilities = WallFacilityView::create();
+    _worldRoot->addChild(_wallFacilities, 2);
+    for (const auto& dressing : wall_facility::defaultDressing())
+        _wallFacilities->place(dressing.slot, dressing.kind);
+    _castleDefenseView.init(_battleRoot, _wallFacilities);
     initEconomyUI();
     // 三种玩法共用的城墙：放在主城面板之后，画在它上面；战斗时主城面板隐藏，城墙仍在。
     _castleWall = CastleWallView::create();
@@ -350,33 +358,15 @@ void MainScene::buildBattlefield()
     const float platformBase = wallTop - castle_world_layout::platformDepth(visibleSize);
     const float centerX = (origin.x + right) * 0.5f;
 
+    // 墙顶的设施挂点随可见区域和墙的远端边缘摆放；必须先于 layoutResearchBattle（它要用塔台上的发射点）。
+    _wallFacilities->layout(Rect(origin, visibleSize), wallTop);
+
     // 低矮石座落在墙顶平面上，与内侧墙垛留出间距。
     const float mountY = platformBase + 54.0f;
     const float baseY = platformBase + 44.0f;
-    _wallBowStation = DrawNode::create();
-    _wallBowStation->drawSolidRect(Vec2(centerX - 43.0f, baseY - 3.0f),
-                                  Vec2(centerX + 43.0f, baseY + 2.0f),
-                                  Color4F(0.29f, 0.32f, 0.34f, 0.55f));
-    _wallBowStation->drawSolidRect(Vec2(centerX - 40.0f, baseY),
-                                  Vec2(centerX + 40.0f, baseY + 14.0f),
-                                  Color4F(0.36f, 0.40f, 0.42f, 1.0f));
-    const Vec2 stoneTop[] = {
-        Vec2(centerX - 40.0f, baseY + 14.0f),
-        Vec2(centerX + 40.0f, baseY + 14.0f),
-        Vec2(centerX + 31.0f, baseY + 28.0f),
-        Vec2(centerX - 31.0f, baseY + 28.0f),
-    };
-    _wallBowStation->drawSolidPoly(stoneTop, 4, Color4F(0.63f, 0.65f, 0.64f, 1.0f));
-    _wallBowStation->drawLine(Vec2(centerX - 40.0f, baseY + 14.0f),
-                              Vec2(centerX + 40.0f, baseY + 14.0f),
-                              Color4F(0.74f, 0.75f, 0.72f, 1.0f), 2.0f);
-    _wallBowStation->drawLine(Vec2(centerX, baseY + 1.0f),
-                              Vec2(centerX, baseY + 13.0f),
-                              Color4F(0.29f, 0.33f, 0.35f, 1.0f), 2.0f);
-    _wallBowStation->drawSolidCircle(Vec2(centerX, baseY + 24.0f), 8.0f,
-                                     0.0f, 18, Color4F(0.66f, 0.50f, 0.26f, 1.0f));
-    _wallBowStation->drawSolidCircle(Vec2(centerX, baseY + 24.0f), 3.0f,
-                                     0.0f, 12, Color4F(0.27f, 0.29f, 0.28f, 1.0f));
+    _wallBowStation = IconView::create();
+    _wallBowStation->show(castle_wall_art::FRAME_BOW_STATION);
+    _wallBowStation->setPosition(Vec2(centerX, baseY));
     _worldRoot->addChild(_wallBowStation, 2);
     _archer.placeBow(_worldRoot, Vec2(centerX, mountY), 0.0f, 1.45f, 3);
 
@@ -615,6 +605,33 @@ void MainScene::drawDevelopmentControlTab()
     ImGui::EndDisabled();
     if (ImGui::Checkbox("出怪线", &_showSpawnLine) && _debugSpawnLine)
         _debugSpawnLine->setVisible(_showSpawnLine);
+
+    ImGui::SeparatorText("城墙设施");
+    // 每个挂点放一件设施，只有外观；魔法塔由城防成长决定（有战斗效果），所以它占着的塔台不能在这里改。
+    for (int i = 0; i < wall_facility::SLOT_COUNT; ++i)
+    {
+        const auto slot = wall_facility::slotAt(i);
+        const auto current = _wallFacilities->kindAt(slot);
+        const bool runeTower = current == wall_facility::Kind::RuneTower ||
+                               current == wall_facility::Kind::RuneTowerReinforced;
+        ImGui::PushID(i);
+        ImGui::BeginDisabled(runeTower);
+        if (ImGui::BeginCombo(wall_facility::info(slot).name, wall_facility::info(current).name))
+        {
+            for (int k = 0; k < wall_facility::KIND_COUNT; ++k)
+            {
+                const auto kind = wall_facility::kindAt(k);
+                const bool isTowerKind = kind == wall_facility::Kind::RuneTower ||
+                                         kind == wall_facility::Kind::RuneTowerReinforced;
+                if (isTowerKind || !wall_facility::allows(slot, kind)) continue;
+                if (ImGui::Selectable(wall_facility::info(kind).name, kind == current))
+                    _wallFacilities->place(slot, kind);
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
 
     ImGui::SeparatorText("本局控制");
     ImGui::EndDisabled();

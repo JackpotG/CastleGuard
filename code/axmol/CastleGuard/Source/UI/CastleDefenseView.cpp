@@ -1,5 +1,6 @@
 #include "UI/CastleDefenseView.h"
-#include "Scene/CastleWorldLayout.h"
+#include "Scene/WallFacilityArt.h"
+#include "UI/WallFacilityView.h"
 #include "UI/HudFrames.h"
 #include "UI/IconView.h"
 
@@ -10,118 +11,70 @@ using namespace ax;
 
 namespace
 {
-constexpr float CRYSTAL_HEIGHT = 67.0f;
-constexpr float CRYSTAL_GLOW_RADIUS = 19.0f;
-constexpr float TOWER_FOOTPRINT_WIDTH = 70.0f;
+using wall_facility::Kind;
+using wall_facility::Slot;
 
-void drawRuneTower(DrawNode& art, const Vec2& base, float scale, bool reinforced)
+// 第 index 座魔法塔站在哪个塔台挂点上（0 左、1 右）。
+Slot towerSlot(int index)
 {
-    const auto point = [&](float x, float y) { return base + Vec2(x, y) * scale; };
-    const Color4F mortar(.29f, .33f, .35f, 1);
-    const Color4F stone(.45f, .49f, .51f, 1);
-    const Color4F lightStone(.62f, .65f, .64f, 1);
-    const Color4F bronze(.67f, .54f, .32f, 1);
-    const Color4F rune(.63f, .85f, .86f, 1);
-
-    const Vec2 shadow[]{point(-35, -4), point(-25, 9), point(29, 9), point(35, -5),
-                        point(22, -13), point(-25, -13)};
-    art.drawSolidPoly(shadow, 6, Color4F(.22f, .26f, .27f, .34f));
-    const Vec2 footing[]{point(-31, -3), point(31, -3), point(31, 5), point(-31, 5)};
-    art.drawSolidPoly(footing, 4, mortar);
-    const Vec2 plinth[]{point(-31, 5), point(31, 5), point(23, 13), point(-23, 13)};
-    art.drawSolidPoly(plinth, 4, lightStone);
-
-    const Vec2 column[]{point(-22, 8), point(22, 8), point(18, 42), point(-18, 42)};
-    art.drawSolidPoly(column, 4, stone);
-    const Vec2 pilaster[]{point(13, 8), point(22, 8), point(18, 42), point(10, 42)};
-    art.drawSolidPoly(pilaster, 4, Color4F(.38f, .42f, .44f, 1));
-    art.drawLine(point(-19, 19), point(19, 19), mortar, 1.5f * scale);
-    art.drawLine(point(-19, 33), point(17, 33), mortar, 1.5f * scale);
-    const Vec2 inset[]{point(-8, 25), point(0, 38), point(8, 25), point(0, 15)};
-    art.drawSolidPoly(inset, 4, mortar);
-    const Vec2 insignia[]{point(-3, 25), point(0, 30), point(3, 25), point(0, 21)};
-    art.drawSolidPoly(insignia, 4, rune);
-
-    const Vec2 cap[]{point(-23, 38), point(23, 38), point(26, 47),
-                     point(17, 53), point(-17, 53), point(-26, 47)};
-    art.drawSolidPoly(cap, 6, lightStone);
-    art.drawLine(point(-23, 39), point(23, 39), mortar, 2 * scale);
-    art.drawLine(point(-23, 46), point(23, 46), bronze, 2.5f * scale);
-    for (float side : {-1.0f, 1.0f})
-    {
-        const Vec2 bracket[]{point(side * 9, 51), point(side * 19, 49), point(side * 21, 63), point(side * 15, 61)};
-        art.drawSolidPoly(bracket, 4, stone);
-        art.drawLine(bracket[2], bracket[3], bronze, 2 * scale);
-    }
-    if (reinforced)
-    {
-        art.drawLine(point(-24, 8), point(24, 8), bronze, 2.5f * scale);
-        art.drawLine(point(-18, 11), point(-15, 37), bronze, 2.5f * scale);
-        art.drawLine(point(18, 11), point(15, 37), bronze, 2.5f * scale);
-    }
-
-    const auto core = point(0, CRYSTAL_HEIGHT);
-    art.drawSolidCircle(core, CRYSTAL_GLOW_RADIUS * scale, 0, 20,
-                        Color4F(.49f, .76f, .75f, reinforced ? .29f : .17f));
-    const Vec2 crystal[]{point(0, 85), point(13, 70), point(9, 60), point(0, 54),
-                         point(-9, 60), point(-13, 70)};
-    art.drawSolidPoly(crystal, 6, Color4F(.25f, .50f, .57f, 1));
-    const Vec2 facet[]{crystal[0], core, crystal[3], crystal[5]};
-    art.drawSolidPoly(facet, 4, Color4F(.47f, .77f, .79f, 1));
-    art.drawPoly(crystal, 6, true, rune, 1.8f * scale);
-}
+    return index == 1 ? Slot::TowerRight : Slot::TowerLeft;
 }
 
-void CastleDefenseView::init(Node* worldRoot, Node* battleRoot)
+bool isRuneTower(Kind kind)
 {
-    // The wall stays visible in the city. Lava stays behind battlefield actors.
-    _towers = DrawNode::create();
-    worldRoot->addChild(_towers, 2);
+    return kind == Kind::RuneTower || kind == Kind::RuneTowerReinforced;
+}
+}  // namespace
+
+void CastleDefenseView::init(Node* battleRoot, WallFacilityView* facilities)
+{
+    // 岩浆画在战场角色之后；魔法塔随城墙设施留在城墙所在的层。
+    _facilities = facilities;
     _lava = DrawNode::create();
     battleRoot->addChild(_lava, 1);
     _bolts = Node::create();
     battleRoot->addChild(_bolts, 4);
 }
+
 void CastleDefenseView::layout(const Rect& field, const Vec2& wall)
 {
     _field = field;
     _wall = wall;
-    drawFacilities();
-}
-float CastleDefenseView::towerScale() const
-{
-    const auto deck = castle_world_layout::cornerTowerDeck(_field, _wall.y, false);
-    return std::min({1.0f, deck.size.width * .80f / TOWER_FOOTPRINT_WIDTH,
-                     deck.size.height * .58f / (CRYSTAL_HEIGHT + CRYSTAL_GLOW_RADIUS)});
-}
-
-Vec2 CastleDefenseView::towerBase(int index) const
-{
-    const auto deck = castle_world_layout::cornerTowerDeck(_field, _wall.y, index == 1);
-    return {deck.getMidX(), deck.getMinY() + deck.size.height * .37f};
+    drawLava();
 }
 
 SpellPoint CastleDefenseView::towerMuzzle(int index) const
 {
-    const auto base = towerBase(index);
-    return {base.x, base.y + CRYSTAL_HEIGHT * towerScale()};
+    // 发射点是晶核：不论塔台上现在有没有塔，都按魔法塔的尺寸算，这样出怪前就能把发射点交给城防模型。
+    const auto core = _facilities->pointOn(towerSlot(index), Kind::RuneTower,
+                                           Vec2(0.0f, wall_facility_art::RUNE_TOWER_CORE_HEIGHT));
+    return {core.x, core.y};
 }
+
 void CastleDefenseView::setFacilities(int towers, float lavaWidth)
 {
     towers = std::clamp(towers, 0, 2);
     if (towers == _towerCount && lavaWidth == _lavaWidth) return;
     _towerCount = towers;
     _lavaWidth = lavaWidth;
-    drawFacilities();
+    placeTowers();
+    drawLava();
 }
 
-void CastleDefenseView::drawFacilities()
+void CastleDefenseView::placeTowers()
 {
-    _towers->clear();
-    const float scale = towerScale();
-    for (int i = 0; i < _towerCount; ++i)
-        drawRuneTower(*_towers, towerBase(i), scale, _towerCount == 2);
+    for (int i = 0; i < 2; ++i)
+    {
+        const Slot slot = towerSlot(i);
+        if (i < _towerCount)
+            _facilities->place(slot, _towerCount == 2 ? Kind::RuneTowerReinforced : Kind::RuneTower);
+        else if (isRuneTower(_facilities->kindAt(slot)))
+            _facilities->place(slot, Kind::None);  // 只收回自己的塔，别的设施（例如手动摆的弩炮）不动
+    }
+}
 
+void CastleDefenseView::drawLava()
+{
     _lava->clear();
     if (_lavaWidth > 0)
     {

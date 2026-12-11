@@ -123,9 +123,8 @@ TEST_SUITE("IconSheet")
             REQUIRE(found != frames.end());
             const auto& frame = found->second.asValueMap();
             const IntRect rect = parseRect(frame.at("textureRect").asString());
-            const int cell = IconSheet::cellSize(entry);
-            CHECK(rect.w == cell);  // 图标登记的范围变了而没重新导出
-            CHECK(rect.h == cell);
+            CHECK(rect.w == IconSheet::cellWidth(entry));  // 图标登记的范围变了而没重新导出
+            CHECK(rect.h == IconSheet::cellHeight(entry));
             CHECK(rect.x >= 0);
             CHECK(rect.y >= 0);
             CHECK(rect.x + rect.w <= atlasW);

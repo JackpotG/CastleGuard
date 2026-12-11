@@ -29,12 +29,19 @@ struct Entry
     // 脚底、落点这类不在中心的基准点在这里指定，精灵的锚点由它推出。
     ax::Vec2 pivot = ax::Vec2::ZERO;
     float bake = 0;      // 本帧的烘焙倍率，0 表示用 BAKE_SCALE
+    // 横向半宽。0 表示与 half 相同（方格）；城墙砖块、墙垛这类细长部件用它把格子做成长方形，
+    // 这时 half 只管纵向。放在最后，前面的成员保持原有的聚合初始化顺序。
+    float halfX = 0;
 };
 
 // 本帧实际使用的烘焙倍率。
 inline float bakeScale(const Entry& entry) { return entry.bake > 0.0f ? entry.bake : BAKE_SCALE; }
-// 本帧在图集里占的像素边长（正方形格）。
-inline int cellSize(const Entry& entry) { return static_cast<int>(std::ceil(entry.half * 2.0f * bakeScale(entry))); }
+// 本帧在图集里占的像素宽、高（多数是正方形格，细长部件是长方形格）。
+inline int cellWidth(const Entry& entry)
+{
+    return static_cast<int>(std::ceil((entry.halfX > 0.0f ? entry.halfX : entry.half) * 2.0f * bakeScale(entry)));
+}
+inline int cellHeight(const Entry& entry) { return static_cast<int>(std::ceil(entry.half * 2.0f * bakeScale(entry))); }
 
 // 全部帧，顺序固定；导出器、测试和显示共用这一份登记。
 const std::vector<Entry>& entries();

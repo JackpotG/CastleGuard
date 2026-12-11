@@ -2,6 +2,8 @@
 
 #include "Battle/BattleArt.h"
 #include "Scene/BattlefieldArt.h"
+#include "Scene/CastleWallArt.h"
+#include "Scene/WallFacilityArt.h"
 #include "Scene/WallSupplyArt.h"
 #include "UI/HudArt.h"
 #include "UI/IconArt.h"
@@ -82,6 +84,10 @@ std::vector<Entry> build()
     for (auto& entry : battlefield_art::sheetEntries()) result.push_back(std::move(entry));
     // 城墙边的补给箱（原稿在 Scene/WallSupplyArt）
     for (auto& entry : wall_supply_art::sheetEntries()) result.push_back(std::move(entry));
+    // 城墙本体：墙面、步道、墙垛、角塔、门楼、城门、铭牌、弓座（原稿在 Scene/CastleWallArt）
+    for (auto& entry : castle_wall_art::sheetEntries()) result.push_back(std::move(entry));
+    // 城墙设施：魔法塔、弩炮、滚油锅、火盆、战旗、火焰（原稿在 Scene/WallFacilityArt）
+    for (auto& entry : wall_facility_art::sheetEntries()) result.push_back(std::move(entry));
     return result;
 }
 }  // namespace

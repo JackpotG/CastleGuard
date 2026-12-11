@@ -57,6 +57,8 @@ class ModeHomePanel;
 class DevelopmentMenuPanel;
 class SupplyCrateView;
 class CastleWallView;
+class IconView;
+class WallFacilityView;
 enum class DevelopmentMenuEntry;
 
 // 调试内容开关（CMake 选项 -DCG_DEBUG_TOOLS=ON/OFF 注入）：
@@ -113,7 +115,8 @@ private:
     void stopContinuousFire(int touchId = -1); // 抬起/取消/进入模态界面时停止续射
     bool hitMonsterWithArrow(const PlayerArcher::ArrowHit& arrow);
     PlayerArcher _archer;
-    ax::DrawNode* _wallBowStation = nullptr;    // 俯视城墙上的固定底座，随共享世界转场
+    IconView* _wallBowStation = nullptr;        // 俯视城墙上的固定底座（图集精灵），随共享世界转场
+    WallFacilityView* _wallFacilities = nullptr; // 城墙挂点上的设施（魔法塔、火盆、战旗…），战场坐标
 
     // ---- 调试层（CG_DEBUG_TOOLS=0 时整块不编译，正式包零残留） ----
 #if CG_DEBUG_TOOLS

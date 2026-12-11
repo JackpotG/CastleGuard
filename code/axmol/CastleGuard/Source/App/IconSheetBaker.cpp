@@ -19,32 +19,119 @@ constexpr int MAX_ATLAS_HEIGHT = 2048;
 constexpr int PADDING = 4;     // 格间留白：缩小显示和 mipmap 采样不会串到邻格
 constexpr int CLIP_ALPHA = 4;  // 格子最外圈出现高于此值的透明度，说明图标超出了登记的范围
 
-// 货架式排布：按格高从大到小逐行填充。返回图集高度（2 的幂），放不下返回 0。
+// 矩形装箱（MaxRects，最佳短边匹配）。每个格子在左、上两侧各留 PADDING 的间隔，
+// 所以任意两格之间、格与图集边缘之间都不会相贴。全是整数运算，结果在各平台完全一致。
+struct Region
+{
+    int x, y, w, h;
+};
+
+bool intersects(const Region& a, const Region& b)
+{
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+bool contains(const Region& outer, const Region& inner)
+{
+    return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w &&
+           inner.y + inner.h <= outer.y + outer.h;
+}
+
+// 按给定顺序装入；成功返回 true，并给出实际用到的行数。binHeight 只是上限，不是结果高度。
+bool pack(const std::vector<size_t>& order, int binHeight, std::vector<Slot>& slots, int& usedRows)
+{
+    const auto& entries = IconSheet::entries();
+    std::vector<Region> free{{0, 0, ATLAS_WIDTH, binHeight}};
+    usedRows = 0;
+    for (const size_t i : order)
+    {
+        const int w = IconSheet::cellWidth(entries[i]);
+        const int h = IconSheet::cellHeight(entries[i]);
+        const int needW = w + PADDING;
+        const int needH = h + PADDING;
+
+        const Region* best = nullptr;
+        long long bestKey[4] = {0, 0, 0, 0};
+        for (const auto& region : free)
+        {
+            if (region.w < needW || region.h < needH) continue;
+            const long long key[4] = {std::min(region.w - needW, region.h - needH),
+                                      std::max(region.w - needW, region.h - needH), region.y, region.x};
+            if (!best || std::lexicographical_compare(key, key + 4, bestKey, bestKey + 4))
+            {
+                best = &region;
+                std::copy(key, key + 4, bestKey);
+            }
+        }
+        if (!best) return false;
+
+        const Region placed{best->x, best->y, needW, needH};
+        slots[i] = Slot{&entries[i], placed.x + PADDING, placed.y + PADDING, w, h};
+        usedRows = std::max(usedRows, placed.y + needH);
+
+        // 把与新格相交的空闲区域切开，再剔除被别的空闲区域包含的碎块。
+        std::vector<Region> next;
+        for (const auto& region : free)
+        {
+            if (!intersects(region, placed))
+            {
+                next.push_back(region);
+                continue;
+            }
+            if (placed.x > region.x) next.push_back({region.x, region.y, placed.x - region.x, region.h});
+            if (placed.x + placed.w < region.x + region.w)
+                next.push_back({placed.x + placed.w, region.y, region.x + region.w - placed.x - placed.w, region.h});
+            if (placed.y > region.y) next.push_back({region.x, region.y, region.w, placed.y - region.y});
+            if (placed.y + placed.h < region.y + region.h)
+                next.push_back({region.x, placed.y + placed.h, region.w, region.y + region.h - placed.y - placed.h});
+        }
+        free.clear();
+        for (size_t a = 0; a < next.size(); ++a)
+        {
+            bool inside = false;
+            for (size_t b = 0; b < next.size() && !inside; ++b)
+                inside = a != b && contains(next[b], next[a]) && (!contains(next[a], next[b]) || b < a);
+            if (!inside) free.push_back(next[a]);
+        }
+    }
+    return true;
+}
+
+// 排布：试几种排序，取占用行数最少的一种。返回图集高度（2 的幂），放不下返回 0。
 int layout(std::vector<Slot>& slots)
 {
     const auto& entries = IconSheet::entries();
     slots.assign(entries.size(), Slot{});
-    std::vector<size_t> order(entries.size());
-    std::iota(order.begin(), order.end(), size_t{0});
-    const auto size = [&](size_t i) { return IconSheet::cellSize(entries[i]); };
-    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return size(a) > size(b); });
+    std::vector<size_t> base(entries.size());
+    std::iota(base.begin(), base.end(), size_t{0});
 
-    int x = PADDING, y = PADDING, rowHeight = 0;
-    for (const size_t i : order)
+    using Key = int (*)(const IconSheet::Entry&);
+    const Key keys[] = {
+        [](const IconSheet::Entry& e) { return IconSheet::cellHeight(e); },
+        [](const IconSheet::Entry& e) { return IconSheet::cellWidth(e) * IconSheet::cellHeight(e); },
+        [](const IconSheet::Entry& e) { return std::max(IconSheet::cellWidth(e), IconSheet::cellHeight(e)); },
+        [](const IconSheet::Entry& e) { return IconSheet::cellWidth(e); },
+    };
+
+    std::vector<Slot> best;
+    int bestRows = 0;
+    for (const Key key : keys)
     {
-        const int cell = size(i);
-        if (x + cell + PADDING > ATLAS_WIDTH)
+        auto order = base;
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return key(entries[a]) > key(entries[b]); });
+        std::vector<Slot> trial(entries.size());
+        int rows = 0;
+        if (pack(order, MAX_ATLAS_HEIGHT, trial, rows) && (bestRows == 0 || rows < bestRows))
         {
-            x = PADDING;
-            y += rowHeight + PADDING;
-            rowHeight = 0;
+            best = std::move(trial);
+            bestRows = rows;
         }
-        slots[i] = Slot{&entries[i], x, y, cell, cell};
-        x += cell + PADDING;
-        rowHeight = std::max(rowHeight, cell);
     }
+    if (bestRows == 0) return 0;
+    slots = std::move(best);
+    AXLOGI("[IconSheet] layout uses {} of the atlas rows", bestRows);
     int height = 1;
-    while (height < y + rowHeight + PADDING) height *= 2;
+    while (height < bestRows) height *= 2;
     return height <= MAX_ATLAS_HEIGHT ? height : 0;
 }
 

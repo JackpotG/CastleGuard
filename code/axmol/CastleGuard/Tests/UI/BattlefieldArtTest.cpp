@@ -62,6 +62,6 @@ TEST_SUITE("BattlefieldArt")
         CHECK(wall_supply_art::DESIGN_HEIGHT == doctest::Approx(34.0f));
         const auto* crate = IconSheet::find(wall_supply_art::FRAME_COINS);
         REQUIRE(crate != nullptr);
-        CHECK(crate->half > wall_supply_art::DESIGN_WIDTH * 0.5f);
+        CHECK(crate->halfX > wall_supply_art::DESIGN_WIDTH * 0.5f);
     }
 }

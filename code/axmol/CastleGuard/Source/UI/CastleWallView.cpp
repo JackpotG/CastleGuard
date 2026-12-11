@@ -1,11 +1,27 @@
 #include "UI/CastleWallView.h"
 
+#include "Scene/CastleWallArt.h"
 #include "Scene/CastleWorldLayout.h"
+#include "UI/FlameView.h"
+#include "UI/IconView.h"
 
 #include <algorithm>
 #include <string>
 
 using namespace ax;
+using namespace castle_wall_art;
+
+namespace
+{
+// 部件的上下层次：靠后的先画。角塔盖住它脚下的墙垛，门楼压在城门之上，铭牌最上（数字文字节点在整个部件容器之上）。
+constexpr int Z_GROUND = 0;     // 步道、墙面
+constexpr int Z_MERLON = 1;     // 内外墙垛
+constexpr int Z_TOWER = 2;      // 角塔塔身与塔顶平台
+constexpr int Z_GATE = 3;
+constexpr int Z_BARBICAN = 4;
+constexpr int Z_FLAME = 5;
+constexpr int Z_PLAQUE = 6;
+}  // namespace
 
 CastleWallView* CastleWallView::create()
 {
@@ -23,8 +39,8 @@ bool CastleWallView::init()
 {
     if (!Node::init())
         return false;
-    _art = DrawNode::create();
-    addChild(_art, 0);
+    _pieces = Node::create();
+    addChild(_pieces, 0);
     _plaque = ui::Text::create("1", "Arial", 24);
     _plaque->setTextColor(Color4B(243, 226, 165, 255));
     addChild(_plaque, 1);
@@ -42,100 +58,80 @@ void CastleWallView::setPlaque(const std::string& text)
     _plaque->setFontSize(std::min(24.0f, 70.0f / static_cast<float>(std::max<std::ptrdiff_t>(1, glyphs))));
 }
 
-// 以“城内坐标”绘制整座城墙：墙脚在 cityWallBase，墙顶平台接到战场。节点本身要放在 -cityPanDistance 处，
-// 这样平台正好落在战场底部，也和主城面板里城内的地面严丝合缝。
+void CastleWallView::addPiece(const char* frame, float x, float y, float scaleX, float scaleY, int z)
+{
+    auto* piece = IconView::create();
+    piece->show(frame);
+    piece->setPosition(x, y);
+    piece->setScale(scaleX, scaleY);
+    _pieces->addChild(piece, z);
+}
+
+// 以“城内坐标”摆放整座城墙：墙脚在 cityWallBase，墙顶步道接到战场。节点本身要放在 -cityPanDistance 处，
+// 这样步道正好落在战场底部，也和主城面板里城内的地面严丝合缝。
+// 所有部件的位置和比例都与旧版矢量城墙的几何一一对应（见 castle_world_layout），只是换了画法、加了细节。
 void CastleWallView::layout(const Vec2& origin, const Size& visibleSize)
 {
+    _pieces->removeAllChildren();
+
     const float left = origin.x;
     const float bottom = origin.y;
     const float w = visibleSize.width;
     const float h = visibleSize.height;
     const float cityTop = bottom + h;
-    const float right = left + w;
     const float centerX = left + w * 0.5f;
     const float wallBase = bottom + castle_world_layout::cityWallBase(visibleSize);
+    const float depth = castle_world_layout::platformDepth(visibleSize);
+    const float faceH = castle_world_layout::faceHeight(visibleSize);
+    const float faceTop = cityTop - depth;
+    const float ux = w / REF_WIDTH;   // 随宽度缩放的部件（城门、门楼）
+    const float uy = h / REF_HEIGHT;  // 随高度缩放的部件
 
-    _art->clear();
-    // 墙顶平面接到战场；面向城内的门墙用深一层的立面表达高度。
-    const float wallFaceTop = cityTop - castle_world_layout::platformDepth(visibleSize);
-    _art->drawSolidRect(Vec2(left, wallBase), Vec2(right, wallFaceTop),
-                            Color4F(0.41f, 0.44f, 0.48f, 1.0f));
-    _art->drawSolidRect(Vec2(left, wallFaceTop), Vec2(right, cityTop),
-                            Color4F(0.50f, 0.50f, 0.55f, 1.0f));
-    _art->drawSolidRect(Vec2(left, wallBase), Vec2(right, wallBase + h * 0.014f),
-                            Color4F(0.32f, 0.37f, 0.39f, 1.0f));
-    for (float x = left + w * 0.04f; x < right; x += w * 0.12f)
-        _art->drawLine(Vec2(x, wallBase + h * 0.018f),
-                           Vec2(x, wallFaceTop - h * 0.006f),
-                           Color4F(0.39f, 0.41f, 0.45f, 0.62f), 2.0f);
-    _art->drawLine(Vec2(left, wallFaceTop), Vec2(right, wallFaceTop),
-                       Color4F(0.25f, 0.30f, 0.33f, 1.0f), 3.0f);
-    _art->drawLine(Vec2(left, wallFaceTop + h * 0.032f),
-                       Vec2(right, wallFaceTop + h * 0.032f),
-                       Color4F(0.65f, 0.65f, 0.67f, 0.60f), 2.0f);
-    for (bool rightSide : {false, true})
+    // 墙面与步道：按砖带分块，块宽在 TILE_WIDTH 上下略微拉伸以恰好铺满整个宽度。
+    const int tiles = tileCount(w);
+    const float tileW = w / static_cast<float>(tiles);
+    const float tileScaleX = tileW / TILE_WIDTH;
+    const float parapetY = faceTop - h * castle_world_layout::INNER_PARAPET_RATIO;
+    for (int i = 0; i < tiles; ++i)
+    {
+        const float x = left + (static_cast<float>(i) + 0.5f) * tileW;
+        addPiece(FRAME_WALK, x, faceTop + depth * 0.5f, tileScaleX, depth / WALK_HEIGHT, Z_GROUND);
+        addPiece(FRAME_FACE, x, wallBase + faceH * 0.5f, tileScaleX, faceH / FACE_HEIGHT, Z_GROUND);
+        addPiece(FRAME_MERLON_INNER, x, parapetY + 15.0f, tileScaleX, 1.0f, Z_MERLON);
+        addPiece(FRAME_MERLON_OUTER, x, cityTop + 6.0f, tileScaleX, 1.0f, Z_MERLON);
+    }
+
+    // 角塔：塔身从比墙脚更靠近城内的塔脚一直砌到步道平面，塔顶平台与步道同高。
+    for (const bool rightSide : {false, true})
     {
         const Rect deck = castle_world_layout::cornerTowerDeck(Rect(origin, visibleSize), cityTop, rightSide);
-        const Vec2 towerFoot(deck.getMinX(), wallBase - h * 0.025f);
-        const Vec2 towerTop(deck.getMaxX(), deck.getMaxY());
-        _art->drawSolidRect(towerFoot, Vec2(deck.getMaxX(), deck.getMinY()),
-                                Color4F(0.39f, 0.44f, 0.47f, 1.0f));
-        _art->drawSolidRect(deck.origin, towerTop,
-                                Color4F(0.57f, 0.59f, 0.60f, 1.0f));
-        _art->drawRect(towerFoot, towerTop, Color4F(0.24f, 0.31f, 0.35f, 1.0f), 3.0f);
+        const float footY = wallBase - h * castle_world_layout::TOWER_FOOT_DROP_RATIO;
+        const float bodyH = deck.getMinY() - footY;
+        const float scaleX = deck.size.width / TOWER_WIDTH;
+        addPiece(FRAME_TOWER_FACE, deck.getMidX(), footY + bodyH * 0.5f, scaleX, bodyH / TOWER_FACE_HEIGHT, Z_TOWER);
+        addPiece(FRAME_TOWER_DECK, deck.getMidX(), deck.getMidY(), scaleX, deck.size.height / WALK_HEIGHT, Z_TOWER);
     }
-    const float gateHalfW = w * 0.085f;
-    const Vec2 gate[] = {
-        Vec2(centerX - gateHalfW, wallBase), Vec2(centerX + gateHalfW, wallBase),
-        Vec2(centerX + gateHalfW, wallFaceTop - h * 0.018f),
-        Vec2(centerX + gateHalfW * 0.70f, wallFaceTop),
-        Vec2(centerX - gateHalfW * 0.70f, wallFaceTop),
-        Vec2(centerX - gateHalfW, wallFaceTop - h * 0.018f),
-    };
-    _art->drawSolidPoly(gate, 6, Color4F(0.23f, 0.27f, 0.28f, 1.0f));
-    _art->drawSolidRect(Vec2(centerX - gateHalfW * 0.8f, wallBase + h * 0.010f),
-                            Vec2(centerX + gateHalfW * 0.8f, wallBase + h * 0.043f),
-                            Color4F(0.47f, 0.35f, 0.25f, 1.0f));
-    _art->drawLine(Vec2(centerX, wallBase + h * 0.010f),
-                       Vec2(centerX, wallBase + h * 0.043f),
-                       Color4F(0.80f, 0.69f, 0.46f, 1.0f), 2.0f);
-    const Vec2 stageCenter(centerX - w * 0.14f, wallBase + h * 0.030f);
-    const float plaqueHalfW = std::min(w * 0.043f, 32.0f);
-    const float plaqueHalfH = std::min(h * 0.016f, 20.0f);
-    _art->drawSolidRect(stageCenter - Vec2(plaqueHalfW, plaqueHalfH),
-                            stageCenter + Vec2(plaqueHalfW, plaqueHalfH),
-                            Color4F(0.24f, 0.30f, 0.32f, 1.0f));
-    _art->drawRect(stageCenter - Vec2(plaqueHalfW, plaqueHalfH),
-                       stageCenter + Vec2(plaqueHalfW, plaqueHalfH),
-                       Color4F(0.77f, 0.69f, 0.48f, 1.0f), 2.5f);
-    for (float dx : {-plaqueHalfW + 7.0f, plaqueHalfW - 7.0f})
-        _art->drawSolidCircle(stageCenter + Vec2(dx, 0.0f), 2.0f, 0.0f, 12,
-                                  Color4F(0.77f, 0.69f, 0.48f, 1.0f));
-    _plaque->setPosition(stageCenter);
-    const float parapetY = wallFaceTop -
-                            h * castle_world_layout::INNER_PARAPET_RATIO;
-    const float merlonW = w * 0.040f;
-    for (float x = left; x + merlonW <= right; x += merlonW * 1.7f)
-        _art->drawSolidRect(Vec2(x, parapetY),
-                                Vec2(x + merlonW, wallFaceTop + h * 0.013f),
-                                Color4F(0.66f, 0.68f, 0.69f, 1.0f));
-    _art->drawSolidRect(Vec2(centerX - w * 0.16f, wallFaceTop - h * 0.028f),
-                            Vec2(centerX + w * 0.16f, wallFaceTop + h * 0.017f),
-                            Color4F(0.34f, 0.39f, 0.42f, 1.0f));
-    _art->drawSolidRect(Vec2(centerX - w * 0.16f, wallFaceTop + h * 0.003f),
-                            Vec2(centerX + w * 0.16f, wallFaceTop + h * 0.017f),
-                            Color4F(0.70f, 0.72f, 0.72f, 1.0f));
-    for (float x = centerX - w * 0.15f; x < centerX + w * 0.15f; x += merlonW * 1.5f)
-        _art->drawSolidRect(Vec2(x, wallFaceTop - h * 0.028f),
-                                Vec2(x + merlonW, wallFaceTop - h * 0.007f),
-                                Color4F(0.61f, 0.64f, 0.66f, 1.0f));
-    const float outerMerlonW = 22.0f;
-    const float outerMerlonH = 14.0f;
-    const float outerMerlonGap = 14.0f;
-    for (float x = left; x + outerMerlonW <= right;
-         x += outerMerlonW + outerMerlonGap)
-        _art->drawSolidRect(Vec2(x, cityTop),
-                                Vec2(x + outerMerlonW, cityTop + outerMerlonH),
-                                Color4F(0.62f, 0.62f, 0.67f, 1.0f));
 
+    // 城门与门楼：只画右半，左半用水平镜像，两半在中线互相盖住 SEAM_OVERLAP，不露缝。
+    const float gateY = wallBase + faceH * 0.5f;
+    addPiece(FRAME_GATE_HALF, centerX, gateY, ux, faceH / FACE_HEIGHT, Z_GATE);
+    addPiece(FRAME_GATE_HALF, centerX, gateY, -ux, faceH / FACE_HEIGHT, Z_GATE);
+    addPiece(FRAME_BARBICAN_HALF, centerX, faceTop, ux, uy, Z_BARBICAN);
+    addPiece(FRAME_BARBICAN_HALF, centerX, faceTop, -ux, uy, Z_BARBICAN);
+
+    // 城门两侧的火把：托架画在城门精灵里，火焰是摇曳的独立精灵。
+    const float flameY = wallBase + (TORCH_HEIGHT_ABOVE_BASE + 1.6f) * (faceH / FACE_HEIGHT);
+    for (const float side : {-1.0f, 1.0f})
+    {
+        auto* flame = FlameView::create();
+        flame->setPosition(centerX + side * TORCH_OFFSET_X * ux, flameY);
+        flame->setFlameScale(std::min(ux, uy));
+        _pieces->addChild(flame, Z_FLAME);
+    }
+
+    // 铭牌：钉在城门左侧的墙面上，数字由文字节点盖在牌上。
+    const Vec2 plaqueCenter(centerX - w * 0.14f, wallBase + h * 0.030f);
+    const float plaqueScale = std::min({1.0f, w * 0.086f / PLAQUE_WIDTH, h * 0.032f / PLAQUE_HEIGHT});
+    addPiece(FRAME_PLAQUE, plaqueCenter.x, plaqueCenter.y, plaqueScale, plaqueScale, Z_PLAQUE);
+    _plaque->setPosition(plaqueCenter);
 }
