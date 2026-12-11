@@ -29,6 +29,7 @@
 #include "Scene/BattlefieldArt.h"
 #include "Scene/BattlefieldProps.h"
 #include "UI/BattleHudLayout.h"
+#include "UI/CastleWallView.h"
 #include "Scene/CastleWorldLayout.h"
 #if CG_DEBUG_TOOLS
 #    include "App/PlannerWorkbench.h"
@@ -64,11 +65,9 @@ static int s_sceneID = 1000;
 // ---------------------------------------------------------------------------
 // 战场布局常量（单位：设计分辨率比例，不是绝对像素！）
 //
-// 两个并行的视角风格版本（2026-11-16 与 Stark 确认）：
-//   Oblique25D 伪 2.5D 斜俯视 = 原作构图（主线）：城墙在底部窄边、出怪线在顶部
-//              窄边，怪物沿多车道（纵排）上→下推进；地形道路按透视向远处收窄
-//   SideView   纯侧视角 = 新增风格版本：底部一条地面、左侧灰色房子为防守目标，
-//              怪物从右缘进入，沿地面右→左进攻房子（单条地面轨迹）
+// 战场只有一种构图：伪 2.5D 斜俯视（原作构图）——城墙在底部窄边、出怪线在顶部窄边，
+// 怪物沿多车道（纵排）上→下推进；地形道路按透视向远处收窄。
+// 纯侧视角（底部一条地面、左侧灰色房子）已暂时关闭，运行时代码已移除，历史见提交 6ee89d8。
 //
 // 横竖屏适配原则：不做两份手工场景。所有布局都按【当前可见尺寸】计算，
 // 尺寸变化（手机旋转 / 桌面窗口缩放）时走同一条 buildBattlefield 重建路径。
@@ -80,19 +79,13 @@ static int s_sceneID = 1000;
 // ---------------------------------------------------------------------------
 namespace
 {
-// ---- 两版共用 ----
 // 出怪线位置占可见区域的比例（对面窄边）
 constexpr float SPAWN_RATIO = 0.96f;
-// Oblique25D：墙体基础高度；操作栏上方另保留可装武器的墙面。
-constexpr float WALL_RATIO  = castle_world_layout::WALL_RATIO;
 constexpr int LANE_COUNT    = FORMATION_LANE_COUNT;  // 横排配置与战场车道共用同一容量
-// Oblique25D：调试用的纵深分段数
+// 调试用的纵深分段数
 #if CG_DEBUG_TOOLS
 constexpr int GROUND_BANDS = 3;
 #endif
-// SideView：地面条高度占比；房子中心 x 占比（靠左）
-constexpr float SIDE_GROUND_RATIO  = 0.25f;
-constexpr float SIDE_HOUSE_X_RATIO = 0.10f;
 
 // ---- 怪物系统 ----
 constexpr int   MONSTER_POOL_SIZE     = 48;     // 对象池容量：同时在屏怪物上限（怪群）
@@ -149,7 +142,7 @@ float obliqueWallTop(const Vec2& origin, const Size& visibleSize)
     return origin.y + castle_world_layout::obliqueWallTop(visibleSize);
 }
 
-std::array<Rect, 2> obliqueSupplyRects(const Vec2& origin, const Size& visibleSize)
+std::array<Rect, 2> wallSupplyRects(const Vec2& origin, const Size& visibleSize)
 {
     const float supplyW = std::min(88.0f, visibleSize.width * 0.125f);
     const float supplyH = std::min(34.0f, castle_world_layout::platformDepth(visibleSize) * 0.40f);
@@ -159,16 +152,6 @@ std::array<Rect, 2> obliqueSupplyRects(const Vec2& origin, const Size& visibleSi
     return {Rect(origin.x + edgeInset, supplyY, supplyW, supplyH),
             Rect(origin.x + visibleSize.width - edgeInset - supplyW,
                  supplyY, supplyW, supplyH)};
-}
-
-std::array<Rect, 2> sideSupplyRects(const Vec2& origin, const Size& visibleSize)
-{
-    const float supplyW = std::min(88.0f, visibleSize.width * 0.125f);
-    const float supplyH = 46.0f;
-    const float top = origin.y + visibleSize.height;
-    return {Rect(origin.x + 12.0f, top - supplyH - 8.0f, supplyW, supplyH),
-            Rect(origin.x + visibleSize.width - supplyW - 12.0f,
-                 top - supplyH - 8.0f, supplyW, supplyH)};
 }
 
 }  // namespace
@@ -202,6 +185,9 @@ bool MainScene::init()
     _worldRoot->addChild(_battleRoot, 1);
     _castleDefenseView.init(_worldRoot, _battleRoot);
     initEconomyUI();
+    // 三种玩法共用的城墙：放在主城面板之后，画在它上面；战斗时主城面板隐藏，城墙仍在。
+    _castleWall = CastleWallView::create();
+    _worldRoot->addChild(_castleWall, 0);
     _coinPickups.init(_battleRoot);
     _combatHud.init(this);
     _battleSettings.init(this);
@@ -211,8 +197,8 @@ bool MainScene::init()
     /////////////////////////////
     // 3. 战场骨架：全部用 DrawNode 矢量绘制占位，不依赖美术资源
     //    DrawNode 是引擎自带的"画板节点"：直线/矩形/圆/多边形直接画，
-    //    原型验证和调试可视化的利器。默认伪 2.5D 斜俯视，按 1/2 键切换。
-    buildBattlefield(_battleLayout);
+    //    原型验证和调试可视化的利器。
+    buildBattlefield();
 
     /////////////////////////////
     // 4. 射箭系统 + 怪物系统：对象池都在 init 时一次性建好（第一天就上，别后补）
@@ -240,7 +226,7 @@ bool MainScene::init()
     _eventDispatcher->addEventListenerWithSceneGraphPriority(_touchListener, this);
 
 #if CG_DEBUG_TOOLS
-    // 键盘监听只在开发版注册：桌面调试键（1/2 视角、R 重开、Q/E 波次、T 调参、U 升级页）
+    // 键盘监听只在开发版注册：桌面调试键（R 重开、Q/E 波次、T 调参、U 升级页）
     _keyboardListener                = EventListenerKeyboard::create();
     _keyboardListener->onKeyPressed  = AX_CALLBACK_2(MainScene::onKeyPressed, this);
     _keyboardListener->onKeyReleased = AX_CALLBACK_2(MainScene::onKeyReleased, this);
@@ -260,7 +246,7 @@ bool MainScene::init()
 // 镜头转场只平移 _worldRoot，不改波次、弹道和碰撞所用的战斗局部坐标。
 // 切换视角或旋转时只重建战场容器，城内与固定 HUD 分别保留。
 // ---------------------------------------------------------------------------
-void MainScene::buildBattlefield(BattleLayout layout)
+void MainScene::buildBattlefield()
 {
     clearCoinPickups();
     // 已装填的真实箭属于旧弓的子节点；先取回场景池，再销毁旧战场。
@@ -269,7 +255,6 @@ void MainScene::buildBattlefield(BattleLayout layout)
     if (_wallBowStation)
         _wallBowStation->removeFromParent();
     _wallBowStation = nullptr;
-    _battleWall = nullptr;
 #if CG_DEBUG_TOOLS
     _debugLaneLines = nullptr;
     _debugDepthLines = nullptr;
@@ -280,7 +265,6 @@ void MainScene::buildBattlefield(BattleLayout layout)
         _battleRoot->removeChild(_battlefield);
         _battlefield = nullptr;
     }
-    _battleLayout     = layout;
     _battlefield      = Node::create();
     _battleRoot->addChild(_battlefield, 0);
 
@@ -318,191 +302,104 @@ void MainScene::buildBattlefield(BattleLayout layout)
     _aimDragging = false;
     _skillHud.hideIndicator();
 
-    if (layout == BattleLayout::SideView)
+    // ==================== 伪 2.5D 斜俯视（原作构图） ====================
+    // 城墙在底（横条），地面在上；怪物从顶缘按车道推进
+    const float wallTop = obliqueWallTop(origin, visibleSize);
+#if CG_DEBUG_TOOLS
+    const float spawnY  = origin.y + visibleSize.height * SPAWN_RATIO;
+#endif
+
+    // 地形只负责视觉；怪物仍按原战斗坐标移动与排序。
+    auto ground = DrawNode::create();
+    battlefield_art::drawGround(ground, origin, visibleSize, wallTop);
+    _battlefield->addChild(ground, 0);
+    auto props = BattlefieldProps::create();
+    props->layout(origin, visibleSize, wallTop);
+    _battlefield->addChild(props, 0);
+
+#if CG_DEBUG_TOOLS
+    _debugDepthLines = DrawNode::create();
+    for (int i = 1; i < GROUND_BANDS; ++i)
     {
-        // ======================= 纯侧视角（新增风格版本） =======================
-        // 底部一条地面，左侧灰色房子是防守目标，怪物从右缘进入沿地面右→左进攻
-        const float groundTop = origin.y + visibleSize.height * SIDE_GROUND_RATIO;
-#if CG_DEBUG_TOOLS
-        const float spawnX    = origin.x + visibleSize.width * SPAWN_RATIO;
-#endif
-
-        // 地面条（贯穿全宽）
-        auto ground = DrawNode::create();
-        ground->drawSolidRect(origin, Vec2(right, groundTop), Color4F(0.29f, 0.20f, 0.12f, 1.0f));
-        _battlefield->addChild(ground, 0);
-#if CG_DEBUG_TOOLS
-        _debugLaneLines = DrawNode::create();
-        _debugLaneLines->drawSolidRect(Vec2(origin.x, groundTop - 1.5f),
-                                       Vec2(right, groundTop + 1.5f),
-                                       Color4F(0.6f, 0.8f, 0.4f, 0.9f));
-        _debugLaneLines->setVisible(_showLaneLines);
-        _battlefield->addChild(_debugLaneLines, 2);
-#endif
-
-        // 房子（左）：灰色小屋立在地面顶边上——这就是怪物要攻击的目标
-        // DrawNode 的几何都是以自身 (0,0) 画的，position 就是这块"画布"的局部原点
-        auto house = DrawNode::create();
-        house->drawSolidRect(Vec2(-34, 0), Vec2(34, 96), Color4F(0.55f, 0.55f, 0.60f, 1.0f));   // 墙体
-        house->drawSolidRect(Vec2(-42, 96), Vec2(42, 112), Color4F(0.45f, 0.45f, 0.50f, 1.0f));  // 檐口
-        house->drawSolidRect(Vec2(-10, 0), Vec2(10, 36), Color4F(0.30f, 0.22f, 0.14f, 1.0f));    // 门
-        house->setPosition(Vec2(origin.x + visibleSize.width * SIDE_HOUSE_X_RATIO, groundTop));
-        _battlefield->addChild(house, 1);
-
-        // 屋顶弓朝向右侧战场；箭矢从拉弦释放点发射。
-        _archer.placeBow(_battlefield, house->getPosition() + Vec2(0, 120),
-                         90.0f, 0.88f, 2);
-
-#if CG_DEBUG_TOOLS
-        // 出怪口（右缘，地面高度处的一小段红色虚线"门"）
-        const float gateH = visibleSize.height * 0.10f;
-        _debugSpawnLine = DrawNode::create();
-        for (float y = groundTop; y + dash <= groundTop + gateH; y += dash + gap)
-        {
-            _debugSpawnLine->drawSolidRect(Vec2(spawnX, y), Vec2(spawnX + lineW, y + dash),
-                                            Color4F(0.9f, 0.15f, 0.15f, 1.0f));
-        }
-        _debugSpawnLine->setVisible(_showSpawnLine);
-        _battlefield->addChild(_debugSpawnLine, 2);
-#endif
+        const float y = wallTop + i * (top - wallTop) / GROUND_BANDS;
+        _debugDepthLines->drawSolidRect(Vec2(origin.x, y - 1.5f),
+                                         Vec2(right, y + 1.5f),
+                                         Color4F(0.90f, 0.79f, 0.42f, 0.85f));
     }
-    else
+    _debugDepthLines->setVisible(_showDepthLines);
+    _battlefield->addChild(_debugDepthLines, 2);
+
+    // 车道：LANE_COUNT 条纵向分隔（怪物沿车道上→下推进，原作就是多车道出怪）
+    _debugLaneLines = DrawNode::create();
+    const float laneW = visibleSize.width / LANE_COUNT;
+    for (int i = 1; i < LANE_COUNT; ++i)
     {
-        // ==================== 伪 2.5D 斜俯视（原作构图，主线） ====================
-        // 城墙在底（横条），地面在上；怪物仍从顶缘按车道推进
-        const float wallTop = obliqueWallTop(origin, visibleSize);
-#if CG_DEBUG_TOOLS
-        const float spawnY  = origin.y + visibleSize.height * SPAWN_RATIO;
+        float x = origin.x + i * laneW;
+        _debugLaneLines->drawSolidRect(Vec2(x - 1.5f, wallTop),
+                                        Vec2(x + 1.5f, top),
+                                        Color4F(0.90f, 0.79f, 0.42f, 0.7f));
+    }
+    _debugLaneLines->setVisible(_showLaneLines);
+    _battlefield->addChild(_debugLaneLines, 2);
 #endif
 
-        // 地形只负责视觉；怪物仍按原战斗坐标移动与排序。
-        auto ground = DrawNode::create();
-        battlefield_art::drawGround(ground, origin, visibleSize, wallTop);
-        _battlefield->addChild(ground, 0);
-        auto props = BattlefieldProps::create();
-        props->layout(origin, visibleSize, wallTop);
-        _battlefield->addChild(props, 0);
+    // 城墙：三种玩法共用同一座城堡城墙（CastleWallView），随共享世界一起转场；
+    // 它的坐标是“城内坐标”，节点放在 -cityPanDistance 处，墙顶平台正好落在战场底部。
+    _castleWall->layout(origin, visibleSize);
+    _castleWall->setPosition(Vec2(0.0f, -castle_world_layout::cityPanDistance(visibleSize)));
+    const float platformBase = wallTop - castle_world_layout::platformDepth(visibleSize);
+    const float centerX = (origin.x + right) * 0.5f;
 
-#if CG_DEBUG_TOOLS
-        _debugDepthLines = DrawNode::create();
-        for (int i = 1; i < GROUND_BANDS; ++i)
-        {
-            const float y = wallTop + i * (top - wallTop) / GROUND_BANDS;
-            _debugDepthLines->drawSolidRect(Vec2(origin.x, y - 1.5f),
-                                             Vec2(right, y + 1.5f),
-                                             Color4F(0.90f, 0.79f, 0.42f, 0.85f));
-        }
-        _debugDepthLines->setVisible(_showDepthLines);
-        _battlefield->addChild(_debugDepthLines, 2);
-
-        // 车道：LANE_COUNT 条纵向分隔（怪物沿车道上→下推进，原作就是多车道出怪）
-        _debugLaneLines = DrawNode::create();
-        const float laneW = visibleSize.width / LANE_COUNT;
-        for (int i = 1; i < LANE_COUNT; ++i)
-        {
-            float x = origin.x + i * laneW;
-            _debugLaneLines->drawSolidRect(Vec2(x - 1.5f, wallTop),
-                                            Vec2(x + 1.5f, top),
-                                            Color4F(0.90f, 0.79f, 0.42f, 0.7f));
-        }
-        _debugLaneLines->setVisible(_showLaneLines);
-        _battlefield->addChild(_debugLaneLines, 2);
-#endif
-
-        // 城墙（底）：横条墙体 + 顶缘墙垛 + 中央主弓（箭矢从这里射出）
-        auto wall = DrawNode::create();
-        const float wallBase = origin.y + castle_world_layout::battleWallBase(visibleSize);
-        const float platformBase = wallTop - castle_world_layout::platformDepth(visibleSize);
-        wall->drawSolidRect(Vec2(origin.x, wallBase), Vec2(right, platformBase),
-                            Color4F(0.41f, 0.44f, 0.48f, 1.0f));
-        const float courseH = 48.0f;
-        for (float courseY = wallBase + courseH; courseY < platformBase; courseY += courseH)
-            wall->drawLine(Vec2(origin.x, courseY), Vec2(right, courseY),
-                           Color4F(0.29f, 0.34f, 0.37f, 0.45f), 2.0f);
-        for (int row = 0; wallBase + row * courseH < platformBase; ++row)
-        {
-            const float rowBottom = wallBase + row * courseH;
-            const float rowTop = std::min(rowBottom + courseH, platformBase);
-            for (float jointX = origin.x + (row % 2 == 0 ? 30.0f : 75.0f);
-                 jointX < right; jointX += 90.0f)
-                wall->drawLine(Vec2(jointX, rowBottom), Vec2(jointX, rowTop),
-                               Color4F(0.29f, 0.34f, 0.37f, 0.36f), 2.0f);
-        }
-        wall->drawSolidRect(Vec2(origin.x, platformBase), Vec2(right, wallTop),
-                            Color4F(0.50f, 0.50f, 0.55f, 1.0f));
-        wall->drawSolidRect(Vec2(origin.x, platformBase - 2.0f),
-                            Vec2(right, platformBase + 1.0f),
-                            Color4F(0.28f, 0.34f, 0.37f, 1.0f));
-        auto merlons = DrawNode::create();
-        const float merlonW = 22.0f, merlonH = 14.0f, merlonGap = 14.0f;
-        for (float x = origin.x; x + merlonW <= right; x += merlonW + merlonGap)
-        {
-            merlons->drawSolidRect(Vec2(x, wallTop), Vec2(x + merlonW, wallTop + merlonH),
-                                   Color4F(0.62f, 0.62f, 0.67f, 1.0f));
-        }
-        const float centerX = (origin.x + right) * 0.5f;
-        _battlefield->addChild(wall, 1);
-        wall->addChild(merlons);
-        _battleWall = wall;
-        wall->setVisible(_gameMode != GameMode::Campaign);
-
-        // 低矮石座落在墙顶平面上，与内侧墙垛留出间距。
-        const float mountY = platformBase + 54.0f;
-        const float baseY = platformBase + 44.0f;
-        _wallBowStation = DrawNode::create();
-        _wallBowStation->drawSolidRect(Vec2(centerX - 43.0f, baseY - 3.0f),
-                                      Vec2(centerX + 43.0f, baseY + 2.0f),
-                                      Color4F(0.29f, 0.32f, 0.34f, 0.55f));
-        _wallBowStation->drawSolidRect(Vec2(centerX - 40.0f, baseY),
-                                      Vec2(centerX + 40.0f, baseY + 14.0f),
-                                      Color4F(0.36f, 0.40f, 0.42f, 1.0f));
-        const Vec2 stoneTop[] = {
-            Vec2(centerX - 40.0f, baseY + 14.0f),
-            Vec2(centerX + 40.0f, baseY + 14.0f),
-            Vec2(centerX + 31.0f, baseY + 28.0f),
-            Vec2(centerX - 31.0f, baseY + 28.0f),
-        };
-        _wallBowStation->drawSolidPoly(stoneTop, 4, Color4F(0.63f, 0.65f, 0.64f, 1.0f));
-        _wallBowStation->drawLine(Vec2(centerX - 40.0f, baseY + 14.0f),
+    // 低矮石座落在墙顶平面上，与内侧墙垛留出间距。
+    const float mountY = platformBase + 54.0f;
+    const float baseY = platformBase + 44.0f;
+    _wallBowStation = DrawNode::create();
+    _wallBowStation->drawSolidRect(Vec2(centerX - 43.0f, baseY - 3.0f),
+                                  Vec2(centerX + 43.0f, baseY + 2.0f),
+                                  Color4F(0.29f, 0.32f, 0.34f, 0.55f));
+    _wallBowStation->drawSolidRect(Vec2(centerX - 40.0f, baseY),
                                   Vec2(centerX + 40.0f, baseY + 14.0f),
-                                  Color4F(0.74f, 0.75f, 0.72f, 1.0f), 2.0f);
-        _wallBowStation->drawLine(Vec2(centerX, baseY + 1.0f),
-                                  Vec2(centerX, baseY + 13.0f),
-                                  Color4F(0.29f, 0.33f, 0.35f, 1.0f), 2.0f);
-        _wallBowStation->drawSolidCircle(Vec2(centerX, baseY + 24.0f), 8.0f,
-                                         0.0f, 18, Color4F(0.66f, 0.50f, 0.26f, 1.0f));
-        _wallBowStation->drawSolidCircle(Vec2(centerX, baseY + 24.0f), 3.0f,
-                                         0.0f, 12, Color4F(0.27f, 0.29f, 0.28f, 1.0f));
-        _worldRoot->addChild(_wallBowStation, 2);
-        _archer.placeBow(_worldRoot, Vec2(centerX, mountY), 0.0f, 1.45f, 3);
+                                  Color4F(0.36f, 0.40f, 0.42f, 1.0f));
+    const Vec2 stoneTop[] = {
+        Vec2(centerX - 40.0f, baseY + 14.0f),
+        Vec2(centerX + 40.0f, baseY + 14.0f),
+        Vec2(centerX + 31.0f, baseY + 28.0f),
+        Vec2(centerX - 31.0f, baseY + 28.0f),
+    };
+    _wallBowStation->drawSolidPoly(stoneTop, 4, Color4F(0.63f, 0.65f, 0.64f, 1.0f));
+    _wallBowStation->drawLine(Vec2(centerX - 40.0f, baseY + 14.0f),
+                              Vec2(centerX + 40.0f, baseY + 14.0f),
+                              Color4F(0.74f, 0.75f, 0.72f, 1.0f), 2.0f);
+    _wallBowStation->drawLine(Vec2(centerX, baseY + 1.0f),
+                              Vec2(centerX, baseY + 13.0f),
+                              Color4F(0.29f, 0.33f, 0.35f, 1.0f), 2.0f);
+    _wallBowStation->drawSolidCircle(Vec2(centerX, baseY + 24.0f), 8.0f,
+                                     0.0f, 18, Color4F(0.66f, 0.50f, 0.26f, 1.0f));
+    _wallBowStation->drawSolidCircle(Vec2(centerX, baseY + 24.0f), 3.0f,
+                                     0.0f, 12, Color4F(0.27f, 0.29f, 0.28f, 1.0f));
+    _worldRoot->addChild(_wallBowStation, 2);
+    _archer.placeBow(_worldRoot, Vec2(centerX, mountY), 0.0f, 1.45f, 3);
 
 #if CG_DEBUG_TOOLS
-        // 出怪线（顶）：横向红色虚线，贯穿全宽
-        _debugSpawnLine = DrawNode::create();
-        for (float x = origin.x; x + dash <= right; x += dash + gap)
-        {
-            _debugSpawnLine->drawSolidRect(Vec2(x, spawnY), Vec2(x + dash, spawnY + lineW),
-                                            Color4F(0.9f, 0.15f, 0.15f, 1.0f));
-        }
-        _debugSpawnLine->setVisible(_showSpawnLine);
-        _battlefield->addChild(_debugSpawnLine, 2);
-#endif
+    // 出怪线（顶）：横向红色虚线，贯穿全宽
+    _debugSpawnLine = DrawNode::create();
+    for (float x = origin.x; x + dash <= right; x += dash + gap)
+    {
+        _debugSpawnLine->drawSolidRect(Vec2(x, spawnY), Vec2(x + dash, spawnY + lineW),
+                                        Color4F(0.9f, 0.15f, 0.15f, 1.0f));
     }
+    _debugSpawnLine->setVisible(_showSpawnLine);
+    _battlefield->addChild(_debugSpawnLine, 2);
+#endif
 
     // 新战场初始即处于装填完成状态；箭数跟随当前多重箭属性。
     _archer.refreshLoaded(currentCombatStats());
 
-    _skillHud.layout(origin, visibleSize, _battleLayout == BattleLayout::Oblique25D);
+    _skillHud.layout(origin, visibleSize);
     layoutResearchBattle(origin, visibleSize);
     layoutEconomyUI(origin, right, top);
-    const auto supplyRects = _battleLayout == BattleLayout::Oblique25D
-                                 ? obliqueSupplyRects(origin, visibleSize)
-                                 : sideSupplyRects(origin, visibleSize);
-    _combatHud.layout(origin, visibleSize, _battleLayout == BattleLayout::Oblique25D, supplyRects);
+    _combatHud.layout(origin, visibleSize, wallSupplyRects(origin, visibleSize));
     _battleSettings.layout(origin, visibleSize);
-    if (_campaignMenuPanel && _gameMode == GameMode::Campaign &&
-        _gameState != GameState::menu1)
-        _campaignMenuPanel->setVisible(layout == BattleLayout::Oblique25D);
     if (_campaignMenuPanel && _campaignMenuPanel->isVisible())
         _campaignMenuPanel->setPosition(Vec2(0.0f, -ModeHomePanel::cityPanDistance(visibleSize)));
     if (isCampaignCityMenuOpen())
@@ -541,9 +438,7 @@ void MainScene::buildBattlefield(BattleLayout layout)
         beginWave(_waveDirector.index());
     }
 
-    AXLOGD("战场已重建：{}，可见尺寸=({:.0f}, {:.0f})",
-           layout == BattleLayout::Oblique25D ? "Oblique25D" : "SideView",
-           visibleSize.width, visibleSize.height);
+    AXLOGD("战场已重建，可见尺寸=({:.0f}, {:.0f})", visibleSize.width, visibleSize.height);
 }
 
 // ---------------------------------------------------------------------------
@@ -558,8 +453,7 @@ bool MainScene::isCombatHudPoint(const Vec2& point) const
 void MainScene::refreshCombatHUD()
 {
     const bool battleVisible = _gameState == GameState::update || _battleSettings.isVisible();
-    _battleSettings.setButtonVisible(_gameMode == GameMode::Campaign &&
-                                     _gameState == GameState::update && !_battleSettings.isVisible());
+    _battleSettings.setButtonVisible(_gameState == GameState::update && !_battleSettings.isVisible());
     BossHealthSummary boss;
     for (const auto& monster : _monsterPool)
     {
@@ -575,24 +469,27 @@ void MainScene::refreshCombatHUD()
 
 void MainScene::openBattleSettings()
 {
-    if (_gameMode != GameMode::Campaign || _gameState != GameState::update) return;
+    if (_gameState != GameState::update) return;
     stopContinuousFire();
     _aimDragging = false;
     _aimingSkill = -1;
     _skillHud.hideIndicator();
+    _battleSettings.setHomeName(_mode->homeName);
     _battleSettings.show();
     _gameState = GameState::pause;
-    AXLOGI("[CampaignCity] battle settings opened");
+    AXLOGI("[Battle] settings opened: mode={}", _mode->id);
 }
 
 void MainScene::closeBattleSettings()
 {
     _battleSettings.hide();
     _gameState = GameState::update;
-    AXLOGI("[CampaignCity] battle settings closed");
+    AXLOGI("[Battle] settings closed: mode={}", _mode->id);
 }
 
-void MainScene::returnToCampaignCity()
+// 放弃本局回到本玩法的主页。三种玩法走同一条路：先收尾战场，再按档案里的“主页”去处。
+// 闯关主页是主城，镜头从城墙向城内平移；核心回开发入口，无尽回无尽主页。
+void MainScene::returnHome()
 {
     stopContinuousFire();
     _aimDragging = false;
@@ -601,8 +498,11 @@ void MainScene::returnToCampaignCity()
     _battleSettings.hide();
     GameData::getInstance().abandonRun();
     refreshEconomyHUD();
-    showCampaignMenu(true);
-    AXLOGI("[CampaignCity] battle abandoned for city");
+    if (_mode->home == HomeKind::CampaignCity)
+        showCampaignMenu(true);
+    else
+        showCurrentModeMenu();
+    AXLOGI("[Battle] run abandoned: mode={}, home={}", _mode->id, _mode->homeName);
 }
 
 #if CG_DEBUG_TOOLS
@@ -657,6 +557,9 @@ void MainScene::onImGuiDraw()
         _debugPanelSavedPos = Vec2(position.x, position.y);
     }
     ImGui::Text("帧率: %.1f", 1.0f / ImGui::GetIO().DeltaTime);
+    // 上一帧的绘制调用与顶点数：衡量 DrawNode 改精灵、静态部件合批的收益（取自渲染器计数）
+    ImGui::Text("绘制批次: %d  顶点: %d", static_cast<int>(_director->getRenderer()->getDrawnBatches()),
+                static_cast<int>(_director->getRenderer()->getDrawnVertices()));
     ImGui::BeginDisabled(!planner_workbench::supported());
     if (ImGui::Button("打开策划配置工作台"))
         _plannerWorkbenchMessage = planner_workbench::open();
@@ -700,22 +603,8 @@ void MainScene::drawDevelopmentControlTab()
         showDevelopmentMenu();
     }
 
-    ImGui::SeparatorText("战场视角");
     const bool inBattle = _gameState == GameState::update || _gameState == GameState::pause;
     ImGui::BeginDisabled(!inBattle);
-    if (ImGui::RadioButton("斜俯视", _battleLayout == BattleLayout::Oblique25D))
-    {
-        stopContinuousFire();
-        AXLOGI("[DevelopmentControl] layout=oblique");
-        buildBattlefield(BattleLayout::Oblique25D);
-    }
-    ImGui::SameLine();
-    if (ImGui::RadioButton("侧视", _battleLayout == BattleLayout::SideView))
-    {
-        stopContinuousFire();
-        AXLOGI("[DevelopmentControl] layout=side");
-        buildBattlefield(BattleLayout::SideView);
-    }
 
     ImGui::SeparatorText("战场辅助线");
     if (ImGui::Checkbox("车道线", &_showLaneLines) && _debugLaneLines)
@@ -734,7 +623,7 @@ void MainScene::drawDevelopmentControlTab()
     {
         stopContinuousFire();
         AXLOGI("[DevelopmentControl] restart");
-        resetGame();
+        restartRun();
     }
     ImGui::BeginDisabled(!inBattle || _waveDirector.waves().empty());
     if (ImGui::Button("上一波"))
@@ -766,7 +655,7 @@ void MainScene::drawTuningTab()
     ImGui::SeparatorText("射箭");
     // 允许归零：箭从弓上脱离后停在发射点，便于逐帧检查单箭/多重箭表现。
     ImGui::SliderFloat("箭矢速度", &_archer.tuning().arrowSpeed, 0.0f, 2000.0f, "%.0f 像素/秒");
-    if (_gameMode == GameMode::Campaign)
+    if (_mode->fireRate == FireRateSource::Campaign)
     {
         ImGui::SliderFloat("闯关基础射击间隔", &_archer.tuning().campaignFireInterval,
                            0.05f, 2.0f, "%.2f 秒/发");
@@ -940,24 +829,21 @@ void MainScene::drawSandboxTab()
     }
 
     const bool runControllable = data.economy().runActive() && !_settlementView.isVisible();
-    const char* modeName = _gameMode == GameMode::Core ? "玩法核心"
-                           : _gameMode == GameMode::Endless ? "肉鸽模式"
-                                                            : "闯关模式";
-    ImGui::Text("当前模式: %s", modeName);
-    if (_gameMode == GameMode::Core)
+    ImGui::Text("当前模式: %s", _mode->displayName);
+    switch (_mode->waveSource)
     {
+    case WaveSource::CoreBaseline:
         ImGui::Text("核心波次: %d / %d", static_cast<int>(_waveDirector.index()) + 1,
                     static_cast<int>(_waveDirector.waves().size()));
-    }
-    else if (_gameMode == GameMode::Endless)
-    {
+        break;
+    case WaveSource::EndlessGenerated:
         ImGui::Text("当前波次: %d", _endlessWaveNumber);
-    }
-    else
-    {
+        break;
+    case WaveSource::CampaignLevel:
         ImGui::Text("当前关卡: %d", static_cast<int>(_levelIndex) + 1);
+        break;
     }
-    ImGui::BeginDisabled(_gameMode != GameMode::Campaign);
+    ImGui::BeginDisabled(_mode->waveSource != WaveSource::CampaignLevel);
     if (ImGui::Button("上一关"))
     {
         sandboxGotoLevel(-1);
@@ -972,11 +858,8 @@ void MainScene::drawSandboxTab()
     ImGui::BeginDisabled(!runControllable);
     if (ImGui::Button("立即获胜并结算"))
     {
-        AXLOGI("[Sandbox] forced clear: mode={}",
-               _gameMode == GameMode::Core ? "core"
-               : _gameMode == GameMode::Endless ? "endless"
-                                                : "campaign");
-        if (_gameMode == GameMode::Endless)
+        AXLOGI("[Sandbox] forced clear: mode={}", _mode->id);
+        if (_mode->clearOutcome == WaveClearOutcome::EndlessAdvance)
         {
             offerRunBuff();
         }
@@ -1111,7 +994,7 @@ PlayerCombatStats MainScene::currentCombatStats() const
     PlayerCombatStats base;
     base.arrowDamage = data.arrowDamage();
     const auto& tuning = _archer.tuning();
-    const float modeFireInterval = _gameMode == GameMode::Campaign
+    const float modeFireInterval = _mode->fireRate == FireRateSource::Campaign
                                        ? tuning.campaignFireInterval : tuning.fastFireInterval;
     base.fireInterval = modeFireInterval * data.fireIntervalMultiplier();
     base.multiShotCount = data.multiShotCount();
@@ -1120,7 +1003,7 @@ PlayerCombatStats MainScene::currentCombatStats() const
     base.multiShotDamage = data.attributeValue("multi_shot_damage");
     base.poisonSlow = data.attributeValue("poison_attack_slow");
     base.poisonDuration = data.attributeValue("poison_duration");
-    return _gameMode == GameMode::Endless ? _runBuffs.resolve(base) : base;
+    return _mode->appliesRunBuffs ? _runBuffs.resolve(base) : base;
 }
 
 void MainScene::beginContinuousFire(ax::Touch* touch)
@@ -1256,55 +1139,35 @@ bool MainScene::hitMonsterWithArrow(const PlayerArcher::ArrowHit& arrow)
 // ---------------------------------------------------------------------------
 int MainScene::laneCount() const
 {
-    // 2.5D 版是多车道（纵排），侧视版是单条地面轨迹
-    return _battleLayout == BattleLayout::Oblique25D ? LANE_COUNT : 1;
+    return LANE_COUNT;
 }
 
 ax::Vec2 MainScene::laneSpawnPos(int lane) const
 {
     auto vs = _director->getVisibleSize();
     auto o  = _director->getVisibleOrigin();
-    if (_battleLayout == BattleLayout::Oblique25D)
-    {
-        float laneW = vs.width / LANE_COUNT;
-        return Vec2(o.x + laneW * (lane + 0.5f), o.y + vs.height * SPAWN_RATIO);
-    }
-    // SideView：右缘出怪口，站在地面顶边上
-    return Vec2(o.x + vs.width * SPAWN_RATIO, o.y + vs.height * SIDE_GROUND_RATIO);
+    float laneW = vs.width / LANE_COUNT;
+    return Vec2(o.x + laneW * (lane + 0.5f), o.y + vs.height * SPAWN_RATIO);
 }
 
 ax::Vec2 MainScene::laneWallPos(int lane) const
 {
     auto vs = _director->getVisibleSize();
     auto o  = _director->getVisibleOrigin();
-    if (_battleLayout == BattleLayout::Oblique25D)
-    {
-        float laneW = vs.width / LANE_COUNT;
-        return Vec2(o.x + laneW * (lane + 0.5f), obliqueWallTop(o, vs));
-    }
-    // SideView：房子右缘（檐口探出 42px，加一点余量）
-    return Vec2(o.x + vs.width * SIDE_HOUSE_X_RATIO + 46.0f, o.y + vs.height * SIDE_GROUND_RATIO);
+    float laneW = vs.width / LANE_COUNT;
+    return Vec2(o.x + laneW * (lane + 0.5f), obliqueWallTop(o, vs));
 }
 
-// 飞行怪游荡航点：在"远区空域"里随机取点。两种布局各自的空域定义不同——
-// 2.5D 是城墙与出怪线之间的整块矩形，侧视版是地面上方的一条空气带
+// 飞行怪游荡航点：在"远区空域"里随机取点——城墙与出怪线之间的整块矩形。
 ax::Vec2 MainScene::pickFlyerWaypoint() const
 {
     auto vs = _director->getVisibleSize();
     auto o  = _director->getVisibleOrigin();
     const float r1 = static_cast<float>(rand()) / RAND_MAX;
     const float r2 = static_cast<float>(rand()) / RAND_MAX;
-    if (_battleLayout == BattleLayout::Oblique25D)
-    {
-        const float y0 = obliqueWallTop(o, vs) + vs.height * 0.10f;  // 不贴城墙
-        const float y1 = o.y + vs.height * (SPAWN_RATIO - 0.06f);   // 不出出怪线
-        return Vec2(o.x + 50.0f + r1 * (vs.width - 100.0f), y0 + r2 * (y1 - y0));
-    }
-    // SideView：房子右侧到出怪口之间，地面上方 40~200px 的空气带
-    const float x0 = o.x + vs.width * SIDE_HOUSE_X_RATIO + 90.0f;
-    const float x1 = o.x + vs.width * SPAWN_RATIO - 40.0f;
-    const float yGround = o.y + vs.height * SIDE_GROUND_RATIO;
-    return Vec2(x0 + r1 * (x1 - x0), yGround + 40.0f + r2 * 160.0f);
+    const float y0 = obliqueWallTop(o, vs) + vs.height * 0.10f;  // 不贴城墙
+    const float y1 = o.y + vs.height * (SPAWN_RATIO - 0.06f);   // 不出出怪线
+    return Vec2(o.x + 50.0f + r1 * (vs.width - 100.0f), y0 + r2 * (y1 - y0));
 }
 
 // ---------------------------------------------------------------------------
@@ -1351,7 +1214,7 @@ void MainScene::applyMonsterSkin(Monster& m)
 // 出生点按出生方向算：spawn=出怪线（默认）；left/right=侧翼，从屏外滑入
 ax::Vec2 MainScene::groupSpawnPos(const std::string& from, int lane) const
 {
-    if (_battleLayout == BattleLayout::Oblique25D && (from == "left" || from == "right"))
+    if (from == "left" || from == "right")
     {
         auto vs = _director->getVisibleSize();
         auto o  = _director->getVisibleOrigin();
@@ -1419,7 +1282,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     const float r2 = static_cast<float>(rand()) / RAND_MAX;  // 个体速度随机源
     const float breathPhaseSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
     const float breathSpeedSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
-    m.hp          = _monsterBalance.healthAtStage(type, _gameMode == GameMode::Campaign
+    m.hp          = _monsterBalance.healthAtStage(type, _mode->scalesEnemyHealthWithStage
                                                            ? static_cast<int>(_levelIndex) + 1 : 1);
     if (_researchBattle) m.hp *= GameData::getInstance().enemyHealthMultiplier();
     m.maxHp       = m.hp;
@@ -1447,10 +1310,8 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     // 功能位（比例而非写死像素，横竖屏都成立）；飞行怪/Boss 进场后开始游荡
     const auto visibleSize = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
-    const float fieldDepth = _battleLayout == BattleLayout::Oblique25D
-                                 ? origin.y + visibleSize.height * SPAWN_RATIO -
-                                       obliqueWallTop(origin, visibleSize)
-                                 : visibleSize.height * (SPAWN_RATIO - WALL_RATIO);
+    const float fieldDepth = origin.y + visibleSize.height * SPAWN_RATIO -
+                             obliqueWallTop(origin, visibleSize);
     if (parameters.stopRatioMax > 0.0f)
     {
         const float t = static_cast<float>(rand()) / RAND_MAX;
@@ -1498,15 +1359,8 @@ void MainScene::spawnMonster(MonsterType type, int lane, const std::string& from
     Vec2 jitter;
     if (from == "spawn" && !aligned)
     {
-        if (_battleLayout == BattleLayout::Oblique25D)
-        {
-            const float laneW = _director->getVisibleSize().width / LANE_COUNT;
-            jitter = Vec2((r1 - 0.5f) * laneW * 0.56f, 0);  // 行进方向垂直 → 左右散开
-        }
-        else
-        {
-            jitter = Vec2(0, (r1 - 0.5f) * 24.0f);          // 侧视行进水平 → 上下散开
-        }
+        const float laneW = _director->getVisibleSize().width / LANE_COUNT;
+        jitter = Vec2((r1 - 0.5f) * laneW * 0.56f, 0);  // 行进方向垂直 → 左右散开
     }
     setupMonster(*m, type, groupSpawnPos(from, m->lane) + jitter, laneWallPos(m->lane) + jitter,
                  configuredSpeed);
@@ -1528,7 +1382,7 @@ const LevelConfig& MainScene::currentLevel() const
 void MainScene::activateLevel(size_t index, bool announceUnlocks)
 {
     _levelIndex = std::min(index, _campaignCatalog.campaign().levels().size() - 1);
-    if (_campaignMenuPanel) _campaignMenuPanel->setStageNumber(static_cast<int>(_levelIndex) + 1);
+    refreshWallPlaque();
     _waveDirector.setWaves(currentLevel().waves);
 
     auto unlocked = GameData::getInstance().beginStage(static_cast<int>(_levelIndex) + 1);
@@ -1607,15 +1461,21 @@ void MainScene::beginWave(size_t index)
         if (wave.groups[i].useConfiguredSpeed)
             AXLOGI("[Wave][Campaign] configured group speed: stage={}, wave={}, group={}, speed={}, count={}",
                    _levelIndex + 1, index + 1, i + 1, wave.groups[i].configuredSpeed, wave.groups[i].count);
-    if (_gameMode == GameMode::Endless)
-        AXLOGI("[Wave][GameModes][Endless] wave started: wave={}, completed={}", _endlessWaveNumber,
+    switch (_mode->waveSource)
+    {
+    case WaveSource::EndlessGenerated:
+        AXLOGI("[Wave][{}] wave started: wave={}, completed={}", _mode->logTag, _endlessWaveNumber,
                _endlessCompletedWaves);
-    else if (_gameMode == GameMode::Campaign)
-        AXLOGI("[Wave][Campaign] wave started: stage={}, wave={}/{}, name={}", _levelIndex + 1,
+        break;
+    case WaveSource::CampaignLevel:
+        AXLOGI("[Wave][{}] wave started: stage={}, wave={}/{}, name={}", _mode->logTag, _levelIndex + 1,
                index + 1, _waveDirector.waves().size(), wave.name);
-    else
-        AXLOGI("[Wave][DevelopmentMenu][Core] wave started: wave={}/{}, name={}", index + 1,
+        break;
+    case WaveSource::CoreBaseline:
+        AXLOGI("[Wave][{}] wave started: wave={}/{}, name={}", _mode->logTag, index + 1,
                _waveDirector.waves().size(), wave.name);
+        break;
+    }
 }
 
 void MainScene::updateWaves(float delta)
@@ -1633,27 +1493,19 @@ void MainScene::updateWaves(float delta)
             return false;
         });
     if (!cleared) return;
-    if (_gameMode == GameMode::Endless)
+    if (_mode->clearOutcome == WaveClearOutcome::EndlessAdvance)
     {
         ++_endlessCompletedWaves;
-        AXLOGI("[Wave][GameModes][Endless] wave cleared: wave={}, completed={}, kills={}",
+        AXLOGI("[Wave][{}] wave cleared: wave={}, completed={}, kills={}", _mode->logTag,
                _endlessWaveNumber, _endlessCompletedWaves,
                GameData::getInstance().economy().runKills());
         if (_endlessCompletedWaves % 3 == 0) offerRunBuff();
         else advanceEndlessWave();
+        return;
     }
-    else if (_gameMode == GameMode::Core)
-    {
-        AXLOGI("[Wave][DevelopmentMenu][Core] all waves cleared: waves={}, kills={}",
-               _waveDirector.waves().size(), GameData::getInstance().economy().runKills());
-        showSettlement(true);
-    }
-    else
-    {
-        AXLOGI("[Wave][Campaign] level cleared: stage={}, kills={}", _levelIndex + 1,
-               GameData::getInstance().economy().runKills());
-        showSettlement(true);
-    }
+    AXLOGI("[Wave][{}] all waves cleared: stage={}, waves={}, kills={}", _mode->logTag, _levelIndex + 1,
+           _waveDirector.waves().size(), GameData::getInstance().economy().runKills());
+    showSettlement(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -1975,21 +1827,6 @@ void MainScene::clearField()
     _arrowRain.clear();
 }
 
-void MainScene::resetGame()
-{
-    if (_gameMode == GameMode::Endless)
-    {
-        startEndlessRun();
-        return;
-    }
-    if (_gameMode == GameMode::Core)
-    {
-        startCoreRun();
-        return;
-    }
-    startCampaignRun();
-}
-
 void MainScene::showEntryMenu()
 {
 #if CG_DEBUG_TOOLS
@@ -2001,11 +1838,12 @@ void MainScene::showEntryMenu()
 
 bool MainScene::isCampaignCityMenuOpen() const
 {
-    return _gameMode == GameMode::Campaign && _gameState == GameState::menu1 &&
+    return _mode->home == HomeKind::CampaignCity && _gameState == GameState::menu1 &&
            _campaignMenuPanel && _campaignMenuPanel->isVisible();
 }
 
-void MainScene::hideCampaignMenu(bool keepCityVisible)
+// 离开主城：城内面板收起，镜头回到战场。城墙是共享世界里的独立部件，不随面板收起。
+void MainScene::hideCampaignMenu()
 {
     if (_campaignTransitioning)
     {
@@ -2013,20 +1851,8 @@ void MainScene::hideCampaignMenu(bool keepCityVisible)
     }
     _campaignTransitioning = false;
     _battleRoot->setVisible(true);
-    if (keepCityVisible)
-    {
-        if (!_campaignMenuPanel->isVisible())
-            _campaignMenuPanel->open(static_cast<int>(_campaignCatalog.campaign().levels().size()));
-        _campaignMenuPanel->setPosition(
-            Vec2(0.0f, -ModeHomePanel::cityPanDistance(_director->getVisibleSize())));
-    }
-    else
-    {
-        _campaignMenuPanel->setVisible(false);
-        _campaignMenuPanel->setPosition(Vec2::ZERO);
-    }
-    if (_battleWall)
-        _battleWall->setVisible(!keepCityVisible);
+    _campaignMenuPanel->setVisible(false);
+    _campaignMenuPanel->setPosition(Vec2::ZERO);
     _worldRoot->setPosition(Vec2::ZERO);
 }
 
@@ -2058,11 +1884,11 @@ void MainScene::showModeSelect()
 void MainScene::showCampaignMenu(bool animateReturn)
 {
     const bool returningFromBattle = animateReturn ||
-        (_settlementView.isVisible() && _gameMode == GameMode::Campaign);
+        (_settlementView.isVisible() && _mode->home == HomeKind::CampaignCity);
     stopContinuousFire();
     _battleSettings.hide();
     clearField();
-    _gameMode = GameMode::Campaign;
+    _mode = &profileFor(GameMode::Campaign);
     _settlementView.hide();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
@@ -2072,17 +1898,14 @@ void MainScene::showCampaignMenu(bool animateReturn)
 #if CG_DEBUG_TOOLS
     _developmentMenuPanel->setVisible(false);
 #endif
-    _campaignMenuPanel->open(static_cast<int>(_campaignCatalog.campaign().levels().size()));
-    if (_battleWall)
-        _battleWall->setVisible(false);
+    _campaignMenuPanel->open();
     _archer.resetAim();
     _archer.resetCooldown();
     _archer.refreshLoaded(currentCombatStats());
     _runBuffLabel->setVisible(false);
     _gameState = GameState::menu1;
     setCombatControlsVisible(false);
-    if (_battleLayout != BattleLayout::Oblique25D)
-        buildBattlefield(BattleLayout::Oblique25D);
+    refreshWallPlaque();
     refreshCampaignFacilities();
     refreshEconomyHUD();
     const float pan = ModeHomePanel::cityPanDistance(_director->getVisibleSize());
@@ -2112,7 +1935,7 @@ void MainScene::showRoguelikeMenu()
     stopContinuousFire();
     clearField();
     _castleDefenseView.setFacilities(0, 0);
-    _gameMode = GameMode::Endless;
+    _mode = &profileFor(GameMode::Endless);
     _settlementView.hide();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
@@ -2122,7 +1945,7 @@ void MainScene::showRoguelikeMenu()
 #if CG_DEBUG_TOOLS
     _developmentMenuPanel->setVisible(false);
 #endif
-    _roguelikeMenuPanel->open(static_cast<int>(_campaignCatalog.campaign().levels().size()));
+    _roguelikeMenuPanel->open();
     _runBuffLabel->setVisible(false);
     _gameState = GameState::menu1;
     setCombatControlsVisible(false);
@@ -2132,17 +1955,11 @@ void MainScene::showRoguelikeMenu()
 
 void MainScene::showCurrentModeMenu()
 {
-    if (_gameMode == GameMode::Campaign)
+    switch (_mode->home)
     {
-        showCampaignMenu();
-    }
-    else if (_gameMode == GameMode::Endless)
-    {
-        showRoguelikeMenu();
-    }
-    else
-    {
-        showEntryMenu();
+    case HomeKind::CampaignCity: showCampaignMenu(); break;
+    case HomeKind::EndlessHome: showRoguelikeMenu(); break;
+    case HomeKind::EntryMenu: showEntryMenu(); break;
     }
 }
 
@@ -2190,35 +2007,26 @@ void MainScene::selectDevelopmentMode(DevelopmentMenuEntry entry)
 
 void MainScene::selectMode(GameMode mode)
 {
-    _gameMode = mode;
+    _mode = &profileFor(mode);
     _modeSelectPanel->setVisible(false);
 #if CG_DEBUG_TOOLS
     _developmentMenuPanel->setVisible(false);
 #endif
-    const char* modeName = mode == GameMode::Core ? "core"
-                           : mode == GameMode::Endless ? "endless"
-                                                        : "campaign";
-    AXLOGI("[GameModes] selected: mode={}", modeName);
-    if (mode == GameMode::Endless)
-    {
-        showRoguelikeMenu();
-        return;
-    }
+    AXLOGI("[GameModes] selected: mode={}", _mode->id);
     _runBuffs.reset();
     refreshRunBuffHUD();
-    if (mode == GameMode::Core)
+    // 启动方式的差别只在这里：核心直接开打，闯关与无尽先去各自的主页。
+    switch (_mode->home)
     {
-        startCoreRun();
-        return;
+    case HomeKind::EndlessHome: showRoguelikeMenu(); break;
+    case HomeKind::CampaignCity: showCampaignMenu(); break;
+    case HomeKind::EntryMenu: startRun(); break;
     }
-    showCampaignMenu();
 }
 
 void MainScene::beginCampaignBattle()
 {
     if (_campaignTransitioning) return;
-    if (_battleLayout != BattleLayout::Oblique25D)
-        buildBattlefield(BattleLayout::Oblique25D);
     AXLOGI("[CampaignCity] wall selected: stage={}",
            GameData::getInstance().nextStage(static_cast<int>(_campaignCatalog.campaign().levels().size())));
     _runBuffs.reset();
@@ -2237,32 +2045,85 @@ void MainScene::beginCampaignBattle()
         EaseSineInOut::create(MoveTo::create(1.10f, Vec2::ZERO)),
         CallFunc::create([this]() {
             _campaignTransitioning = false;
-            startCampaignRun();
+            startRun();
         }), nullptr));
 }
 
-void MainScene::startCoreRun()
+// 闯关从主城里的“下一关”开局；核心与无尽没有关卡进度，从各自的起点开局。
+void MainScene::startRun()
+{
+    if (_mode->waveSource == WaveSource::CampaignLevel)
+    {
+        const int stage = GameData::getInstance().nextStage(
+            static_cast<int>(_campaignCatalog.campaign().levels().size()));
+        _levelIndex = static_cast<size_t>(stage - 1);
+    }
+    launchRun();
+}
+
+// 重开本局：闯关重打当前关（不看存档里的下一关），其余玩法与重新开局相同。
+void MainScene::restartRun()
+{
+    launchRun();
+}
+
+// 三种玩法共用的开局路径：重置战场 → 按档案取波次 → 刷新界面。
+void MainScene::launchRun()
 {
     _runBuffs.reset();
     resetBattleForRun();
-    std::vector<WaveConfig> coreWaves;
-    const auto& sourceLevels = _campaignCatalog.coreBattle().empty() ? _campaignCatalog.campaign().levels() : _campaignCatalog.coreBattle().levels();
-    for (const auto& level : sourceLevels)
-    {
-        coreWaves.insert(coreWaves.end(), level.waves.begin(), level.waves.end());
-    }
-    _levelIndex = 0;
-    _waveDirector.setWaves(std::move(coreWaves));
+    configureWaves();
     refreshRunBuffHUD();
-    AXLOGI("[DevelopmentMenu][Core] run started: waves={}, wallHP={}, arrowDamage={}, multiShot={}, "
-           "fireInterval={:.3f}", _waveDirector.waves().size(), _wallHP, GameData::getInstance().arrowDamage(),
-           GameData::getInstance().multiShotCount(), currentCombatStats().fireInterval);
+    AXLOGI("[{}] run started: stage={}, waves={}, wallHP={}, arrowDamage={}, multiShot={}, fireInterval={:.3f}",
+           _mode->logTag, _levelIndex + 1, _waveDirector.waves().size(), _wallHP,
+           GameData::getInstance().arrowDamage(), GameData::getInstance().multiShotCount(),
+           currentCombatStats().fireInterval);
 }
 
-void MainScene::startCampaignRun()
+void MainScene::configureWaves()
 {
-    const int stage = GameData::getInstance().nextStage(static_cast<int>(_campaignCatalog.campaign().levels().size()));
-    startLevel(static_cast<size_t>(stage - 1));
+    switch (_mode->waveSource)
+    {
+    case WaveSource::CoreBaseline:
+    {
+        std::vector<WaveConfig> coreWaves;
+        const auto& sourceLevels = _campaignCatalog.coreBattle().empty()
+                                       ? _campaignCatalog.campaign().levels()
+                                       : _campaignCatalog.coreBattle().levels();
+        for (const auto& level : sourceLevels)
+        {
+            coreWaves.insert(coreWaves.end(), level.waves.begin(), level.waves.end());
+        }
+        _levelIndex = 0;
+        _waveDirector.setWaves(std::move(coreWaves));
+        break;
+    }
+    case WaveSource::CampaignLevel:
+        activateLevel(_levelIndex, true);
+        _waveDirector.restart();  // 下一帧 updateWaves 自动 beginWave(0)
+        break;
+    case WaveSource::EndlessGenerated:
+        _endlessWaveNumber     = 1;
+        _endlessCompletedWaves = 0;
+        prepareEndlessWave(1);
+        break;
+    }
+    refreshWallPlaque();
+}
+
+// 城门铭牌：闯关显示关数（主城里是下一关，战斗中是当前关），其余玩法显示档案里的名字。
+void MainScene::refreshWallPlaque()
+{
+    if (!_castleWall) return;
+    if (_mode->plaque)
+    {
+        _castleWall->setPlaque(_mode->plaque);
+        return;
+    }
+    const int stage = _gameState == GameState::menu1
+        ? GameData::getInstance().nextStage(static_cast<int>(_campaignCatalog.campaign().levels().size()))
+        : static_cast<int>(_levelIndex) + 1;
+    _castleWall->setPlaque(StringUtils::format("%d", stage));
 }
 
 void MainScene::resetBattleForRun()
@@ -2270,7 +2131,7 @@ void MainScene::resetBattleForRun()
     stopContinuousFire();
     _battleSettings.hide();
     clearField();
-    const CampaignBattleSupplies supplies = _gameMode == GameMode::Campaign
+    const CampaignBattleSupplies supplies = _mode->consumesCampaignSupplies
         ? GameData::getInstance().consumeCampaignSupplies() : CampaignBattleSupplies{};
     _wallMaxHP = GameData::getInstance().wallMaxHealth() + (supplies.wallKit ? 20 : 0);
     _wallHP    = _wallMaxHP;
@@ -2284,8 +2145,7 @@ void MainScene::resetBattleForRun()
     _settlementView.hide();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
-    hideCampaignMenu(_gameMode == GameMode::Campaign &&
-                     _battleLayout == BattleLayout::Oblique25D);
+    hideCampaignMenu();
     _roguelikeMenuPanel->setVisible(false);
     _modeSelectPanel->setVisible(false);
 #if CG_DEBUG_TOOLS
@@ -2298,31 +2158,6 @@ void MainScene::resetBattleForRun()
     setCombatControlsVisible(true);
     GameData::getInstance().startRun();
     refreshEconomyHUD();
-}
-
-void MainScene::startLevel(size_t index)
-{
-    resetBattleForRun();
-    activateLevel(index, true);
-    _waveDirector.restart();  // 下一帧 updateWaves 自动 beginWave(0)
-    refreshRunBuffHUD();
-    AXLOGI("[CampaignCity][Campaign] run started: stage={}, wallHP={}, arrowDamage={}, multiShot={}, "
-           "fireInterval={:.3f}", _levelIndex + 1, _wallHP,
-           GameData::getInstance().arrowDamage(), GameData::getInstance().multiShotCount(),
-           currentCombatStats().fireInterval);
-}
-
-void MainScene::startEndlessRun()
-{
-    _runBuffs.reset();
-    _endlessWaveNumber     = 1;
-    _endlessCompletedWaves = 0;
-    resetBattleForRun();
-    prepareEndlessWave(1);
-    refreshRunBuffHUD();
-    AXLOGI("[GameModes][Endless] run started: wallHP={}, arrowDamage={}, multiShot={}, fireInterval={:.3f}",
-           _wallHP, GameData::getInstance().arrowDamage(), GameData::getInstance().multiShotCount(),
-           currentCombatStats().fireInterval);
 }
 
 #if CG_DEBUG_TOOLS
@@ -2345,11 +2180,11 @@ void MainScene::gotoWave(int offset)
 
 void MainScene::sandboxGotoLevel(int offset)
 {
-    _gameMode = GameMode::Campaign;
-    _runBuffs.reset();
+    _mode = &profileFor(GameMode::Campaign);
     const int next = std::clamp(static_cast<int>(_levelIndex) + offset, 0,
                                 static_cast<int>(_campaignCatalog.campaign().levels().size()) - 1);
-    startLevel(static_cast<size_t>(next));
+    _levelIndex = static_cast<size_t>(next);
+    restartRun();
     AXLOGI("[Campaign] sandbox level jump: stage={}", next + 1);
 }
 #endif  // CG_DEBUG_TOOLS
@@ -2411,7 +2246,7 @@ void MainScene::initEconomyUI()
 
     _settlementView.init(this);
     _upgradePanel = UpgradePanel::create();
-    _upgradePanel->setStartRunCallback([this]() { resetGame(); });
+    _upgradePanel->setStartRunCallback([this]() { startRun(); });
     _upgradePanel->setPurchaseCallback([this]() {
         refreshCampaignFacilities();
         refreshEconomyHUD();
@@ -2424,7 +2259,7 @@ void MainScene::initEconomyUI()
 
     _choicePanel = ThreeChoicePanel::create();
     _choicePanel->setChoiceCallback([this](size_t index) {
-        if (_gameMode == GameMode::Campaign && _campaignRewards.hasPendingOffer())
+        if (_mode->offersCampaignRewards && _campaignRewards.hasPendingOffer())
         {
             chooseCampaignReward(_campaignRewards.choices()[index]);
         }
@@ -2453,7 +2288,7 @@ void MainScene::initEconomyUI()
     _roguelikeMenuPanel = ModeHomePanel::create(ModeHomeKind::Roguelike);
     _roguelikeMenuPanel->setStartCallback([this]() {
         AXLOGI("[ModeNavigation] battle requested: mode=roguelike");
-        startEndlessRun();
+        startRun();
     });
     addChild(_roguelikeMenuPanel, 43);
 
@@ -2492,9 +2327,7 @@ void MainScene::updateCoinPickups(float delta)
 {
     const auto visibleSize = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
-    const auto supplies = _battleLayout == BattleLayout::Oblique25D
-                              ? obliqueSupplyRects(origin, visibleSize)
-                              : sideSupplyRects(origin, visibleSize);
+    const auto supplies = wallSupplyRects(origin, visibleSize);
     const Vec2 target(supplies[0].getMidX(),
                       supplies[0].getMinY() + supplies[0].size.height * 0.58f);
     if (_coinPickups.update(delta, target))
@@ -2522,9 +2355,7 @@ void MainScene::refreshEconomyHUD()
 
     const auto visibleSize = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
-    const auto supplies = _battleLayout == BattleLayout::Oblique25D
-                              ? obliqueSupplyRects(origin, visibleSize)
-                              : sideSupplyRects(origin, visibleSize);
+    const auto supplies = wallSupplyRects(origin, visibleSize);
     _coinCrate->layout(supplies[0]);
     _crystalCrate->layout(supplies[1]);
     _coinLabel->setDimensions(supplies[0].size.width - 18.0f, 12.0f);
@@ -2554,7 +2385,7 @@ void MainScene::refreshRunBuffHUD()
         text += StringUtils::format("%s Lv.%d", RunBuffModel::definition(id).name, stack);
     }
     _runBuffLabel->setString(text);
-    _runBuffLabel->setVisible(_gameMode == GameMode::Endless && !text.empty());
+    _runBuffLabel->setVisible(_mode->appliesRunBuffs && !text.empty());
 }
 
 void MainScene::offerRunBuff()
@@ -2687,24 +2518,24 @@ void MainScene::showSettlement(bool victory)
     const int stage      = static_cast<int>(_levelIndex) + 1;
     const int stageCount = static_cast<int>(_campaignCatalog.campaign().levels().size());
     SettlementSummary result;
-    if (_gameMode == GameMode::Endless)
+    switch (_mode->settlement)
     {
+    case SettlementKind::Endless:
         result = GameData::getInstance().settleEndlessRun();
-    }
-    else if (_gameMode == GameMode::Core)
-    {
+        break;
+    case SettlementKind::Practice:
         result = GameData::getInstance().settlePracticeRun(victory);
-    }
-    else
-    {
+        break;
+    case SettlementKind::Campaign:
         result = GameData::getInstance().settleRun(victory, stage, stageCount,
                                                     currentLevel().clearCrystals);
+        break;
     }
     if (!result.committed)
     {
         return;
     }
-    if (_gameMode == GameMode::Campaign && result.stageAdvanced &&
+    if (_mode->offersCampaignRewards && result.stageAdvanced &&
         GameData::getInstance().pendingCampaignRewardStage() == stage)
     {
         _pendingSettlement = result;
@@ -2727,9 +2558,12 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     const auto& economy = GameData::getInstance().economy();
     SettlementView::Presentation presentation;
     presentation.result = result;
-    presentation.mode = _gameMode == GameMode::Core ? SettlementView::Mode::Core
-                        : _gameMode == GameMode::Endless ? SettlementView::Mode::Endless
-                                                         : SettlementView::Mode::Campaign;
+    switch (_mode->settlement)
+    {
+    case SettlementKind::Practice: presentation.mode = SettlementView::Mode::Core; break;
+    case SettlementKind::Endless: presentation.mode = SettlementView::Mode::Endless; break;
+    case SettlementKind::Campaign: presentation.mode = SettlementView::Mode::Campaign; break;
+    }
     presentation.victory = victory;
     presentation.hasNextStage = _levelIndex + 1 < _campaignCatalog.campaign().levels().size();
     presentation.completedWaves = _endlessCompletedWaves;
@@ -2737,7 +2571,7 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     presentation.totalCrystals = economy.totalCrystals();
     presentation.rewardName = rewardName;
     _settlementView.present(presentation);
-    _upgradePanel->setStartRunCallback([this]() { resetGame(); });
+    _upgradePanel->setStartRunCallback([this]() { startRun(); });
     _upgradePanel->setStartButtonText(_settlementView.restartText());
     const auto visibleSize = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
@@ -2760,7 +2594,7 @@ bool MainScene::isSkillAvailable(SkillId id) const
     }
     // 五关拆分前的稳定核心基线默认开放三项基础技能。这里只改变本局可用性，
     // 不调用解锁接口，因此不会绕过闯关进度写入玩家存档。
-    if (_gameMode == GameMode::Core && id != SkillId::Lightning)
+    if (_mode->opensBaselineSkills && id != SkillId::Lightning)
     {
         return true;
     }
@@ -3017,12 +2851,12 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
                 closeBattleSettings();
                 break;
             case BattleSettingsPanel::Action::City:
-                returnToCampaignCity();
+                returnHome();
                 break;
             case BattleSettingsPanel::Action::Restart:
                 _battleSettings.hide();
-                startCampaignRun();
-                AXLOGI("[CampaignCity] stage restarted from battle settings");
+                restartRun();
+                AXLOGI("[Battle] run restarted from battle settings: mode={}", _mode->id);
                 break;
             case BattleSettingsPanel::Action::None:
                 continue;
@@ -3031,7 +2865,7 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
         }
         return;
     }
-    if (_gameMode == GameMode::Campaign && _gameState == GameState::update)
+    if (_gameState == GameState::update)
     {
         for (auto* touch : touches)
         {
@@ -3076,11 +2910,11 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
             switch (_settlementView.actionAt(t->getLocation()))
             {
             case SettlementView::Action::Next:
-                startLevel(_levelIndex + 1);
+                ++_levelIndex;
+                restartRun();
                 break;
             case SettlementView::Action::Restart:
-                if (_gameMode == GameMode::Campaign) startLevel(_levelIndex);
-                else resetGame();
+                restartRun();
                 break;
             case SettlementView::Action::Home:
                 AXLOGI("[ModeNavigation] settlement home requested");
@@ -3111,9 +2945,7 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
         }
         if (_gameState == GameState::update && _combatHud.wallMeterRect().containsPoint(point))
         {
-            if (_gameMode == GameMode::Campaign &&
-                _battleLayout == BattleLayout::Oblique25D && touches.size() == 1)
-                returnToCampaignCity();
+            if (touches.size() == 1) returnHome();
             return;
         }
         // 瞄准模式下在战场【按下】：范围圈出现并开始跟随（拖动调整，抬起释放）
@@ -3125,17 +2957,6 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
         }
     }
 
-#if CG_DEBUG_TOOLS
-    // 双指点击 = 切换视角版本；模拟器也可用常驻 ImGui 的“开发模式控制”。
-    // EventListenerTouchAllAtOnce 的 touches 数组长度 = 当前按下的手指数
-    if (touches.size() >= 2)
-    {
-        stopContinuousFire();
-        buildBattlefield(_battleLayout == BattleLayout::Oblique25D ? BattleLayout::SideView
-                                                                   : BattleLayout::Oblique25D);
-        return;
-    }
-#endif
     // 瞄准模式下的战场按下已在上面处理（显示范围圈），释放由 onTouchesEnded 结算
     if (!touches.empty())
     {
@@ -3244,18 +3065,10 @@ void MainScene::onKeyPressed(ax::EventKeyboard::KeyCode code, ax::Event* event)
     {
         return;
     }
-    // 桌面调试键：1/2 切视角、R 重开、Q/E 跳波、U 预览升级页。
-    if (code == EventKeyboard::KeyCode::KEY_1 && _battleLayout != BattleLayout::SideView)
+    // 桌面调试键：R 重开、Q/E 跳波、U 预览升级页。侧视角已暂时关闭，不再有 1/2 切视角。
+    if (code == EventKeyboard::KeyCode::KEY_R)
     {
-        buildBattlefield(BattleLayout::SideView);
-    }
-    else if (code == EventKeyboard::KeyCode::KEY_2 && _battleLayout != BattleLayout::Oblique25D)
-    {
-        buildBattlefield(BattleLayout::Oblique25D);
-    }
-    else if (code == EventKeyboard::KeyCode::KEY_R)
-    {
-        resetGame();
+        restartRun();
     }
     else if (code == EventKeyboard::KeyCode::KEY_Q)
     {
@@ -3297,7 +3110,7 @@ void MainScene::update(float delta)
         const auto& vs = _director->getVisibleSize();
         if (vs.width != _lastVisibleSize.width || vs.height != _lastVisibleSize.height)
         {
-            buildBattlefield(_battleLayout);
+            buildBattlefield();
         }
 
         // 波次管理：JSON 数据驱动出怪（取代写死的固定间隔）
@@ -3334,7 +3147,7 @@ void MainScene::update(float delta)
         const auto& vs = _director->getVisibleSize();
         if (vs.width != _lastVisibleSize.width || vs.height != _lastVisibleSize.height)
         {
-            buildBattlefield(_battleLayout);
+            buildBattlefield();
         }
         updateCoinPickups(delta);
         break;
@@ -3345,7 +3158,7 @@ void MainScene::update(float delta)
         const auto& vs = _director->getVisibleSize();
         if (vs.width != _lastVisibleSize.width || vs.height != _lastVisibleSize.height)
         {
-            buildBattlefield(_battleLayout);
+            buildBattlefield();
         }
         break;
     }
@@ -3356,7 +3169,7 @@ void MainScene::update(float delta)
         const auto& vs = _director->getVisibleSize();
         if (vs.width != _lastVisibleSize.width || vs.height != _lastVisibleSize.height)
         {
-            buildBattlefield(_battleLayout);
+            buildBattlefield();
         }
         break;
     }

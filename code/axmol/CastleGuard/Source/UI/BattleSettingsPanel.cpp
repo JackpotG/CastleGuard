@@ -39,7 +39,7 @@ void BattleSettingsPanel::init(Scene* scene)
     _music = addLabel("音乐  待接入", 22, Color4B(155, 168, 169, 255));
     _effects = addLabel("音效  待接入", 22, Color4B(155, 168, 169, 255));
     _continue = addLabel("继续战斗", 27, Color4B::WHITE);
-    _city = addLabel("返回王城", 27, Color4B::WHITE);
+    _city = addLabel("返回王城", 27, Color4B::WHITE);  // 文案随玩法变，见 setHomeName
     _restart = addLabel("重开本关", 27, Color4B::WHITE);
     _panel->setVisible(false);
     scene->addChild(_panel, 100);
@@ -100,6 +100,11 @@ void BattleSettingsPanel::hide()
 void BattleSettingsPanel::setButtonVisible(bool visible)
 {
     _button->setVisible(visible);
+}
+
+void BattleSettingsPanel::setHomeName(const char* name)
+{
+    if (_city) _city->setString(std::string("返回") + name);
 }
 
 BattleSettingsPanel::Action BattleSettingsPanel::actionAt(const Vec2& point) const

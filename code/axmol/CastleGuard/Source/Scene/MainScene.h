@@ -29,6 +29,7 @@
 
 #include "Campaign/CampaignConfig.h"
 #include "Battle/ArrowRain.h"
+#include "Battle/BattleModeProfile.h"
 #include "Campaign/CampaignCatalog.h"
 #include "UI/BattleSettingsPanel.h"
 #include "Battle/CoinPickupAnimator.h"
@@ -55,6 +56,7 @@ class ModeSelectPanel;
 class ModeHomePanel;
 class DevelopmentMenuPanel;
 class SupplyCrateView;
+class CastleWallView;
 enum class DevelopmentMenuEntry;
 
 // 调试内容开关（CMake 选项 -DCG_DEBUG_TOOLS=ON/OFF 注入）：
@@ -75,13 +77,6 @@ class MainScene : public ax::Scene
         end,
         menu1,
         menu2,
-    };
-
-    enum class GameMode
-    {
-        Core,
-        Campaign,
-        Endless,
     };
 
 public:
@@ -106,19 +101,12 @@ public:
     ~MainScene() override;
 
 private:
-    // 战场布局（视角风格）：两个并行版本（2026-11-16 与 Stark 确认）
-    //   Oblique25D 伪 2.5D 斜俯视 = 原作构图（主线）：城墙底、多车道进攻、城外地形图
-    //   SideView   纯侧视角 = 新增风格版本：底部地面条、左侧灰房子，怪物从右边沿地面
-    //              右→左进攻房子（单条地面轨迹）
+    // 战场只有一种构图：伪 2.5D 斜俯视（原作构图）——城墙在底、多车道进攻、城外地形图。
+    // 纯侧视角已暂时关闭（运行时代码移除，历史见提交 6ee89d8）。
     // 横竖屏适配不做成两份手工场景：布局全部按当前可见尺寸计算，尺寸变化（旋转/
     // 窗口缩放）时走同一条重建路径重排（微信端将来由 wx.onWindowResize 触发）
-    enum class BattleLayout
-    {
-        SideView,
-        Oblique25D,
-    };
-    // 按布局重建战场（销毁旧节点重画）；桌面版按 1/2 键切换对比
-    void buildBattlefield(BattleLayout layout);
+    // 按当前可见尺寸重建战场（销毁旧节点重画）。
+    void buildBattlefield();
 
     // ---- 射箭系统 ----
     void beginContinuousFire(ax::Touch* touch); // 按下立即射击，并记录长按瞄准点
@@ -159,7 +147,6 @@ private:
     DebugPlayerData _sandboxDraft;
 #endif
     void clearField();  // 全部对象池回收（重开与调试跳波共用）
-    void resetGame();   // 按当前模式开始下一局
     ContinuousFireGesture _continuousFire;
 
     // ---- 怪物系统 ----
@@ -220,9 +207,9 @@ private:
                       float configuredSpeed = 0.0f);
     void applyMonsterSkin(Monster& m);    // 按类型（和护盾状态）选外观帧（槽位与外观分离）
     void updateMonsters(float delta);     // 每帧驱动移动/攻击/死亡
-    ax::Vec2 laneSpawnPos(int lane) const;  // 车道 → 出怪位置（按当前布局计算）
-    ax::Vec2 laneWallPos(int lane) const;   // 车道 → 城墙目标点（按当前布局计算）
-    int laneCount() const;                  // 当前布局的有效车道数
+    ax::Vec2 laneSpawnPos(int lane) const;  // 车道 → 出怪位置
+    ax::Vec2 laneWallPos(int lane) const;   // 车道 → 城墙目标点
+    int laneCount() const;                  // 有效车道数
     ax::Vec2 pickFlyerWaypoint() const;     // 飞行怪游荡航点：远区空域内随机取一点
     void applyKnockback(Monster& m, float sourceDistance);  // 箭命中后按怪物抗性排队平滑位移
 
@@ -239,7 +226,8 @@ private:
     bool isCombatHudPoint(const ax::Vec2& point) const;
     void openBattleSettings();
     void closeBattleSettings();
-    void returnToCampaignCity();
+    void returnHome();                  // 放弃本局回到本玩法的主页（闯关是镜头回城，其余回各自菜单）
+    void restartRun();                  // 重开本局：闯关重打当前关，其余重新开始
     BattleSettingsPanel _battleSettings;
     CombatHud _combatHud;
 
@@ -262,16 +250,18 @@ private:
     void showEntryMenu();
     void showModeSelect();
     void showCampaignMenu(bool animateReturn = false);
-    void hideCampaignMenu(bool keepCityVisible = false);
+    void hideCampaignMenu();
     bool isCampaignCityMenuOpen() const;
     void setCombatControlsVisible(bool visible);
     void showRoguelikeMenu();
     void showCurrentModeMenu();
     void selectMode(GameMode mode);
     void beginCampaignBattle();
-    void startCoreRun();
-    void startCampaignRun();
-    void startEndlessRun();
+    // 三种玩法共用一条开局路径：重置战场 → 按档案取波次 → 刷新界面。差别只在 _mode 档案里。
+    void startRun();      // 从当前玩法的起点开局（闯关取主城里的下一关）
+    void launchRun();     // 开局公共路径：清场、取波次、刷新界面
+    void configureWaves();
+    void refreshWallPlaque();
     void resetBattleForRun();
     void prepareEndlessWave(int waveNumber);
     void advanceEndlessWave();
@@ -285,7 +275,7 @@ private:
     ThreeChoicePanel* _choicePanel      = nullptr;
     ModeSelectPanel* _modeSelectPanel   = nullptr;
     ModeHomePanel* _campaignMenuPanel   = nullptr;
-    ax::DrawNode* _battleWall           = nullptr;
+    CastleWallView* _castleWall         = nullptr;  // 三种玩法共用的城墙，随共享世界转场
     bool _campaignTransitioning         = false;
     ModeHomePanel* _roguelikeMenuPanel  = nullptr;
 #if CG_DEBUG_TOOLS
@@ -297,7 +287,7 @@ private:
     RunBuffModel _runBuffs;
     CampaignRewardModel _campaignRewards;
     std::optional<SettlementSummary> _pendingSettlement;
-    GameMode _gameMode                  = GameMode::Campaign;
+    const BattleModeProfile* _mode      = &profileFor(GameMode::Campaign);  // 本局玩法档案，由启动方式选定
     int _endlessWaveNumber              = 0;
     int _endlessCompletedWaves          = 0;
 
@@ -356,7 +346,6 @@ private:
     // 每组运行状态单独存：配置保持只读（同一波可以反复重打）
     bool loadCampaign();                 // 读 config/waves.json 的关卡结构（失败用内置兜底）
     void activateLevel(size_t index, bool announceUnlocks);
-    void startLevel(size_t index);
     const LevelConfig& currentLevel() const;
     void showSkillUnlocks(const std::vector<SkillId>& skills);
     void beginWave(size_t index);        // 开始某一波（重置该波运行时状态）
@@ -375,7 +364,6 @@ private:
     ax::Node* _battleRoot                           = nullptr;  // 战斗局部坐标，从城墙处展开俯视地面
     ax::DrawNode* _worldBackdrop                    = nullptr;
     ax::Node* _battlefield                          = nullptr;
-    BattleLayout _battleLayout                      = BattleLayout::Oblique25D;
     // 记录上次布局时的可见尺寸，尺寸变化（旋转/窗口缩放）时自动重排战场
     ax::Size _lastVisibleSize                       = ax::Size::ZERO;
 };

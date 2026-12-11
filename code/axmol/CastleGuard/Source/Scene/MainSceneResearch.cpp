@@ -7,7 +7,7 @@ using namespace ax;
 
 void MainScene::layoutResearchBattle(const Vec2& origin, const Size& size)
 {
-    _castleDefenseView.layout(Rect(origin, size), laneWallPos(0), _battleLayout == BattleLayout::Oblique25D);
+    _castleDefenseView.layout(Rect(origin, size), laneWallPos(0));
     _castleDefense.setTowerOrigins(_castleDefenseView.towerMuzzle(0), _castleDefenseView.towerMuzzle(1));
 }
 
@@ -22,7 +22,7 @@ void MainScene::refreshCampaignFacilities()
 void MainScene::configureResearchBattle()
 {
     const auto& data = GameData::getInstance();
-    _researchBattle = _gameMode != GameMode::Core && data.usesResearchTree();
+    _researchBattle = _mode->usesResearchTree && data.usesResearchTree();
     _researchCasts.clear();
     std::vector<std::string> icons;
     if (_researchBattle)
@@ -53,7 +53,7 @@ void MainScene::configureResearchBattle()
     _skillHud.configure(icons);
     const auto size = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
-    _skillHud.layout(origin, size, _battleLayout == BattleLayout::Oblique25D);
+    _skillHud.layout(origin, size);
     const auto& defense = _castleDefense.stats();
     _castleDefenseView.setFacilities(defense.towers, defense.lavaWidth);
     AXLOGI("[Progression] battle configured: research={}, towers={}, lavaWidth={}, manaCapacity={}",

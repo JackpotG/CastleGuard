@@ -84,15 +84,14 @@ void SkillHud::configure(const std::vector<std::string>& iconKeys)
         _buttons[i]->setVisible(_controlsVisible && i < _count);
     }
 }
-void SkillHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique)
+void SkillHud::layout(const Vec2& origin, const Size& visibleSize)
 {
     const float right = origin.x + visibleSize.width;
     const float s        = SKILL_BTN_SIZE;
     const float gap      = 8.0f;
     const float totalW   = _count * s + (_count - 1) * gap;
     const float centerX  = (origin.x + right) * 0.5f;
-    const float hudCenterY = origin.y + battle_hud_layout::bandCenter(
-        visibleSize, oblique);
+    const float hudCenterY = origin.y + battle_hud_layout::bandCenter(visibleSize);
     const float btnY = hudCenterY - s * 0.5f;
     const float startX = right - battle_hud_layout::edge(visibleSize) - totalW;
     for (int i = 0; i < SkillResources::COUNT; ++i)

@@ -17,7 +17,7 @@ class SkillHud
 public:
     void init(ax::Node* uiRoot, ax::Node* battleRoot);
     void configure(const std::vector<std::string>& iconKeys);
-    void layout(const ax::Vec2& origin, const ax::Size& visibleSize, bool oblique);
+    void layout(const ax::Vec2& origin, const ax::Size& visibleSize);
     void refresh(const SkillResources& resources, int aimingSkill,
                  const std::function<bool(int)>& isUnlocked);
     void setControlsVisible(bool visible);

@@ -115,9 +115,6 @@ bool ModeHomePanel::initWithKind(ModeHomeKind kind)
 
         _cityArt = DrawNode::create();
         addChild(_cityArt, 1);
-        _stageNumber = ui::Text::create("1", "Arial", 24);
-        _stageNumber->setTextColor(Color4B(243, 226, 165, 255));
-        addChild(_stageNumber, 3);
 
         _workshopFacility = CityBuildingView::create(CityBuildingView::Kind::Workshop);
         _cottage = CityBuildingView::create(CityBuildingView::Kind::Cottage);
@@ -220,87 +217,6 @@ void ModeHomePanel::layoutCity(const Vec2& origin, const Size& visibleSize)
         }
     }
 
-    // 墙顶平面接到战场；面向城内的门墙用深一层的立面表达高度。
-    const float wallFaceTop = cityTop - castle_world_layout::platformDepth(visibleSize);
-    _cityArt->drawSolidRect(Vec2(left, wallBase), Vec2(right, wallFaceTop),
-                            Color4F(0.41f, 0.44f, 0.48f, 1.0f));
-    _cityArt->drawSolidRect(Vec2(left, wallFaceTop), Vec2(right, cityTop),
-                            Color4F(0.50f, 0.50f, 0.55f, 1.0f));
-    _cityArt->drawSolidRect(Vec2(left, wallBase), Vec2(right, wallBase + h * 0.014f),
-                            Color4F(0.32f, 0.37f, 0.39f, 1.0f));
-    for (float x = left + w * 0.04f; x < right; x += w * 0.12f)
-        _cityArt->drawLine(Vec2(x, wallBase + h * 0.018f),
-                           Vec2(x, wallFaceTop - h * 0.006f),
-                           Color4F(0.39f, 0.41f, 0.45f, 0.62f), 2.0f);
-    _cityArt->drawLine(Vec2(left, wallFaceTop), Vec2(right, wallFaceTop),
-                       Color4F(0.25f, 0.30f, 0.33f, 1.0f), 3.0f);
-    _cityArt->drawLine(Vec2(left, wallFaceTop + h * 0.032f),
-                       Vec2(right, wallFaceTop + h * 0.032f),
-                       Color4F(0.65f, 0.65f, 0.67f, 0.60f), 2.0f);
-    for (bool rightSide : {false, true})
-    {
-        const Rect deck = castle_world_layout::cornerTowerDeck(Rect(origin, visibleSize), cityTop, rightSide);
-        const Vec2 towerFoot(deck.getMinX(), wallBase - h * 0.025f);
-        const Vec2 towerTop(deck.getMaxX(), deck.getMaxY());
-        _cityArt->drawSolidRect(towerFoot, Vec2(deck.getMaxX(), deck.getMinY()),
-                                Color4F(0.39f, 0.44f, 0.47f, 1.0f));
-        _cityArt->drawSolidRect(deck.origin, towerTop,
-                                Color4F(0.57f, 0.59f, 0.60f, 1.0f));
-        _cityArt->drawRect(towerFoot, towerTop, Color4F(0.24f, 0.31f, 0.35f, 1.0f), 3.0f);
-    }
-    const float gateHalfW = w * 0.085f;
-    const Vec2 gate[] = {
-        Vec2(centerX - gateHalfW, wallBase), Vec2(centerX + gateHalfW, wallBase),
-        Vec2(centerX + gateHalfW, wallFaceTop - h * 0.018f),
-        Vec2(centerX + gateHalfW * 0.70f, wallFaceTop),
-        Vec2(centerX - gateHalfW * 0.70f, wallFaceTop),
-        Vec2(centerX - gateHalfW, wallFaceTop - h * 0.018f),
-    };
-    _cityArt->drawSolidPoly(gate, 6, Color4F(0.23f, 0.27f, 0.28f, 1.0f));
-    _cityArt->drawSolidRect(Vec2(centerX - gateHalfW * 0.8f, wallBase + h * 0.010f),
-                            Vec2(centerX + gateHalfW * 0.8f, wallBase + h * 0.043f),
-                            Color4F(0.47f, 0.35f, 0.25f, 1.0f));
-    _cityArt->drawLine(Vec2(centerX, wallBase + h * 0.010f),
-                       Vec2(centerX, wallBase + h * 0.043f),
-                       Color4F(0.80f, 0.69f, 0.46f, 1.0f), 2.0f);
-    const Vec2 stageCenter(centerX - w * 0.14f, wallBase + h * 0.030f);
-    const float plaqueHalfW = std::min(w * 0.043f, 32.0f);
-    const float plaqueHalfH = std::min(h * 0.016f, 20.0f);
-    _cityArt->drawSolidRect(stageCenter - Vec2(plaqueHalfW, plaqueHalfH),
-                            stageCenter + Vec2(plaqueHalfW, plaqueHalfH),
-                            Color4F(0.24f, 0.30f, 0.32f, 1.0f));
-    _cityArt->drawRect(stageCenter - Vec2(plaqueHalfW, plaqueHalfH),
-                       stageCenter + Vec2(plaqueHalfW, plaqueHalfH),
-                       Color4F(0.77f, 0.69f, 0.48f, 1.0f), 2.5f);
-    for (float dx : {-plaqueHalfW + 7.0f, plaqueHalfW - 7.0f})
-        _cityArt->drawSolidCircle(stageCenter + Vec2(dx, 0.0f), 2.0f, 0.0f, 12,
-                                  Color4F(0.77f, 0.69f, 0.48f, 1.0f));
-    _stageNumber->setPosition(stageCenter);
-    const float parapetY = wallFaceTop -
-                            h * castle_world_layout::INNER_PARAPET_RATIO;
-    const float merlonW = w * 0.040f;
-    for (float x = left; x + merlonW <= right; x += merlonW * 1.7f)
-        _cityArt->drawSolidRect(Vec2(x, parapetY),
-                                Vec2(x + merlonW, wallFaceTop + h * 0.013f),
-                                Color4F(0.66f, 0.68f, 0.69f, 1.0f));
-    _cityArt->drawSolidRect(Vec2(centerX - w * 0.16f, wallFaceTop - h * 0.028f),
-                            Vec2(centerX + w * 0.16f, wallFaceTop + h * 0.017f),
-                            Color4F(0.34f, 0.39f, 0.42f, 1.0f));
-    _cityArt->drawSolidRect(Vec2(centerX - w * 0.16f, wallFaceTop + h * 0.003f),
-                            Vec2(centerX + w * 0.16f, wallFaceTop + h * 0.017f),
-                            Color4F(0.70f, 0.72f, 0.72f, 1.0f));
-    for (float x = centerX - w * 0.15f; x < centerX + w * 0.15f; x += merlonW * 1.5f)
-        _cityArt->drawSolidRect(Vec2(x, wallFaceTop - h * 0.028f),
-                                Vec2(x + merlonW, wallFaceTop - h * 0.007f),
-                                Color4F(0.61f, 0.64f, 0.66f, 1.0f));
-    const float outerMerlonW = 22.0f;
-    const float outerMerlonH = 14.0f;
-    const float outerMerlonGap = 14.0f;
-    for (float x = left; x + outerMerlonW <= right;
-         x += outerMerlonW + outerMerlonGap)
-        _cityArt->drawSolidRect(Vec2(x, cityTop),
-                                Vec2(x + outerMerlonW, cityTop + outerMerlonH),
-                                Color4F(0.62f, 0.62f, 0.67f, 1.0f));
     _wallHitRect = Rect(left, wallBase, w, cityTop - wallBase);
 
     const float buildingW = std::min(w * 0.22f, 165.0f);
@@ -340,29 +256,17 @@ bool ModeHomePanel::handleCityTouch(const Vec2& screenPoint)
     return false;
 }
 
-void ModeHomePanel::open(int campaignStageCount)
+void ModeHomePanel::open()
 {
-    refresh(campaignStageCount);
+    refresh();
     stopAllActions();
     setPosition(Vec2::ZERO);
     setVisible(true);
 }
 
-void ModeHomePanel::setStageNumber(int stage)
-{
-    if (_stageNumber)
-    {
-        const std::string number = std::to_string(std::max(1, stage));
-        _stageNumber->setString(number);
-        _stageNumber->setFontSize(std::min(24.0f, 70.0f / number.size()));
-    }
-}
-
-void ModeHomePanel::refresh(int campaignStageCount)
+void ModeHomePanel::refresh()
 {
     const auto& data = GameData::getInstance();
-    if (_kind == ModeHomeKind::Campaign)
-        setStageNumber(data.nextStage(campaignStageCount));
     const auto& economy = data.economy();
     _wallet->setString(StringUtils::format("金币 %d     水晶 %d", economy.totalCoins(),
                                            economy.totalCrystals()));

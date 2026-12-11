@@ -23,14 +23,13 @@ public:
     bool initWithKind(ModeHomeKind kind);
     static float cityPanDistance(const ax::Size& visibleSize);
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize);
-    void open(int campaignStageCount);
-    void setStageNumber(int stage);
+    void open();
     bool handleCityTouch(const ax::Vec2& screenPoint);
     void setStartCallback(std::function<void()> callback) { _startCallback = std::move(callback); }
     void setWorkshopCallback(std::function<void()> callback) { _workshopCallback = std::move(callback); }
 
 private:
-    void refresh(int campaignStageCount);
+    void refresh();
     void layoutCity(const ax::Vec2& origin, const ax::Size& visibleSize);
 
     ModeHomeKind _kind = ModeHomeKind::Campaign;
@@ -47,7 +46,6 @@ private:
     ax::ui::Button* _workshopButton = nullptr;
     ax::DrawNode* _workshopButtonBg = nullptr;
     ax::DrawNode* _cityArt = nullptr;
-    ax::ui::Text* _stageNumber = nullptr;
     ax::Rect _wallHitRect;
     CityBuildingView* _workshopFacility = nullptr;
     CityBuildingView* _cottage = nullptr;

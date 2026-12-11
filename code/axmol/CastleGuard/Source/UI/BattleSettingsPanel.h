@@ -13,6 +13,7 @@ public:
     void hide();
     bool isVisible() const { return _visible; }
     void setButtonVisible(bool visible);
+    void setHomeName(const char* name);  // “返回××”按钮的去处，由当前玩法档案决定
     bool buttonContains(const ax::Vec2& point) const { return _buttonRect.containsPoint(point); }
     Action actionAt(const ax::Vec2& point) const;
 

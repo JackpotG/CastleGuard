@@ -82,18 +82,14 @@ void CastleDefenseView::init(Node* worldRoot, Node* battleRoot)
     _bolts = Node::create();
     battleRoot->addChild(_bolts, 4);
 }
-void CastleDefenseView::layout(const Rect& field, const Vec2& wall, bool oblique)
+void CastleDefenseView::layout(const Rect& field, const Vec2& wall)
 {
     _field = field;
     _wall = wall;
-    _oblique = oblique;
     drawFacilities();
 }
 float CastleDefenseView::towerScale() const
 {
-    if (!_oblique)
-        return std::clamp(_field.size.width / 720.0f, .72f, 1.2f) * .52f;
-
     const auto deck = castle_world_layout::cornerTowerDeck(_field, _wall.y, false);
     return std::min({1.0f, deck.size.width * .80f / TOWER_FOOTPRINT_WIDTH,
                      deck.size.height * .58f / (CRYSTAL_HEIGHT + CRYSTAL_GLOW_RADIUS)});
@@ -101,15 +97,8 @@ float CastleDefenseView::towerScale() const
 
 Vec2 CastleDefenseView::towerBase(int index) const
 {
-    if (_oblique)
-    {
-        const auto deck = castle_world_layout::cornerTowerDeck(_field, _wall.y, index == 1);
-        return {deck.getMidX(), deck.getMinY() + deck.size.height * .37f};
-    }
-
-    // The side-view keep stands at the left edge. Place towers on either side of it.
-    const float x = index == 0 ? _wall.x - 24 : _wall.x - 88;
-    return {std::max(x, _field.getMinX() + 40 * towerScale()), _wall.y};
+    const auto deck = castle_world_layout::cornerTowerDeck(_field, _wall.y, index == 1);
+    return {deck.getMidX(), deck.getMinY() + deck.size.height * .37f};
 }
 
 SpellPoint CastleDefenseView::towerMuzzle(int index) const
@@ -137,8 +126,8 @@ void CastleDefenseView::drawFacilities()
     if (_lavaWidth > 0)
     {
         const float inset = std::min(4.0f, _lavaWidth * .1f);
-        const Vec2 lo = _oblique ? Vec2(_field.getMinX() + 5, _wall.y + inset) : _wall + Vec2(inset, -8);
-        const Vec2 hi = _oblique ? Vec2(_field.getMaxX() - 5, _wall.y + _lavaWidth) : _wall + Vec2(_lavaWidth, 16);
+        const Vec2 lo(_field.getMinX() + 5, _wall.y + inset);
+        const Vec2 hi(_field.getMaxX() - 5, _wall.y + _lavaWidth);
         const float intensity = std::clamp(_lavaWidth / 120.0f, 0.0f, 1.0f);
         _lava->drawSolidRect(lo, hi, Color4F(.39f + .11f * intensity, .10f + .04f * intensity, .04f, .90f));
         _lava->drawRect(lo, hi, Color4F(.95f, .39f, .08f, 1), 3);

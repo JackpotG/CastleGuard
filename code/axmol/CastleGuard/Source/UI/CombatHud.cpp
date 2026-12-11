@@ -39,14 +39,14 @@ void CombatHud::init(Scene* scene)
     AXLOGI("[CombatCore] health HUD initialized");
 }
 
-void CombatHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique,
+void CombatHud::layout(const Vec2& origin, const Size& visibleSize,
                        const std::array<Rect, 2>& supplyRects)
 {
     const float centerX = origin.x + visibleSize.width * 0.5f;
     const float edge = battle_hud_layout::edge(visibleSize);
     const float wallW = battle_hud_layout::meterWidth(visibleSize);
     const float bossW = std::min(BOSS_BAR_WIDTH, visibleSize.width * 0.68f);
-    const float hudCenterY = origin.y + battle_hud_layout::bandCenter(visibleSize, oblique);
+    const float hudCenterY = origin.y + battle_hud_layout::bandCenter(visibleSize);
     const float wallY = hudCenterY + battle_hud_layout::METER_GAP * 0.5f;
     const float bossY = origin.y + visibleSize.height - 135.0f;
     _wallRect = Rect(origin.x + edge, wallY, wallW, battle_hud_layout::METER_HEIGHT);
@@ -60,7 +60,7 @@ void CombatHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique
                                                      HEALTH_LABEL_OFFSET_Y));
     _bossLabel->setPosition(Vec2(centerX, bossY + 38.0f));
 
-    const float controlDepth = oblique ? castle_world_layout::obliqueWallTop(visibleSize) : 76.0f;
+    const float controlDepth = castle_world_layout::obliqueWallTop(visibleSize);
     _wallMeterRect = Rect(origin.x, origin.y, visibleSize.width, controlDepth);
     _coinRect = supplyRects[0];
     _crystalRect = supplyRects[1];

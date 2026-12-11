@@ -11,7 +11,7 @@ class CastleDefenseView
 {
 public:
     void init(ax::Node* worldRoot, ax::Node* battleRoot);
-    void layout(const ax::Rect& field, const ax::Vec2& wall, bool oblique);
+    void layout(const ax::Rect& field, const ax::Vec2& wall);
     void setFacilities(int towers, float lavaWidth);
     void drawProjectiles(const std::vector<MagicBolt>& bolts);
     void clearProjectiles();
@@ -27,7 +27,6 @@ private:
     std::vector<IconView*> _boltPool;
     ax::Rect _field;
     ax::Vec2 _wall;
-    bool _oblique = true;
     int _towerCount = 0;
     float _lavaWidth = 0;
 };

@@ -14,13 +14,11 @@ inline float edge(const ax::Size& visibleSize)
     return std::min(24.0f, visibleSize.width * 0.045f);
 }
 
-inline float bandCenter(const ax::Size& visibleSize, bool oblique)
+inline float bandCenter(const ax::Size& visibleSize)
 {
-    const float parapetBottom = oblique
-                                    ? castle_world_layout::obliqueWallTop(visibleSize) -
-                                          castle_world_layout::platformDepth(visibleSize) -
-                                          visibleSize.height * castle_world_layout::INNER_PARAPET_RATIO
-                                    : 76.0f;
+    const float parapetBottom = castle_world_layout::obliqueWallTop(visibleSize) -
+                                castle_world_layout::platformDepth(visibleSize) -
+                                visibleSize.height * castle_world_layout::INNER_PARAPET_RATIO;
     return parapetBottom * 0.5f;
 }
 

@@ -17,7 +17,7 @@ class CombatHud
 {
 public:
     void init(ax::Scene* scene);
-    void layout(const ax::Vec2& origin, const ax::Size& visibleSize, bool oblique,
+    void layout(const ax::Vec2& origin, const ax::Size& visibleSize,
                 const std::array<ax::Rect, 2>& supplyRects);
     void refresh(bool visible, int wallHealth, int wallMaximum, const BossHealthSummary& boss);
     bool containsPoint(const ax::Vec2& point, const ax::Rect& manaBar) const;
