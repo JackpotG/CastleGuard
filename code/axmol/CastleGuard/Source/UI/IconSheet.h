@@ -8,7 +8,7 @@
 #include <vector>
 
 // 游戏美术图集：登记全部图标与战斗美术的矢量原稿，并负责载入烘焙结果 Content/atlas/<页名>.{png,plist}。
-// 图集分成几“页”（独立的纹理）：游戏页放战斗与界面美术，主城页放主城地面与建筑。
+// 图集分成几“页”（独立的纹理）：游戏页放战斗与界面美术，主城页放主城地面与建筑，战场页放城墙外的熔岩与荒野装饰。
 // 帧名全局唯一，显示方只用帧名，不关心帧在哪一页。
 // 流程：矢量绘制函数 →（开发版导出器 IconSheetExporter 烘焙）→ PNG + plist → 运行时 IconView 显示精灵。
 // 矢量绘制是唯一的图形来源，位图不手改；改了绘制代码或 progression-icons.json 后要重新导出。
@@ -16,7 +16,8 @@ namespace IconSheet
 {
 inline constexpr int PAGE_GAME = 0;  // game-art：图标、战斗、战斗界面、城墙
 inline constexpr int PAGE_CITY = 1;  // city-art：主城地面与建筑
-inline constexpr int PAGE_COUNT = 2;
+inline constexpr int PAGE_FIELD = 2;  // field-art：城墙外的战场：熔岩带与荒野地面装饰
+inline constexpr int PAGE_COUNT = 3;
 
 struct PageInfo
 {

@@ -190,6 +190,11 @@ const Spec& spec(wall_facility::Kind kind)
     return SPECS[static_cast<int>(kind)];
 }
 
+void drawFlameShape(DrawNode* node, const Vec2& offset)
+{
+    drawFlame(ArtPen(node, offset));
+}
+
 std::vector<IconSheet::Entry> sheetEntries()
 {
     return {

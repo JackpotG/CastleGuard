@@ -4,6 +4,7 @@
 #include "doctest/doctest.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <string>
 
@@ -12,7 +13,11 @@ TEST_SUITE("BattlefieldArt")
     TEST_CASE("ground props and supply crates are registered in the atlas")
     {
         for (const char* frame : {battlefield_art::FRAME_TREE, battlefield_art::FRAME_ROCK, battlefield_art::FRAME_TUFT,
-                                  wall_supply_art::FRAME_COINS, wall_supply_art::FRAME_CRYSTALS})
+                                  battlefield_art::FRAME_DEAD_TREE, battlefield_art::FRAME_DRY_TREE,
+                                  battlefield_art::FRAME_BOULDER, battlefield_art::FRAME_BONES,
+                                  battlefield_art::FRAME_SCORCH, battlefield_art::FRAME_DRY_TUFT,
+                                  battlefield_art::FRAME_WAR_BANNER, wall_supply_art::FRAME_COINS,
+                                  wall_supply_art::FRAME_CRYSTALS})
         {
             INFO(frame);
             const auto* entry = IconSheet::find(frame);
@@ -23,9 +28,28 @@ TEST_SUITE("BattlefieldArt")
         CHECK(IconSheet::find(battlefield_art::FRAME_TREE)->reference == doctest::Approx(battlefield_art::TREE_REFERENCE));
         CHECK(IconSheet::find(battlefield_art::FRAME_ROCK)->reference == doctest::Approx(battlefield_art::ROCK_REFERENCE));
         CHECK(IconSheet::find(battlefield_art::FRAME_TUFT)->reference == doctest::Approx(battlefield_art::TUFT_REFERENCE));
+        CHECK(IconSheet::find(battlefield_art::FRAME_DEAD_TREE)->reference == doctest::Approx(battlefield_art::DEAD_TREE_REFERENCE));
+        CHECK(IconSheet::find(battlefield_art::FRAME_WAR_BANNER)->reference == doctest::Approx(battlefield_art::WAR_BANNER_REFERENCE));
     }
 
-    TEST_CASE("the placement table keeps the original 6 trees, 8 rocks and 9 tufts, all inside the field")
+    TEST_CASE("the old green props stay registered on the game page, the wilderness props live on the field page")
+    {
+        for (const char* frame : {battlefield_art::FRAME_TREE, battlefield_art::FRAME_ROCK, battlefield_art::FRAME_TUFT})
+        {
+            INFO(frame);
+            CHECK(IconSheet::find(frame)->page == IconSheet::PAGE_GAME);
+        }
+        for (const char* frame : {battlefield_art::FRAME_DEAD_TREE, battlefield_art::FRAME_DRY_TREE,
+                                  battlefield_art::FRAME_BOULDER, battlefield_art::FRAME_BONES,
+                                  battlefield_art::FRAME_SCORCH, battlefield_art::FRAME_DRY_TUFT,
+                                  battlefield_art::FRAME_WAR_BANNER})
+        {
+            INFO(frame);
+            CHECK(IconSheet::find(frame)->page == IconSheet::PAGE_FIELD);
+        }
+    }
+
+    TEST_CASE("the wilderness placement table, all inside the field, with no lush green tree or tuft")
     {
         const ax::Vec2 origin(0.0f, 0.0f);
         const ax::Size field(720.0f, 1280.0f);
@@ -41,9 +65,47 @@ TEST_SUITE("BattlefieldArt")
             CHECK(prop.position.y <= origin.y + field.height);
             CHECK(prop.size > 0.0f);
         }
-        CHECK(counts[battlefield_art::FRAME_TREE] == 6);
+        CHECK(counts[battlefield_art::FRAME_SCORCH] == 5);
+        CHECK(counts[battlefield_art::FRAME_BONES] == 3);
+        CHECK(counts[battlefield_art::FRAME_DRY_TUFT] == 9);
+        CHECK(counts[battlefield_art::FRAME_BOULDER] == 3);
+        CHECK(counts[battlefield_art::FRAME_DEAD_TREE] == 4);
+        CHECK(counts[battlefield_art::FRAME_DRY_TREE] == 3);
+        CHECK(counts[battlefield_art::FRAME_WAR_BANNER] == 2);
         CHECK(counts[battlefield_art::FRAME_ROCK] == 8);
-        CHECK(counts[battlefield_art::FRAME_TUFT] == 9);
+        CHECK(counts[battlefield_art::FRAME_TREE] == 0);
+        CHECK(counts[battlefield_art::FRAME_TUFT] == 0);
+    }
+
+    TEST_CASE("props are listed field page first and game page last, so the batch breaks once")
+    {
+        const auto props = battlefield_art::props({0, 0}, {720.0f, 1280.0f}, 270.0f);
+        bool seenGamePage = false;
+        for (const auto& prop : props)
+        {
+            INFO(prop.frame);
+            const bool gamePage = IconSheet::find(prop.frame)->page == IconSheet::PAGE_GAME;
+            if (gamePage) seenGamePage = true;
+            else CHECK_FALSE(seenGamePage);  // 游戏页的帧一旦出现，后面不能再出现战场页的帧
+        }
+        CHECK(seenGamePage);
+    }
+
+    TEST_CASE("no wilderness prop stands on the road, which is at least 0.12 of the width either side of centre near the wall")
+    {
+        const ax::Vec2 origin(0.0f, 0.0f);
+        const ax::Size field(720.0f, 1280.0f);
+        const float wallTop = 270.0f;
+        for (const auto& prop : battlefield_art::props(origin, field, wallTop))
+        {
+            const std::string frame = prop.frame;
+            if (frame == battlefield_art::FRAME_SCORCH || frame == battlefield_art::FRAME_ROCK ||
+                frame == battlefield_art::FRAME_DRY_TUFT || frame == battlefield_art::FRAME_BONES)
+                continue;  // 贴地的小件允许压在路边
+            INFO(frame);
+            // 树、巨石、战旗都立在路外。路在底部是中心两侧 0.14 宽，向远处收窄到 0.065。
+            CHECK(std::abs(prop.position.x - 360.0f) > 720.0f * 0.12f);
+        }
     }
 
     TEST_CASE("prop sizes follow the field width, so a narrower screen gets proportionally smaller props")

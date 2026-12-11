@@ -6,6 +6,7 @@
 #include <vector>
 
 class IconView;
+class LavaView;
 class WallFacilityView;
 
 // 城防的画面：魔法塔（放在城墙设施挂点上）、岩浆带和魔法弹。城防的数值与规则在 CastleDefenseModel。
@@ -21,9 +22,9 @@ public:
     SpellPoint towerMuzzle(int index) const;
 private:
     void placeTowers();
-    void drawLava();
+    void placeLava();
     WallFacilityView* _facilities = nullptr;
-    ax::DrawNode* _lava = nullptr;
+    LavaView* _lava = nullptr;  // 岩浆带：动画由它自己驱动，这里只管摆在哪、多宽
     // 魔法弹：图集精灵池，每帧只更新位置和朝向，用不到的隐藏。
     ax::Node* _bolts = nullptr;
     std::vector<IconView*> _boltPool;

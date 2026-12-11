@@ -33,4 +33,7 @@ struct Spec
 const Spec& spec(wall_facility::Kind kind);
 
 std::vector<IconSheet::Entry> sheetEntries();
+
+// 火焰的矢量原稿（三层叠出明暗，底部在 offset 处）。熔岩带的火舌与火盆用同一份，保证样子一致。
+void drawFlameShape(ax::DrawNode* node, const ax::Vec2& offset);
 }  // namespace wall_facility_art

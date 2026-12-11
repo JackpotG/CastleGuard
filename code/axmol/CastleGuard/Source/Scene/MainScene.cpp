@@ -320,6 +320,8 @@ void MainScene::buildBattlefield()
     // 地形只负责视觉；怪物仍按原战斗坐标移动与排序。
     auto ground = DrawNode::create();
     battlefield_art::drawGround(ground, origin, visibleSize, wallTop);
+    // 远端的雾：出怪的一端阴沉遥远，与明亮的城内拉开差别。并进地面这一个绘制节点，不多占一次绘制。
+    battlefield_art::drawHaze(ground, origin, visibleSize, wallTop);
     _battlefield->addChild(ground, 0);
     auto props = BattlefieldProps::create();
     props->layout(origin, visibleSize, wallTop);

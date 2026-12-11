@@ -7,10 +7,10 @@
 
 using namespace ax;
 
-FlameView* FlameView::create()
+FlameView* FlameView::create(const char* frame)
 {
     auto* view = new FlameView();
-    if (view->init())
+    if (view->init(frame ? frame : wall_facility_art::FRAME_FLAME))
     {
         view->autorelease();
         return view;
@@ -19,11 +19,11 @@ FlameView* FlameView::create()
     return nullptr;
 }
 
-bool FlameView::init()
+bool FlameView::init(const char* frame)
 {
     if (!Node::init()) return false;
     _flame = IconView::create();
-    _flame->show(wall_facility_art::FRAME_FLAME);
+    _flame->show(frame);
     addChild(_flame);
 
     // 摇曳：高度忽高忽低、宽度反向变化，亮度轻微起伏；每簇火的起始时间随机错开，不会整齐划一。

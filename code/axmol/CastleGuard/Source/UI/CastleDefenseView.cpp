@@ -3,6 +3,7 @@
 #include "UI/WallFacilityView.h"
 #include "UI/HudFrames.h"
 #include "UI/IconView.h"
+#include "UI/LavaView.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,7 +31,7 @@ void CastleDefenseView::init(Node* battleRoot, WallFacilityView* facilities)
 {
     // 岩浆画在战场角色之后；魔法塔随城墙设施留在城墙所在的层。
     _facilities = facilities;
-    _lava = DrawNode::create();
+    _lava = LavaView::create();
     battleRoot->addChild(_lava, 1);
     _bolts = Node::create();
     battleRoot->addChild(_bolts, 4);
@@ -40,7 +41,7 @@ void CastleDefenseView::layout(const Rect& field, const Vec2& wall)
 {
     _field = field;
     _wall = wall;
-    drawLava();
+    placeLava();
 }
 
 SpellPoint CastleDefenseView::towerMuzzle(int index) const
@@ -58,7 +59,7 @@ void CastleDefenseView::setFacilities(int towers, float lavaWidth)
     _towerCount = towers;
     _lavaWidth = lavaWidth;
     placeTowers();
-    drawLava();
+    placeLava();
 }
 
 void CastleDefenseView::placeTowers()
@@ -73,21 +74,19 @@ void CastleDefenseView::placeTowers()
     }
 }
 
-void CastleDefenseView::drawLava()
+void CastleDefenseView::placeLava()
 {
-    _lava->clear();
-    if (_lavaWidth > 0)
+    if (_lavaWidth <= 0)
     {
-        const float inset = std::min(4.0f, _lavaWidth * .1f);
-        const Vec2 lo(_field.getMinX() + 5, _wall.y + inset);
-        const Vec2 hi(_field.getMaxX() - 5, _wall.y + _lavaWidth);
-        const float intensity = std::clamp(_lavaWidth / 120.0f, 0.0f, 1.0f);
-        _lava->drawSolidRect(lo, hi, Color4F(.39f + .11f * intensity, .10f + .04f * intensity, .04f, .90f));
-        _lava->drawRect(lo, hi, Color4F(.95f, .39f, .08f, 1), 3);
-        for (float x = lo.x + 14; x < hi.x; x += 26)
-            for (float y = lo.y + 10; y < hi.y; y += 20)
-                _lava->drawSolidCircle(Vec2(x, y), 4, 0, 8, Color4F(1, .61f, .13f, .85f));
+        _lava->setBand(Rect::ZERO);
+        return;
     }
+    // 岩浆带贴着城墙远端的边缘，向外 lavaWidth 个单位，横向铺满战场（两端各缩进 5）。
+    const float inset = std::min(4.0f, _lavaWidth * .1f);
+    const float left = _field.getMinX() + 5;
+    const float right = _field.getMaxX() - 5;
+    const float bottom = _wall.y + inset;
+    _lava->setBand(Rect(left, bottom, right - left, _wall.y + _lavaWidth - bottom));
 }
 
 void CastleDefenseView::clearProjectiles()

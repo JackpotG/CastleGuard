@@ -9,13 +9,14 @@ class IconView;
 class FlameView : public ax::Node
 {
 public:
-    static FlameView* create();
+    // frame 默认是城墙火盆的火焰；熔岩带用自己图集页里的同款火焰，这样和熔岩的其他精灵能连着合批。
+    static FlameView* create(const char* frame = nullptr);
 
     // 火焰整体的大小倍数（1 是设计尺寸）。摇曳在它的基础上进行。
     void setFlameScale(float scale);
 
 private:
-    bool init() override;
+    bool init(const char* frame);
 
     IconView* _flame = nullptr;
 };
