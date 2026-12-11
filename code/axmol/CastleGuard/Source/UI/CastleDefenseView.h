@@ -3,6 +3,10 @@
 #include "Battle/CastleDefenseModel.h"
 #include "axmol.h"
 
+#include <vector>
+
+class IconView;
+
 class CastleDefenseView
 {
 public:
@@ -18,7 +22,9 @@ private:
     float towerScale() const;
     ax::DrawNode* _towers = nullptr;
     ax::DrawNode* _lava = nullptr;
-    ax::DrawNode* _bolts = nullptr;
+    // 魔法弹：图集精灵池，每帧只更新位置和朝向，用不到的隐藏。
+    ax::Node* _bolts = nullptr;
+    std::vector<IconView*> _boltPool;
     ax::Rect _field;
     ax::Vec2 _wall;
     bool _oblique = true;

@@ -54,6 +54,7 @@ class ThreeChoicePanel;
 class ModeSelectPanel;
 class ModeHomePanel;
 class DevelopmentMenuPanel;
+class SupplyCrateView;
 enum class DevelopmentMenuEntry;
 
 // 调试内容开关（CMake 选项 -DCG_DEBUG_TOOLS=ON/OFF 注入）：
@@ -274,7 +275,8 @@ private:
     void resetBattleForRun();
     void prepareEndlessWave(int waveNumber);
     void advanceEndlessWave();
-    ax::DrawNode* _walletArt            = nullptr;
+    SupplyCrateView* _coinCrate         = nullptr;
+    SupplyCrateView* _crystalCrate      = nullptr;
     ax::Label* _coinLabel               = nullptr;
     ax::Label* _crystalLabel            = nullptr;
     CoinPickupAnimator _coinPickups;

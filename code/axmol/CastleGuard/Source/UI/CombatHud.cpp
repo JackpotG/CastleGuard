@@ -1,8 +1,10 @@
 #include "UI/CombatHud.h"
 
 #include "UI/BattleHudLayout.h"
+#include "UI/HudBar.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace ax;
 
@@ -15,7 +17,7 @@ constexpr float HEALTH_LABEL_OFFSET_Y = -1.0f;
 
 void CombatHud::init(Scene* scene)
 {
-    _wallBar = DrawNode::create();
+    _wallBar = HudBar::create({Color4F(0.04f, 0.06f, 0.08f, 0.88f), Color4F(0.80f, 0.86f, 0.90f, 0.95f), 2.0f, 0.0f});
     scene->addChild(_wallBar, 6);
     _wallLabel = Label::createWithSystemFont("", "Arial", 12);
     _wallLabel->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
@@ -24,7 +26,7 @@ void CombatHud::init(Scene* scene)
     _wallLabel->enableOutline(Color4B(0, 0, 0, 220), 1);
     scene->addChild(_wallLabel, 6);
 
-    _bossBar = DrawNode::create();
+    _bossBar = HudBar::create({Color4F(0.05f, 0.03f, 0.06f, 0.92f), Color4F(1.0f, 0.72f, 0.76f, 0.96f), 2.5f, 0.0f});
     scene->addChild(_bossBar, 6);
     _bossLabel = Label::createWithSystemFont("", "Arial", 25);
     _bossLabel->setTextColor(Color4B(255, 222, 224, 255));
@@ -49,6 +51,10 @@ void CombatHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique
     const float bossY = origin.y + visibleSize.height - 135.0f;
     _wallRect = Rect(origin.x + edge, wallY, wallW, battle_hud_layout::METER_HEIGHT);
     _bossRect = Rect(centerX - bossW * 0.5f, bossY, bossW, BOSS_BAR_HEIGHT);
+    _wallBar->setPosition(_wallRect.origin);
+    _wallBar->setBarSize(_wallRect.size);
+    _bossBar->setPosition(_bossRect.origin);
+    _bossBar->setBarSize(_bossRect.size);
     _wallLabel->setDimensions(wallW - 4.0f, battle_hud_layout::METER_HEIGHT - 4.0f);
     _wallLabel->setPosition(Vec2(_wallRect.getMidX(), wallY + battle_hud_layout::METER_HEIGHT * 0.5f +
                                                      HEALTH_LABEL_OFFSET_Y));
@@ -80,13 +86,13 @@ void CombatHud::refresh(bool visible, int wallHealth, int wallMaximum, const Bos
         const Color4F fill = ratio > 0.55f ? Color4F(0.24f, 0.78f, 0.42f, 0.96f)
                              : ratio > 0.25f ? Color4F(0.92f, 0.68f, 0.20f, 0.96f)
                                              : Color4F(0.90f, 0.25f, 0.20f, 0.96f);
-        const Vec2 min = _wallRect.origin;
-        const Vec2 max(min.x + _wallRect.size.width, min.y + _wallRect.size.height);
-        _wallBar->clear();
-        _wallBar->drawSolidRect(min, max, Color4F(0.04f, 0.06f, 0.08f, 0.88f));
-        _wallBar->drawSolidRect(min, Vec2(min.x + _wallRect.size.width * ratio, max.y), fill);
-        _wallBar->drawRect(min, max, Color4F(0.80f, 0.86f, 0.90f, 0.95f), 2.0f);
-        _wallLabel->setString(StringUtils::format("%d / %d", wallHealth, wallMaximum));
+        _wallBar->setFill(ratio, fill);
+        if (wallHealth != _wallHealthShown || wallMaximum != _wallMaximumShown)
+        {
+            _wallLabel->setString(StringUtils::format("%d / %d", wallHealth, wallMaximum));
+            _wallHealthShown = wallHealth;
+            _wallMaximumShown = wallMaximum;
+        }
     }
 
     const bool bossVisible = visible && boss.count > 0 && boss.maximum > 0;
@@ -95,15 +101,18 @@ void CombatHud::refresh(bool visible, int wallHealth, int wallMaximum, const Bos
     if (bossVisible)
     {
         const float ratio = std::clamp(boss.current / boss.maximum, 0.0f, 1.0f);
-        const Vec2 min = _bossRect.origin;
-        const Vec2 max(min.x + _bossRect.size.width, min.y + _bossRect.size.height);
-        _bossBar->clear();
-        _bossBar->drawSolidRect(min, max, Color4F(0.05f, 0.03f, 0.06f, 0.92f));
-        _bossBar->drawSolidRect(min, Vec2(min.x + _bossRect.size.width * ratio, max.y),
-                                Color4F(0.78f, 0.16f, 0.26f, 0.98f));
-        _bossBar->drawRect(min, max, Color4F(1.0f, 0.72f, 0.76f, 0.96f), 2.5f);
-        _bossLabel->setString(
-            boss.count > 1 ? StringUtils::format("BOSS x%d  %.0f / %.0f", boss.count, boss.current, boss.maximum)
-                           : StringUtils::format("BOSS  %.0f / %.0f", boss.current, boss.maximum));
+        _bossBar->setFill(ratio, Color4F(0.78f, 0.16f, 0.26f, 0.98f));
+        // 文字用 %.0f 取整显示，取整后的数字没变就不重排文字。
+        const int current = static_cast<int>(std::nearbyint(boss.current));
+        const int maximum = static_cast<int>(std::nearbyint(boss.maximum));
+        if (boss.count != _bossCountShown || current != _bossCurrentShown || maximum != _bossMaximumShown)
+        {
+            _bossLabel->setString(
+                boss.count > 1 ? StringUtils::format("BOSS x%d  %d / %d", boss.count, current, maximum)
+                               : StringUtils::format("BOSS  %d / %d", current, maximum));
+            _bossCountShown = boss.count;
+            _bossCurrentShown = current;
+            _bossMaximumShown = maximum;
+        }
     }
 }

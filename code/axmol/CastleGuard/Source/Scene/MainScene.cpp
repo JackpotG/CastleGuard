@@ -27,6 +27,7 @@
 
 #include "Battle/BattleFrames.h"
 #include "Scene/BattlefieldArt.h"
+#include "Scene/BattlefieldProps.h"
 #include "UI/BattleHudLayout.h"
 #include "Scene/CastleWorldLayout.h"
 #if CG_DEBUG_TOOLS
@@ -39,6 +40,7 @@
 #include "UI/ThreeChoicePanel.h"
 #include "UI/UpgradePanel.h"
 #include "Scene/WallSupplyArt.h"
+#include "UI/SupplyCrateView.h"
 
 #if CG_DEBUG_TOOLS
 #    include "ImGui/ImGuiPresenter.h"  // 引擎扩展：手感调优面板（正式包剔除）
@@ -375,8 +377,11 @@ void MainScene::buildBattlefield(BattleLayout layout)
 
         // 地形只负责视觉；怪物仍按原战斗坐标移动与排序。
         auto ground = DrawNode::create();
-        battlefield_art::drawExterior(ground, origin, visibleSize, wallTop);
+        battlefield_art::drawGround(ground, origin, visibleSize, wallTop);
         _battlefield->addChild(ground, 0);
+        auto props = BattlefieldProps::create();
+        props->layout(origin, visibleSize, wallTop);
+        _battlefield->addChild(props, 0);
 
 #if CG_DEBUG_TOOLS
         _debugDepthLines = DrawNode::create();
@@ -2383,8 +2388,10 @@ void MainScene::damageWall(int dmg, MonsterInstanceId source, DamageKind kind)
 
 void MainScene::initEconomyUI()
 {
-    _walletArt = DrawNode::create();
-    _worldRoot->addChild(_walletArt, 2);
+    _coinCrate = SupplyCrateView::create(wall_supply_art::Kind::Coins);
+    _worldRoot->addChild(_coinCrate, 2);
+    _crystalCrate = SupplyCrateView::create(wall_supply_art::Kind::Crystals);
+    _worldRoot->addChild(_crystalCrate, 2);
 
     _coinLabel = Label::createWithSystemFont("", "Arial", 14);
     _coinLabel->setAnchorPoint(Vec2(0.5f, 0.5f));
@@ -2518,9 +2525,8 @@ void MainScene::refreshEconomyHUD()
     const auto supplies = _battleLayout == BattleLayout::Oblique25D
                               ? obliqueSupplyRects(origin, visibleSize)
                               : sideSupplyRects(origin, visibleSize);
-    _walletArt->clear();
-    wall_supply_art::drawOpenCrate(_walletArt, supplies[0], wall_supply_art::Kind::Coins);
-    wall_supply_art::drawOpenCrate(_walletArt, supplies[1], wall_supply_art::Kind::Crystals);
+    _coinCrate->layout(supplies[0]);
+    _crystalCrate->layout(supplies[1]);
     _coinLabel->setDimensions(supplies[0].size.width - 18.0f, 12.0f);
     _crystalLabel->setDimensions(supplies[1].size.width - 18.0f, 12.0f);
     _coinLabel->setPosition(Vec2(supplies[0].getMidX(),

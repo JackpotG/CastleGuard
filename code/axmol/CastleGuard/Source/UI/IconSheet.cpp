@@ -1,6 +1,9 @@
 #include "UI/IconSheet.h"
 
 #include "Battle/BattleArt.h"
+#include "Scene/BattlefieldArt.h"
+#include "Scene/WallSupplyArt.h"
+#include "UI/HudArt.h"
 #include "UI/IconArt.h"
 #include "UI/IconFrames.h"
 #include "UI/ProgressionIcons.h"
@@ -73,6 +76,12 @@ std::vector<Entry> build()
 
     // 战斗美术：怪物、状态标记、弓箭、弹丸、特效部件（原稿在 Battle/BattleArt）
     for (auto& entry : BattleArt::sheetEntries()) result.push_back(std::move(entry));
+    // 战斗界面部件：技能按钮、冷却刻度、锁角标、魔法塔的魔法弹（原稿在 UI/HudArt）
+    for (auto& entry : HudArt::sheetEntries()) result.push_back(std::move(entry));
+    // 战场地面装饰：树、石头、草丛（原稿在 Scene/BattlefieldArt）
+    for (auto& entry : battlefield_art::sheetEntries()) result.push_back(std::move(entry));
+    // 城墙边的补给箱（原稿在 Scene/WallSupplyArt）
+    for (auto& entry : wall_supply_art::sheetEntries()) result.push_back(std::move(entry));
     return result;
 }
 }  // namespace

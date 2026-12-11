@@ -4,6 +4,8 @@
 
 #include <array>
 
+class HudBar;
+
 struct BossHealthSummary
 {
     int count = 0;
@@ -22,10 +24,15 @@ public:
     const ax::Rect& wallMeterRect() const { return _wallMeterRect; }
 
 private:
-    ax::DrawNode* _wallBar = nullptr;
+    HudBar* _wallBar = nullptr;
     ax::Label* _wallLabel = nullptr;
-    ax::DrawNode* _bossBar = nullptr;
+    int _wallHealthShown = -1;
+    int _wallMaximumShown = -1;
+    HudBar* _bossBar = nullptr;
     ax::Label* _bossLabel = nullptr;
+    int _bossCountShown = -1;
+    int _bossCurrentShown = -1;
+    int _bossMaximumShown = -1;
     ax::Rect _wallRect;
     ax::Rect _bossRect;
     ax::Rect _coinRect;

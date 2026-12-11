@@ -1,7 +1,10 @@
 #include "UI/CastleDefenseView.h"
 #include "Scene/CastleWorldLayout.h"
+#include "UI/HudFrames.h"
+#include "UI/IconView.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace ax;
 
@@ -76,7 +79,7 @@ void CastleDefenseView::init(Node* worldRoot, Node* battleRoot)
     worldRoot->addChild(_towers, 2);
     _lava = DrawNode::create();
     battleRoot->addChild(_lava, 1);
-    _bolts = DrawNode::create();
+    _bolts = Node::create();
     battleRoot->addChild(_bolts, 4);
 }
 void CastleDefenseView::layout(const Rect& field, const Vec2& wall, bool oblique)
@@ -147,18 +150,31 @@ void CastleDefenseView::drawFacilities()
 
 void CastleDefenseView::clearProjectiles()
 {
-    _bolts->clear();
+    for (auto* bolt : _boltPool)
+        bolt->setVisible(false);
 }
 
 void CastleDefenseView::drawProjectiles(const std::vector<MagicBolt>& bolts)
 {
-    clearProjectiles();
-    for (const auto& bolt : bolts)
+    while (_boltPool.size() < bolts.size())
     {
-        const Vec2 head(bolt.position.x, bolt.position.y);
-        const Vec2 trail = head - Vec2(bolt.direction.x, bolt.direction.y) * 17;
-        _bolts->drawSegment(trail, head, 4.0f, Color4F(.53f, .42f, 1, .42f));
-        _bolts->drawSolidCircle(head, 5, 0, 12, Color4F(.48f, .83f, 1, 1));
-        _bolts->drawSolidCircle(head, 2.5f, 0, 12, Color4F(.94f, .98f, 1, 1));
+        auto* view = IconView::create();
+        view->show(HudFrames::MAGIC_BOLT);
+        _bolts->addChild(view);
+        _boltPool.push_back(view);
+    }
+    for (size_t index = 0; index < _boltPool.size(); ++index)
+    {
+        auto* view = _boltPool[index];
+        if (index >= bolts.size())
+        {
+            view->setVisible(false);
+            continue;
+        }
+        const auto& bolt = bolts[index];
+        view->setVisible(true);
+        view->setPosition(Vec2(bolt.position.x, bolt.position.y));
+        // 弹图朝 +x、拖尾朝 -x；Axmol 的旋转角顺时针为正，所以取飞行方向角的相反数。
+        view->setRotation(-std::atan2(bolt.direction.y, bolt.direction.x) * (180.0f / 3.14159265f));
     }
 }

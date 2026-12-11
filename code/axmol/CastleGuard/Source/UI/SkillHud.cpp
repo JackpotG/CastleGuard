@@ -1,9 +1,13 @@
 #include "UI/SkillHud.h"
 
+#include "Battle/BattleArt.h"
 #include "UI/BattleHudLayout.h"
+#include "UI/HudBar.h"
+#include "UI/HudFrames.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 #include "UI/ProgressionIcons.h"
+#include "UI/SkillButtonView.h"
 #include "Progression/GameData.h"
 
 #include <cmath>
@@ -13,62 +17,40 @@ using namespace ax;
 
 namespace
 {
-constexpr float SKILL_BTN_SIZE = 52.0f;
+constexpr float SKILL_BTN_SIZE = SkillButtonView::SIZE;
+
+// 圆环帧是白色烘焙、不着色的帧：颜色靠节点着色传给精灵，透明度走 show 的 tint。
+void showRing(IconView* view, float radius, const Color4F& color)
+{
+    view->show(BattleArt::ringFrameFor(radius), radius, Color4F(1.0f, 1.0f, 1.0f, color.a));
+    view->setColor(Color3B(static_cast<uint8_t>(color.r * 255.0f + 0.5f),
+                           static_cast<uint8_t>(color.g * 255.0f + 0.5f),
+                           static_cast<uint8_t>(color.b * 255.0f + 0.5f)));
 }
+}  // namespace
 
 void SkillHud::init(Node* uiRoot, Node* battleRoot)
 {
-    const float s = SKILL_BTN_SIZE;
+    // 每个技能一种符文色：烈焰橙、寒霜蓝、岩土金、雷电黄。
     const Color4F runeColors[] = {
         Color4F(0.93f, 0.47f, 0.22f, 1.0f), Color4F(0.42f, 0.78f, 0.95f, 1.0f),
         Color4F(0.86f, 0.73f, 0.35f, 1.0f), Color4F(0.92f, 0.84f, 0.32f, 1.0f),
     };
     for (int i = 0; i < SkillResources::COUNT; ++i)
     {
-        auto btn = Node::create();
-        auto bg  = DrawNode::create();
-        const Vec2 c(s * 0.5f, s * 0.5f);
-        const Color4F rune = runeColors[i];
-        bg->drawSolidCircle(c, s * 0.45f, 0.0f, 28,
-                             Color4F(0.13f, 0.19f, 0.21f, 0.86f));
-        bg->drawCircle(c, s * 0.44f, 0.0f, 28, false, rune, 2.5f);
-        bg->drawCircle(c, s * 0.33f, 0.0f, 28, false,
-                       Color4F(rune.r, rune.g, rune.b, 0.45f), 1.0f);
-        for (int mark = 0; mark < 8; ++mark)
-        {
-            const float angle = mark * 0.785398f;
-            const Vec2 dir(cosf(angle), sinf(angle));
-            bg->drawLine(c + dir * (s * 0.36f), c + dir * (s * 0.42f), rune, 2.0f);
-        }
-        auto* glyph = IconView::create();
-        glyph->setPosition(c);
-        _glyphs[i] = glyph;
+        auto* button = SkillButtonView::create(runeColors[i]);
         const auto& skill = GameData::getInstance().skillDefinition(static_cast<SkillId>(i));
-        glyph->show(IconFrames::progression(ProgressionIcons::resolve(skill.icon, skill.key, "")), s * .32f);
-        btn->addChild(glyph, 1);
-        btn->addChild(bg, 0);
-
-        // 阵纹的锁定和冷却状态每帧重画。
-        auto shade = DrawNode::create();
-        btn->addChild(shade, 2);
-        _cooldownShades[i] = shade;
-
-        // 冷却剩余秒数（居中，冷却时才显示）
-        auto cdLabel = Label::createWithSystemFont("", "Arial", 22);
-        cdLabel->setPosition(Vec2(s * 0.5f, s * 0.5f));
-        btn->addChild(cdLabel, 3);
-        _cooldownLabels[i] = cdLabel;
-
-        uiRoot->addChild(btn, 6);
-        _buttons[i] = btn;
+        button->setGlyph(IconFrames::progression(ProgressionIcons::resolve(skill.icon, skill.key, "")));
+        uiRoot->addChild(button, 6);
+        _buttons[i] = button;
     }
 
-    // 蓝条：DrawNode 每帧重画（两条矩形，开销可忽略）
-    _manaBar = DrawNode::create();
+    // 蓝条：纯色精灵方块，只在法力变化时才改。
+    _manaBar = HudBar::create({Color4F(0.08f, 0.08f, 0.12f, 0.8f), Color4F(1.0f, 1.0f, 1.0f, 0.6f), 1.0f, 2.0f});
     uiRoot->addChild(_manaBar, 5);
 
     _manaText = Label::createWithSystemFont("", "Arial", 12);
-    _manaBar->addChild(_manaText);
+    _manaBar->addChild(_manaText, 3);  // 压在条的方块之上
 
     // 瞄准/报错提示：屏幕中部，平时隐藏
     _hint = Label::createWithSystemFont("", "Arial", 26);
@@ -77,8 +59,16 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
     uiRoot->addChild(_hint, 5);
 
     // 瞄准范围指示圈：瞄准时跟随手指（拖动）/鼠标（悬停），抬起或点击战场时释放
-    _indicator = DrawNode::create();
+    _indicator = Node::create();
     _indicator->setVisible(false);
+    _indicatorFill = IconView::create();
+    _indicatorRing = IconView::create();
+    _indicatorDirect = IconView::create();
+    _indicatorDot = IconView::create();
+    _indicator->addChild(_indicatorFill, 0);
+    _indicator->addChild(_indicatorRing, 1);
+    _indicator->addChild(_indicatorDirect, 2);
+    _indicator->addChild(_indicatorDot, 3);
     battleRoot->addChild(_indicator, 4);  // 战场瞄准指示随世界移动
 }
 
@@ -88,9 +78,9 @@ void SkillHud::configure(const std::vector<std::string>& iconKeys)
     for (int i = 0; i < SkillResources::COUNT; ++i)
     {
         if (i < _count && !iconKeys[i].empty())
-            _glyphs[i]->show(IconFrames::progression(ProgressionIcons::resolve("", iconKeys[i], "")), SKILL_BTN_SIZE * .32f);
+            _buttons[i]->setGlyph(IconFrames::progression(ProgressionIcons::resolve("", iconKeys[i], "")));
         else
-            _glyphs[i]->setVisible(false);
+            _buttons[i]->setGlyph("");
         _buttons[i]->setVisible(_controlsVisible && i < _count);
     }
 }
@@ -123,6 +113,7 @@ void SkillHud::layout(const Vec2& origin, const Size& visibleSize, bool oblique)
                             hudCenterY - battle_hud_layout::METER_GAP * 0.5f - battle_hud_layout::METER_HEIGHT,
                             meterW, battle_hud_layout::METER_HEIGHT);
         _manaBar->setPosition(_manaBarRect.origin);
+        _manaBar->setBarSize(_manaBarRect.size);
         _manaText->setPosition(Vec2(meterW * .5f, battle_hud_layout::METER_HEIGHT * .5f));
     }
     if (_hint)
@@ -136,67 +127,29 @@ void SkillHud::refresh(const SkillResources& resources, int aimingSkill,
 {
     if (_manaBar)
     {
-        _manaText->setString(StringUtils::format("%.0f / %.0f", resources.mana(), resources.maximumMana()));
-        const float barW = _manaBarRect.size.width;
-        _manaBar->clear();
-        const float barH = _manaBarRect.size.height;
-        _manaBar->drawSolidRect(Vec2::ZERO, Vec2(barW, barH), Color4F(0.08f, 0.08f, 0.12f, 0.8f));
-        _manaBar->drawSolidRect(Vec2(2, 2),
-                                Vec2(2.0f + (barW - 4.0f) * resources.manaFraction(), barH - 2.0f),
-                                Color4F(0.25f, 0.55f, 1.0f, 0.95f));
-        _manaBar->drawRect(Vec2::ZERO, Vec2(barW, barH), Color4F(1, 1, 1, 0.6f));
+        // 文字和条都只在数值变化时才动；%.0f 的取整规则是“四舍六入五成双”，用 nearbyint 保持一致。
+        const int mana = static_cast<int>(std::nearbyint(resources.mana()));
+        const int maximum = static_cast<int>(std::nearbyint(resources.maximumMana()));
+        if (mana != _manaShown || maximum != _manaMaximumShown)
+        {
+            _manaText->setString(StringUtils::format("%d / %d", mana, maximum));
+            _manaShown = mana;
+            _manaMaximumShown = maximum;
+        }
+        _manaBar->setFill(resources.manaFraction(), Color4F(0.25f, 0.55f, 1.0f, 0.95f));
     }
     for (int i = 0; i < SkillResources::COUNT; ++i)
     {
-        if (!_cooldownShades[i])
+        if (!_buttons[i])
         {
             continue;
         }
-        _cooldownShades[i]->clear();
-        const bool unlocked = isUnlocked(i);
-        if (!unlocked)
-        {
-            const Vec2 c(SKILL_BTN_SIZE * 0.5f, SKILL_BTN_SIZE * 0.5f);
-            _cooldownShades[i]->drawSolidCircle(c, SKILL_BTN_SIZE * 0.44f, 0.0f, 28,
-                                               Color4F(0.0f, 0.0f, 0.0f, 0.30f));
-            const Color4F lock(0.82f, 0.86f, 0.83f, 1.0f);
-            const Vec2 badge = c + Vec2(16.0f, -15.0f);
-            _cooldownShades[i]->drawSolidCircle(badge, 10.0f, 0.0f, 20,
-                                               Color4F(0.13f, 0.19f, 0.21f, 0.95f));
-            _cooldownShades[i]->drawLine(badge + Vec2(-4.0f, 0.0f),
-                                        badge + Vec2(-4.0f, 5.0f), lock, 2.0f);
-            _cooldownShades[i]->drawLine(badge + Vec2(-4.0f, 5.0f),
-                                        badge + Vec2(4.0f, 5.0f), lock, 2.0f);
-            _cooldownShades[i]->drawLine(badge + Vec2(4.0f, 5.0f),
-                                        badge + Vec2(4.0f, 0.0f), lock, 2.0f);
-            _cooldownShades[i]->drawSolidRect(badge + Vec2(-6.0f, -7.0f),
-                                             badge + Vec2(6.0f, 0.0f), lock);
-            _cooldownShades[i]->drawSolidCircle(badge + Vec2(0.0f, -4.0f), 1.0f, 0.0f, 8,
-                                               Color4F(0.17f, 0.22f, 0.23f, 1.0f));
-            _cooldownLabels[i]->setString("");
-        }
+        if (!isUnlocked(i))
+            _buttons[i]->showLocked();
         else if (resources.cooldownRemaining(i) > 0.0f)
-        {
-            const Vec2 c(SKILL_BTN_SIZE * 0.5f, SKILL_BTN_SIZE * 0.5f);
-            _cooldownShades[i]->drawSolidCircle(c, SKILL_BTN_SIZE * 0.44f, 0.0f, 28,
-                                               Color4F(0.0f, 0.0f, 0.0f, 0.60f));
-            const int marks = static_cast<int>(24.0f * resources.cooldownRemaining(i) /
-                                               resources.cooldownDuration(i));
-            for (int mark = 0; mark < marks; ++mark)
-            {
-                const float angle = 1.570796f - mark * 0.261799f;
-                const Vec2 dir(cosf(angle), sinf(angle));
-                _cooldownShades[i]->drawLine(c + dir * (SKILL_BTN_SIZE * 0.39f),
-                                            c + dir * (SKILL_BTN_SIZE * 0.46f),
-                                            Color4F(0.88f, 0.90f, 0.85f, 0.95f), 2.0f);
-            }
-            _cooldownLabels[i]->setString(StringUtils::format(
-                "%d", static_cast<int>(resources.cooldownRemaining(i)) + 1));
-        }
+            _buttons[i]->showCooldown(resources.cooldownRemaining(i), resources.cooldownDuration(i));
         else
-        {
-            _cooldownLabels[i]->setString("");
-        }
+            _buttons[i]->showReady();
         // 瞄准中的按钮放大一点 = 选中态（零贴图的按钮高亮方案）
         _buttons[i]->setScale(i == aimingSkill ? 1.15f : 1.0f);
     }
@@ -252,16 +205,13 @@ void SkillHud::showIndicator(int skill, const Vec2& position, float radius, floa
     case 3: color = Color4F(1.00f, 0.90f, 0.20f, 1.0f); break;
     default: color = Color4F(0.92f, 0.80f, 0.35f, 1.0f); break;
     }
-    _indicator->clear();
-    _indicator->drawSolidCircle(Vec2::ZERO, radius, 0.0f, 32,
-                                Color4F(color.r, color.g, color.b, 0.15f));
-    _indicator->drawCircle(Vec2::ZERO, radius, 0.0f, 40, false,
-                           Color4F(color.r, color.g, color.b, 0.9f), 3.0f);
+    _indicatorFill->show(HudFrames::DISC, radius, Color4F(color.r, color.g, color.b, 0.15f));
+    showRing(_indicatorRing, radius, Color4F(color.r, color.g, color.b, 0.9f));
     if (directRadius > 0.0f)
-        _indicator->drawCircle(Vec2::ZERO, directRadius, 0.0f, 24, false,
-                               Color4F(color.r, color.g, color.b, 0.95f), 2.0f);
-    _indicator->drawSolidCircle(Vec2::ZERO, 4.0f, 0.0f, 10,
-                                Color4F(color.r, color.g, color.b, 0.9f));
+        showRing(_indicatorDirect, directRadius, Color4F(color.r, color.g, color.b, 0.95f));
+    else
+        _indicatorDirect->setVisible(false);
+    _indicatorDot->show(HudFrames::DISC, 4.0f, Color4F(color.r, color.g, color.b, 0.9f));
     _indicator->setPosition(position);
     _indicator->setVisible(true);
 }

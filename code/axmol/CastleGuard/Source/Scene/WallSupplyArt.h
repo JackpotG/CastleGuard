@@ -1,6 +1,9 @@
 #pragma once
 
+#include "UI/IconSheet.h"
 #include "axmol.h"
+
+#include <vector>
 
 namespace wall_supply_art
 {
@@ -9,6 +12,17 @@ enum class Kind
     Coins,
     Crystals,
 };
+
+// 补给箱的矢量原稿是唯一图形来源：开发版导出器把它烘焙进图集，运行时由 SupplyCrateView 显示精灵。
+inline constexpr const char* FRAME_COINS = "crate/coins";
+inline constexpr const char* FRAME_CRYSTALS = "crate/crystals";
+inline const char* frameFor(Kind kind) { return kind == Kind::Coins ? FRAME_COINS : FRAME_CRYSTALS; }
+// 烘焙时按这个设计尺寸的矩形、以原点为中心绘制；运行时再把精灵拉伸到实际矩形。
+inline constexpr float DESIGN_WIDTH = 88.0f;
+inline constexpr float DESIGN_HEIGHT = 34.0f;
+
+// 登记进图集的补给箱帧。IconSheet 在构建登记表时调用。
+std::vector<IconSheet::Entry> sheetEntries();
 
 inline void drawOpenCrate(ax::DrawNode* art, const ax::Rect& bounds, Kind kind)
 {

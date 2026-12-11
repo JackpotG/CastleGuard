@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
+class HudBar;
 class IconView;
+class SkillButtonView;
 
 // Owns combat skill controls and their presentation; gameplay state stays with its owners.
 class SkillHud
@@ -31,15 +33,19 @@ public:
 private:
     int _count = SkillResources::COUNT;
     bool _controlsVisible = true;
-    IconView* _glyphs[SkillResources::COUNT]{};
     ax::Label* _manaText = nullptr;
-    ax::Node* _buttons[SkillResources::COUNT] = {nullptr};
+    SkillButtonView* _buttons[SkillResources::COUNT] = {nullptr};
     ax::Rect _buttonRects[SkillResources::COUNT];
-    ax::DrawNode* _cooldownShades[SkillResources::COUNT] = {nullptr};
-    ax::Label* _cooldownLabels[SkillResources::COUNT] = {nullptr};
-    ax::DrawNode* _manaBar = nullptr;
+    HudBar* _manaBar = nullptr;
     ax::Rect _manaBarRect;
+    int _manaShown = -1;
+    int _manaMaximumShown = -1;
     ax::Label* _hint = nullptr;
     float _hintTimer = 0.0f;
-    ax::DrawNode* _indicator = nullptr;
+    // 瞄准范围指示圈：填充圆盘、外圈、可选的直击圈和中心点，全是图集精灵。
+    ax::Node* _indicator = nullptr;
+    IconView* _indicatorFill = nullptr;
+    IconView* _indicatorRing = nullptr;
+    IconView* _indicatorDirect = nullptr;
+    IconView* _indicatorDot = nullptr;
 };
