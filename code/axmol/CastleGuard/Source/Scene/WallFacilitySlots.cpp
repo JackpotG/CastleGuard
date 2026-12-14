@@ -77,6 +77,16 @@ std::array<Placement, 4> defaultDressing()
              {Slot::ParapetRight, Kind::Banner}}};
 }
 
+std::array<Placement, SLOT_COUNT> showcase()
+{
+    return {{{Slot::TowerLeft, Kind::RuneTower},
+             {Slot::TowerRight, Kind::RuneTowerReinforced},
+             {Slot::WalkLeft, Kind::Ballista},
+             {Slot::WalkRight, Kind::Cauldron},
+             {Slot::ParapetLeft, Kind::Brazier},
+             {Slot::ParapetRight, Kind::Banner}}};
+}
+
 Rect box(Slot slot, const Rect& viewport, float wallTop)
 {
     const float depth = castle_world_layout::platformDepth(viewport.size);

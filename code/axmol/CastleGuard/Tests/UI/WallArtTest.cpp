@@ -63,6 +63,25 @@ TEST_SUITE("CastleWallArt")
         CHECK(tileCount(720.0f) == 6);
     }
 
+    TEST_CASE("the level plaque hangs outside the left gate torch and clear of the corner tower on every screen shape")
+    {
+        const struct { float width, height; } screens[] = {{360, 1280}, {540, 960}, {720, 1280}, {1100, 1280}, {1280, 720}};
+        for (const auto& screen : screens)
+        {
+            INFO(screen.width << "x" << screen.height);
+            const float unit = screen.width / castle_wall_art::REF_WIDTH;
+            const float half = castle_wall_art::PLAQUE_WIDTH * castle_wall_art::plaqueScale(screen.width, screen.height) * 0.5f;
+            const float offset = castle_wall_art::plaqueOffsetX(screen.width, screen.height);
+            // 铭牌右缘（靠门的一侧）在火把左缘之外，不压住火把。
+            const float torchOuterEdge = (castle_wall_art::TORCH_OFFSET_X + castle_wall_art::TORCH_HALF_WIDTH) * unit;
+            CHECK(offset - half >= torchOuterEdge);
+            // 铭牌左缘（靠外的一侧）不碰角塔：角塔内缘离中线 0.245 倍屏宽。
+            const float towerInnerEdge = screen.width * (0.5f - castle_world_layout::TOWER_INSET_RATIO -
+                                                         castle_world_layout::TOWER_WIDTH_RATIO);
+            CHECK(offset + half < towerInnerEdge);
+        }
+    }
+
     TEST_CASE("the nominal piece sizes match the layout ratios the old vector wall used")
     {
         using namespace castle_wall_art;
@@ -211,6 +230,21 @@ TEST_SUITE("WallFacilitySlots")
             CHECK(used.insert(static_cast<int>(placement.slot)).second);
         }
         CHECK(used.size() == 4);
+    }
+
+    TEST_CASE("the showcase puts every facility kind on its own slot, and every slot is used once")
+    {
+        std::set<int> slots, kinds;
+        for (const auto& placement : wall_facility::showcase())
+        {
+            CHECK(wall_facility::allows(placement.slot, placement.kind));
+            CHECK(placement.kind != Kind::None);
+            CHECK(slots.insert(static_cast<int>(placement.slot)).second);
+            CHECK(kinds.insert(static_cast<int>(placement.kind)).second);
+        }
+        CHECK(static_cast<int>(slots.size()) == wall_facility::SLOT_COUNT);
+        // 除“空”以外的每一种设施都出场，以后新增设施却忘了加进展台会在这里报错。
+        CHECK(static_cast<int>(kinds.size()) == wall_facility::KIND_COUNT - 1);
     }
 
     TEST_CASE("kind and slot tables line up with their enums")

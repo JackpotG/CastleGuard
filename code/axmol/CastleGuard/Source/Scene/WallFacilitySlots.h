@@ -75,6 +75,10 @@ struct Placement
 };
 std::array<Placement, 4> defaultDressing();
 
+// 展台：每种设施各摆一件，六个挂点全部用上，用来一次看遍所有设施的样式。
+// 两座塔台各放一种魔法塔（普通款在左、加固款在右），所以它不是任何一种真实的成长状态。
+std::array<Placement, SLOT_COUNT> showcase();
+
 // 挂点的可用范围（决定设施缩放）与底座中心（设施的“脚”落在这里）。
 ax::Rect box(Slot slot, const ax::Rect& viewport, float wallTop);
 ax::Vec2 anchor(Slot slot, const ax::Rect& viewport, float wallTop);

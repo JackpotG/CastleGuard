@@ -192,6 +192,9 @@ bool MainScene::init()
     for (const auto& dressing : wall_facility::defaultDressing())
         _wallFacilities->place(dressing.slot, dressing.kind);
     _castleDefenseView.init(_battleRoot, _wallFacilities);
+#if CG_DEBUG_TOOLS
+    _showcase.bind(_wallFacilities, &_castleDefenseView);
+#endif
     initEconomyUI();
     // 三种玩法共用的城墙：放在主城面板之后，画在它上面；战斗时主城面板隐藏，城墙仍在。
     _castleWall = CastleWallView::create();
@@ -567,6 +570,11 @@ void MainScene::onImGuiDraw()
             drawDevelopmentControlTab();
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("展台"))
+        {
+            _showcase.draw();
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("实时调参"))
         {
             drawTuningTab();
@@ -607,33 +615,6 @@ void MainScene::drawDevelopmentControlTab()
     ImGui::EndDisabled();
     if (ImGui::Checkbox("出怪线", &_showSpawnLine) && _debugSpawnLine)
         _debugSpawnLine->setVisible(_showSpawnLine);
-
-    ImGui::SeparatorText("城墙设施");
-    // 每个挂点放一件设施，只有外观；魔法塔由城防成长决定（有战斗效果），所以它占着的塔台不能在这里改。
-    for (int i = 0; i < wall_facility::SLOT_COUNT; ++i)
-    {
-        const auto slot = wall_facility::slotAt(i);
-        const auto current = _wallFacilities->kindAt(slot);
-        const bool runeTower = current == wall_facility::Kind::RuneTower ||
-                               current == wall_facility::Kind::RuneTowerReinforced;
-        ImGui::PushID(i);
-        ImGui::BeginDisabled(runeTower);
-        if (ImGui::BeginCombo(wall_facility::info(slot).name, wall_facility::info(current).name))
-        {
-            for (int k = 0; k < wall_facility::KIND_COUNT; ++k)
-            {
-                const auto kind = wall_facility::kindAt(k);
-                const bool isTowerKind = kind == wall_facility::Kind::RuneTower ||
-                                         kind == wall_facility::Kind::RuneTowerReinforced;
-                if (isTowerKind || !wall_facility::allows(slot, kind)) continue;
-                if (ImGui::Selectable(wall_facility::info(kind).name, kind == current))
-                    _wallFacilities->place(slot, kind);
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::EndDisabled();
-        ImGui::PopID();
-    }
 
     ImGui::SeparatorText("本局控制");
     ImGui::EndDisabled();

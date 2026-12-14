@@ -4,6 +4,7 @@
 #include "UI/IconSheet.h"
 #include "axmol.h"
 
+#include <algorithm>
 #include <vector>
 
 // 城墙的美术：墙面、步道、墙垛、角塔、门楼、城门、铭牌、弓座。
@@ -47,6 +48,21 @@ inline constexpr float PLAQUE_WIDTH = 64.0f;
 inline constexpr float PLAQUE_HEIGHT = 40.0f;
 inline constexpr float TORCH_OFFSET_X = 82.0f;            // 城门两侧火把离门中线的距离
 inline constexpr float TORCH_HEIGHT_ABOVE_BASE = 42.0f;   // 火把杯口离墙脚的高度
+inline constexpr float TORCH_HALF_WIDTH = 12.0f;          // 火把托架与火焰的半宽
+inline constexpr float PLAQUE_TORCH_GAP = 6.0f;           // 铭牌与火把之间留的空隙
+
+// 铭牌的缩放：宽度取屏宽的 8.6%、高度取屏高的 3.2% 两者中较小的比例，最大 1 倍。
+inline float plaqueScale(float width, float height)
+{
+    return std::min({1.0f, width * 0.086f / PLAQUE_WIDTH, height * 0.032f / PLAQUE_HEIGHT});
+}
+
+// 铭牌中心在城门中线左侧多远：挂在左边火把的外侧，不压住火把。
+inline float plaqueOffsetX(float width, float height)
+{
+    const float unit = width / REF_WIDTH;
+    return (TORCH_OFFSET_X + TORCH_HALF_WIDTH + PLAQUE_TORCH_GAP) * unit + PLAQUE_WIDTH * plaqueScale(width, height) * 0.5f;
+}
 
 // 铺满宽度 width 需要的砖带块数，以及每块的实际宽度。
 int tileCount(float width);

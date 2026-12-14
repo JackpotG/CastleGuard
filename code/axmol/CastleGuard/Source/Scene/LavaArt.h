@@ -14,17 +14,30 @@ namespace lava_art
 inline constexpr const char* FRAME_FLOW[3] = {"lava/flow-a", "lava/flow-b", "lava/flow-c"};
 // 浮渣：暗红色的硬壳碎块，边缘透出岩浆的亮光，名义宽度约 52 / 68 / 36。
 inline constexpr const char* FRAME_CRUST[3] = {"lava/crust-a", "lava/crust-b", "lava/crust-c"};
-// 岸石：熔岩带外沿的玄武岩，朝岩浆的一侧有暖光。
+// 碎岩：前沿外零星散落的冷却玄武岩，朝岩浆的一侧有暖光。
 inline constexpr const char* FRAME_ROCK[3] = {"lava/rock-a", "lava/rock-b", "lava/rock-c"};
 inline constexpr const char* FRAME_BUBBLE = "lava/bubble";  // 气泡，半径约 10
 inline constexpr const char* FRAME_POP = "lava/pop";        // 气泡破裂：圆环加四溅的火滴
 inline constexpr const char* FRAME_EMBER = "lava/ember";    // 火星
-inline constexpr const char* FRAME_FLAME = "lava/flame";    // 岸边的火舌：与城墙火盆同一份原稿，登记在战场页以便合批
+inline constexpr const char* FRAME_FLAME = "lava/flame";    // 火舌：与城墙火盆同一份原稿，登记在战场页。熔岩前沿现在不放火舌（看上去像插在地上），帧保留登记以便复用
 inline constexpr const char* FRAME_GLOW = "lava/glow";      // 白色柔光圆，运行时着色，用来烘托岩浆的热光
 inline constexpr float GLOW_REFERENCE = 48.0f;
 
-// 岩浆面（静态）：暗色岩壳、竖向渐变的岩浆、横向略有明暗。原点在熔岩带左下角。
-// 它是一个 DrawNode 里的一小组渐变四边形，不随时间变化，不占每帧开销。
+// 熔岩池和战场地面是持平的：它是地面上裂开的一道口子，岩浆从裂缝里涌出来、向外淌，没有高出地面的岸壁
+// （怪物走过时脚下就是地面，不会像站在一堵墙前面）。远处的一边是凹凸不齐的熔岩前沿，一道暗色的冷却壳，
+// 再往外是从前沿伸进地面的发光裂缝；近墙的一边藏在城墙脚下。
+//
+// 带的名义高度 height 就是熔岩宽度（伤害范围）。远边的前沿在名义高度上下起伏，
+// 起伏范围是 [height - edgeDip, height + edgeBulge]：往里凹进的最大深度与往外淌出的最大长度。
+float edgeDip(float bandHeight);
+float edgeBulge(float bandHeight);
+// 前沿在横向位置 x 的高度（相对带的左下角）。连续、有界、同样的输入总是同样的输出。
+float edgeHeight(float x, float bandHeight);
+// 动画元素（流纹、浮渣、气泡）可以活动的高度：前沿凹得最深处以下，这样它们永远不会跑到熔岩之外。
+float flowHeight(float bandHeight);
+
+// 岩浆面与前沿（静态）：竖向渐变的岩浆、横向略有明暗，前沿一圈发亮的熔融边、一道很薄的冷却壳，以及从熔岩边向战场渗透的龟裂缝（蜂窝状、越远越细越稀，缝间露出地面）。
+// 一个 DrawNode 里的渐变四边形和线段，不随时间变化，不占每帧开销。原点在熔岩带左下角。
 void drawBody(ax::DrawNode* node, float width, float height);
 
 // 登记进图集的熔岩帧。IconSheet 在构建登记表时调用。

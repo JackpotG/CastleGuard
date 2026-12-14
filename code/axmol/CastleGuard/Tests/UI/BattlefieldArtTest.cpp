@@ -1,4 +1,5 @@
 #include "Scene/BattlefieldArt.h"
+#include "Scene/GroundDepth.h"
 #include "Scene/WallSupplyArt.h"
 #include "UI/IconSheet.h"
 #include "doctest/doctest.h"
@@ -7,6 +8,7 @@
 #include <cmath>
 #include <map>
 #include <string>
+#include <utility>
 
 TEST_SUITE("BattlefieldArt")
 {
@@ -115,6 +117,47 @@ TEST_SUITE("BattlefieldArt")
         REQUIRE(wide.size() == narrow.size());
         for (size_t index = 0; index < wide.size(); ++index)
             CHECK(narrow[index].size == doctest::Approx(wide[index].size * 0.5f));
+    }
+
+    TEST_CASE("the band depth rule shrinks steadily from the wall to the far bank and never grows or goes negative")
+    {
+        CHECK(ground_depth::bandScale(0.0f) == doctest::Approx(1.0f));
+        CHECK(ground_depth::bandScale(1.0f) == doctest::Approx(ground_depth::BAND_FAR_SCALE));
+        CHECK(ground_depth::scaleAt(1.0f, 0.5f) == doctest::Approx(0.5f));
+        float previous = 2.0f;
+        for (float t = -0.5f; t <= 1.5f; t += 0.05f)
+        {
+            const float scale = ground_depth::bandScale(t);
+            CHECK(scale <= previous + 1e-6f);
+            CHECK(scale <= 1.0f);
+            CHECK(scale >= ground_depth::BAND_FAR_SCALE);
+            previous = scale;
+        }
+    }
+
+    TEST_CASE("the hand-authored prop scales already shrink toward the far end, in the same direction as the band rule")
+    {
+        // 摆放表里每类装饰的倍率随深度手工递减：远端（y 在后半）的同类装饰平均比近端的小。
+        const float wallTop = 270.0f, depth = 1280.0f - wallTop;
+        const auto props = battlefield_art::props({0, 0}, {720.0f, 1280.0f}, wallTop);
+        std::map<std::string, std::pair<float, int>> nearSum, farSum;
+        for (const auto& prop : props)
+        {
+            const bool far = (prop.position.y - wallTop) / depth > 0.5f;
+            auto& entry = far ? farSum[prop.frame] : nearSum[prop.frame];
+            entry.first += prop.size;
+            ++entry.second;
+        }
+        int compared = 0;
+        for (const auto& entry : nearSum)
+        {
+            const auto farEntry = farSum.find(entry.first);
+            if (farEntry == farSum.end()) continue;
+            INFO(entry.first);
+            CHECK(farEntry->second.first / farEntry->second.second <= entry.second.first / entry.second.second);
+            ++compared;
+        }
+        CHECK(compared >= 3);
     }
 
     TEST_CASE("a supply crate fits the design rectangle the runtime stretches it to")

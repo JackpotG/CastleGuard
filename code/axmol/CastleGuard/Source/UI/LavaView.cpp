@@ -1,7 +1,7 @@
 #include "UI/LavaView.h"
 
+#include "Scene/GroundDepth.h"
 #include "Scene/LavaArt.h"
-#include "UI/FlameView.h"
 #include "UI/IconView.h"
 
 #include <algorithm>
@@ -15,7 +15,10 @@ constexpr uint32_t FLOW_SEED = 7;
 // 外沿暖光的颜色（着色圆盘）与每朵的横向间距。
 const Color4F GLOW_TINT(1.00f, 0.45f, 0.10f, 1.0f);
 constexpr float GLOW_SPACING = 150.0f;
-constexpr float SCORCH_HEIGHT = 26.0f;
+constexpr float SPILL_DROP = 4.0f;      // 洒在城墙顶上的暖光，中心比带的下沿再低多少
+constexpr float FLATTEN_CRUST = 0.62f;  // 浮渣压扁成贴着岩浆面的样子（斜俯视下，水平面上的东西纵向被压短）
+constexpr float FLATTEN_BUBBLE = 0.82f;
+constexpr float FLATTEN_POP = 0.50f;    // 破裂的圆环在水平面上，斜着看是扁椭圆
 
 uint8_t opacityByte(float alpha)
 {
@@ -34,22 +37,6 @@ struct Scatter
         return static_cast<float>(state >> 8) / 16777216.0f;
     }
 };
-
-// 外沿的焦土：岸线以外一段渐隐的暗褐色，把熔岩带和荒野地面接在一起。
-void drawScorch(DrawNode* node, float width, float height)
-{
-    const Color4F inner(0.10f, 0.06f, 0.04f, 0.60f);
-    const Color4F outer(0.10f, 0.06f, 0.04f, 0.0f);
-    const Vec2 corners[4] = {Vec2(0, height), Vec2(width, height), Vec2(width, height + SCORCH_HEIGHT),
-                             Vec2(0, height + SCORCH_HEIGHT)};
-    const Color4F colors[4] = {inner, inner, outer, outer};
-    const Vec2 first[3] = {corners[0], corners[1], corners[2]};
-    const Color4F firstColors[3] = {colors[0], colors[1], colors[2]};
-    const Vec2 second[3] = {corners[0], corners[2], corners[3]};
-    const Color4F secondColors[3] = {colors[0], colors[2], colors[3]};
-    node->drawColoredTriangle(first, firstColors);
-    node->drawColoredTriangle(second, secondColors);
-}
 }  // namespace
 
 LavaView* LavaView::create()
@@ -74,8 +61,6 @@ bool LavaView::init()
     addChild(_surface, 1);
     _bank = Node::create();
     addChild(_bank, 2);
-    _flames = Node::create();
-    addChild(_flames, 3);
     _glow = Node::create();
     addChild(_glow, 4);
     _embers = Node::create();
@@ -96,24 +81,27 @@ void LavaView::setBand(const Rect& band)
         return;
     }
     setPosition(band.origin);
-    if (std::abs(width - _flow.width()) > 0.5f || std::abs(height - _flow.height()) > 0.5f) rebuild(width, height);
+    if (std::abs(width - _flow.width()) > 0.5f || std::abs(height - _bandHeight) > 0.5f) rebuild(width, height);
     setVisible(true);
 }
 
 void LavaView::rebuild(float width, float height)
 {
     _body->clear();
-    for (auto* layer : {_surface, _bank, _flames, _glow, _embers}) layer->removeAllChildren();
+    for (auto* layer : {_surface, _bank, _glow, _embers}) layer->removeAllChildren();
     _strandViews.clear();
     _crustViews.clear();
     _bubbleViews.clear();
     _emberViews.clear();
     _glowViews.clear();
-    _flow.reset(width, height, FLOW_SEED);
-    if (width <= 0.0f || height <= 0.0f) return;
+    _spillViews.clear();
+    _bandHeight = height;
+    // 动画只在熔岩面上：前沿凹得最深处以下，元素不会跑到熔岩之外。
+    const float surface = lava_art::flowHeight(height);
+    _flow.reset(width, surface, FLOW_SEED);
+    if (width <= 0.0f || surface <= 0.0f) return;
 
     lava_art::drawBody(_body, width, height);
-    drawScorch(_body, width, height);
 
     const auto addView = [](Node* parent, std::vector<IconView*>& pool, const char* frame) {
         auto* view = IconView::create();
@@ -130,44 +118,37 @@ void LavaView::rebuild(float width, float height)
     const float factor = _flow.sizeFactor();
     Scatter scatter{0x9e3779b9u};
 
-    // 岸石：沿外沿一路排开，两端各竖着排一列。
+    // 冷却的碎岩：稀疏地散落在前沿外的地面上，很小，和地面上的石头一样平躺着。熔岩带两端伸到屏幕之外，所以没有端头。
     const auto placeRock = [&](float x, float y) {
         auto* rock = IconView::create();
         rock->show(lava_art::FRAME_ROCK[static_cast<int>(scatter.next() * 3.0f) % 3]);
         rock->setPosition(Vec2(x, y));
-        rock->setScale((0.8f + 0.5f * scatter.next()) * factor);
+        rock->setScale((0.40f + 0.30f * scatter.next()) * factor);
         if (scatter.next() < 0.5f) rock->setScaleX(-rock->getScaleX());
         _bank->addChild(rock);
     };
-    for (float x = -6.0f; x < width + 6.0f; x += 40.0f + 16.0f * scatter.next())
-        placeRock(x, height + 1.0f + 3.0f * scatter.next());
-    for (float y = 10.0f; y < height - 4.0f; y += 36.0f)
-    {
-        placeRock(-2.0f, y);
-        placeRock(width + 2.0f, y);
-    }
+    for (float x = 20.0f; x < width - 20.0f; x += 130.0f + 70.0f * scatter.next())
+        placeRock(x, lava_art::edgeHeight(x, height) + 7.0f + 9.0f * scatter.next());
 
-    // 外沿的火舌：和城墙火盆同一种火焰，更小，疏疏落落地从岸边窜起。
-    const int flames = std::max(2, static_cast<int>(width / 100.0f));
-    for (int i = 0; i < flames; ++i)
-    {
-        auto* flame = FlameView::create(lava_art::FRAME_FLAME);
-        flame->setFlameScale((0.65f + 0.5f * scatter.next()) * factor);
-        flame->setPosition(Vec2((static_cast<float>(i) + 0.5f) * width / static_cast<float>(flames) + (scatter.next() - 0.5f) * 40.0f,
-                                height + 1.0f + 2.0f * scatter.next()));
-        _flames->addChild(flame);
-    }
-
-    // 外沿的暖光：压在岸线上的几团橙色柔光，亮度在 update 里轻轻起伏。
+    // 暖光：岸壁脚下一排橙色柔光照亮岸壁，近墙一侧再洒一排盖到城墙顶的墙垛上，亮度在 update 里轻轻起伏。
     const int glows = std::max(1, static_cast<int>(std::ceil(width / GLOW_SPACING)));
     for (int i = 0; i < glows; ++i)
     {
+        const float x = (static_cast<float>(i) + 0.5f) * width / static_cast<float>(glows);
+        const float scaleX = width / static_cast<float>(glows) / lava_art::GLOW_REFERENCE * 0.62f;
         auto* glow = IconView::create();
         glow->show(lava_art::FRAME_GLOW, 0.0f, GLOW_TINT);
-        glow->setPosition(Vec2((static_cast<float>(i) + 0.5f) * width / static_cast<float>(glows), height + 6.0f));
-        glow->setScale(width / static_cast<float>(glows) / lava_art::GLOW_REFERENCE * 0.62f, 0.55f * factor);
+        glow->setPosition(Vec2(x, lava_art::edgeHeight(x, height)));
+        glow->setScale(scaleX, 0.55f * factor);
         _glow->addChild(glow);
         _glowViews.push_back(glow);
+
+        auto* spill = IconView::create();
+        spill->show(lava_art::FRAME_GLOW, 0.0f, GLOW_TINT);
+        spill->setPosition(Vec2(x, -SPILL_DROP));
+        spill->setScale(scaleX * 1.15f, 0.62f * factor);
+        _glow->addChild(spill);
+        _spillViews.push_back(spill);
     }
     apply();
 }
@@ -189,6 +170,10 @@ void LavaView::update(float dt)
 
 void LavaView::apply()
 {
+    // 近大远小：y 是离城墙的距离，0 是近墙一侧，surface 是远岸脚下。
+    const float surface = std::max(_flow.height(), 1.0f);
+    const auto depthAt = [surface](float y) { return ground_depth::bandScale(y / surface); };
+
     const auto& strands = _flow.strands();
     for (size_t i = 0; i < strands.size() && i < _strandViews.size(); ++i)
     {
@@ -196,8 +181,9 @@ void LavaView::apply()
         auto* view = _strandViews[i];
         const float fade = _flow.edgeFade(strand.x);
         view->setVisible(fade > 0.01f);
+        const float depth = depthAt(strand.y);
         view->setPosition(Vec2(strand.x, strand.y));
-        view->setScaleX(strand.length);
+        view->setScale(strand.length * depth, depth);
         view->setOpacity(opacityByte(0.9f * fade));
     }
 
@@ -208,9 +194,10 @@ void LavaView::apply()
         auto* view = _crustViews[i];
         const float fade = _flow.edgeFade(crust.x);
         view->setVisible(fade > 0.01f);
+        const float size = crust.scale * depthAt(crust.y);
         view->setPosition(Vec2(crust.x, crust.y));
-        view->setScale(crust.scale);
-        view->setRotation(crust.tilt);
+        view->setScale(size, size * FLATTEN_CRUST);
+        view->setRotation(crust.tilt * 0.35f);  // 压扁之后再大幅旋转会歪斜，倾角只留一点
         view->setOpacity(opacityByte(fade));
     }
 
@@ -225,19 +212,22 @@ void LavaView::apply()
             continue;
         }
         const float t = std::clamp(bubble.progress(), 0.0f, 1.0f);
+        const float depth = depthAt(bubble.y);
         view->setPosition(Vec2(bubble.x, bubble.y));
         if (bubble.stage == lava_flow::BubbleStage::Growing)
         {
             // 先快后慢地鼓起来，临破前再胀一下。
             const float swell = 1.0f + 0.15f * std::clamp((t - 0.85f) / 0.15f, 0.0f, 1.0f);
             view->show(lava_art::FRAME_BUBBLE);
-            view->setScale(bubble.size * (0.25f + 0.75f * (1.0f - (1.0f - t) * (1.0f - t))) * swell);
+            const float size = bubble.size * depth * (0.25f + 0.75f * (1.0f - (1.0f - t) * (1.0f - t))) * swell;
+            view->setScale(size, size * FLATTEN_BUBBLE);
             view->setOpacity(255);
         }
         else
         {
             view->show(lava_art::FRAME_POP);
-            view->setScale(bubble.size * (0.7f + 0.9f * t));
+            const float size = bubble.size * depth * (0.7f + 0.9f * t);
+            view->setScale(size, size * FLATTEN_POP);
             view->setOpacity(opacityByte(1.0f - t));
         }
     }
@@ -258,6 +248,8 @@ void LavaView::apply()
     for (size_t i = 0; i < _glowViews.size(); ++i)
     {
         const float phase = static_cast<float>(i) * 1.3f;
-        _glowViews[i]->setOpacity(opacityByte(0.42f + 0.12f * std::sin(_time * 2.0f + phase) + 0.05f * std::sin(_time * 5.3f + phase)));
+        const float level = 0.42f + 0.12f * std::sin(_time * 2.0f + phase) + 0.05f * std::sin(_time * 5.3f + phase);
+        _glowViews[i]->setOpacity(opacityByte(level));
+        if (i < _spillViews.size()) _spillViews[i]->setOpacity(opacityByte(level * 0.95f));
     }
 }

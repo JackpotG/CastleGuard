@@ -3,6 +3,7 @@
 #include "UI/IconSheet.h"
 #include "doctest/doctest.h"
 
+#include <cmath>
 #include <iterator>
 #include <set>
 #include <string>
@@ -66,5 +67,46 @@ TEST_SUITE("LavaArt")
             area += static_cast<long long>(IconSheet::cellWidth(*entry)) * IconSheet::cellHeight(*entry);
         CHECK(area > 0);
         CHECK(area < 1024LL * 512LL / 2);
+    }
+
+    TEST_CASE("the lava edge stays inside its dip and bulge range, is the same every time, and has no cliffs")
+    {
+        for (const float height : {40.0f, 80.0f, 120.0f, 300.0f})
+        {
+            INFO(height);
+            const float dip = lava_art::edgeDip(height);
+            const float bulge = lava_art::edgeBulge(height);
+            CHECK(dip > 0.0f);
+            CHECK(dip <= 10.0f);
+            CHECK(bulge > 0.0f);
+            CHECK(bulge <= 6.0f);
+            float previous = lava_art::edgeHeight(0.0f, height);
+            bool above = false, below = false;
+            for (float x = 0.0f; x <= 1000.0f; x += 1.0f)
+            {
+                const float edge = lava_art::edgeHeight(x, height);
+                CHECK(edge >= height - dip - 1e-3f);
+                CHECK(edge <= height + bulge + 1e-3f);
+                CHECK(std::abs(edge - previous) <= 1.8f);  // 相邻一个单位最多差 1.8，不会出现悬崖
+                CHECK(edge == lava_art::edgeHeight(x, height));
+                previous = edge;
+                above = above || edge > height;
+                below = below || edge < height - dip * 0.5f;
+            }
+            // 前沿真的凹凸不齐：既有往外淌出的地方，也有往里凹进去的地方。
+            CHECK(above);
+            CHECK(below);
+            // 动画元素只在最深的凹处以下活动，永远不会跑出熔岩。
+            CHECK(lava_art::flowHeight(height) == doctest::Approx(height - dip));
+        }
+        CHECK(lava_art::edgeDip(0.0f) == 0.0f);
+        CHECK(lava_art::flowHeight(0.0f) == 0.0f);
+        CHECK(lava_art::flowHeight(-5.0f) == 0.0f);
+    }
+
+    TEST_CASE("the lava surface keeps most of the band height, so the visible lava matches the damage width")
+    {
+        for (const float height : {40.0f, 80.0f, 120.0f, 300.0f})
+            CHECK(lava_art::flowHeight(height) >= height * 0.9f);
     }
 }

@@ -95,6 +95,7 @@ inline std::vector<Prop> props(const ax::Vec2& origin, const ax::Size& visibleSi
         return ax::Vec2(origin.x + width * x, wallTop + depth * y);
     };
     // 尺寸 = 设计宽度下的参考尺寸按屏宽缩放，再乘各件自己的倍率。
+    // 每件的倍率是手工排的：越靠远端（y 越大）越小，和熔岩带里的“近大远小”方向一致。
     const auto sized = [&](float reference, float scale) { return width * (reference / DESIGN_WIDTH) * scale; };
     struct Detail { float x, y, scale; };
     const Detail scorches[] = {
@@ -165,6 +166,9 @@ inline void drawProp(ax::DrawNode* art, const Prop& prop)
 // 登记进图集的地面装饰帧。IconSheet 在构建登记表时调用。
 std::vector<IconSheet::Entry> sheetEntries();
 
+// 地面本体配色向暖灰靠拢的程度，0 为原色，1 为纯灰。
+inline constexpr float GROUND_DESATURATION = 0.45f;
+
 // 城墙外的静态地形。所有坐标按战场矩形归一化，随可见尺寸一起重画。
 // 地面本体：底色、枯草地与裸土、城墙前踩实的空地、道路和车辙、路边栅栏。装饰另见 props()，远处的雾见 drawHaze()。
 // 配色刻意和主城区分：城内是明亮的绿草地加灰米色石路，城外是干枯的橄榄褐荒野加暖褐泥路。
@@ -176,12 +180,20 @@ inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
     const auto p = [&](float x, float y) {
         return ax::Vec2(origin.x + width * x, wallTop + depth * y);
     };
+    // 地面配色向暖灰靠拢：城墙是灰蓝的石头，熔岩是整个画面里唯一高饱和的亮色，荒野不再用偏黄绿的橄榄色去抢。
+    const auto tone = [](ax::Color4F color) {
+        const float grey = color.r * 0.30f + color.g * 0.59f + color.b * 0.11f;
+        const float keep = 1.0f - GROUND_DESATURATION;
+        color.r = color.r * keep + (grey + 0.012f) * GROUND_DESATURATION;
+        color.g = color.g * keep + grey * GROUND_DESATURATION;
+        color.b = color.b * keep + (grey - 0.012f) * GROUND_DESATURATION;
+        return color;
+    };
     const auto poly = [&](std::initializer_list<ax::Vec2> points, const ax::Color4F& color) {
-        art->drawSolidPoly(points.begin(), static_cast<int>(points.size()), color);
+        art->drawSolidPoly(points.begin(), static_cast<int>(points.size()), tone(color));
     };
 
-    art->drawSolidRect(p(0.0f, 0.0f), p(1.0f, 1.0f),
-                       ax::Color4F(0.37f, 0.36f, 0.25f, 1.0f));
+    art->drawSolidRect(p(0.0f, 0.0f), p(1.0f, 1.0f), tone(ax::Color4F(0.37f, 0.36f, 0.25f, 1.0f)));
 
     // 不规则的枯黄草地、深色苔原和裸土让道路融入场景，同时留出两侧的刷怪空间。
     poly({p(0.00f, 0.03f), p(0.23f, 0.06f), p(0.29f, 0.27f),
@@ -257,7 +269,8 @@ inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
     }
 }
 
-// 远处的雾：从战场中段起向远端渐浓的偏冷暗色，让出怪的一端显得阴沉、遥远，也进一步和明亮的城内区分。
+// 远处的雾：从战场中段起向远端渐浓的偏冷浅灰蓝（大气透视：越远越淡、越偏蓝），
+// 站在城墙上向外望，天边是一层薄雾，出怪的一端因此显得遥远，也和明亮的城内区分。
 // 和地面画在同一个 DrawNode 里（在装饰之下）：远端的树和战旗不被雾盖住，反而更容易看清，也省一次绘制。
 inline void drawHaze(ax::DrawNode* art, const ax::Vec2& origin,
                      const ax::Size& visibleSize, float wallTop)
@@ -267,11 +280,11 @@ inline void drawHaze(ax::DrawNode* art, const ax::Vec2& origin,
     const auto p = [&](float x, float y) {
         return ax::Vec2(origin.x + width * x, wallTop + depth * y);
     };
-    const ax::Color4F clear(0.11f, 0.13f, 0.19f, 0.0f);
-    const ax::Color4F dense(0.11f, 0.13f, 0.19f, 0.58f);
-    const ax::Vec2 lower[3] = {p(0.0f, 0.50f), p(1.0f, 0.50f), p(1.0f, 1.0f)};
+    const ax::Color4F clear(0.50f, 0.55f, 0.63f, 0.0f);
+    const ax::Color4F dense(0.50f, 0.55f, 0.63f, 0.62f);
+    const ax::Vec2 lower[3] = {p(0.0f, 0.35f), p(1.0f, 0.35f), p(1.0f, 1.0f)};
     const ax::Color4F lowerColors[3] = {clear, clear, dense};
-    const ax::Vec2 upper[3] = {p(0.0f, 0.50f), p(1.0f, 1.0f), p(0.0f, 1.0f)};
+    const ax::Vec2 upper[3] = {p(0.0f, 0.35f), p(1.0f, 1.0f), p(0.0f, 1.0f)};
     const ax::Color4F upperColors[3] = {clear, dense, dense};
     art->drawColoredTriangle(lower, lowerColors);
     art->drawColoredTriangle(upper, upperColors);

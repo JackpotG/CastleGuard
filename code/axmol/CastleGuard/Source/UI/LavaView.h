@@ -7,9 +7,12 @@
 
 class IconView;
 
-// 城墙外的熔岩带：一块静态的岩浆面，上面是会动的精灵——流纹滑动、浮渣漂移、气泡鼓起破裂、
-// 火星飘散，外沿有岸石、火舌和一圈暖光。可独立创建和摆放；动画规则在 lava_flow::LavaFlow，
-// 图形在 lava_art，这里只负责把模型状态逐帧写到精灵上。
+// 城墙外的熔岩带：和战场地面持平的一道裂口——岩浆从地面的裂缝里涌出来、向外淌，前沿凹凸不齐，
+// 边外有冷却壳和伸进地面的发光裂缝；近处藏在城墙脚下。没有高出地面的岸壁，怪物走过去脚下就是地面。
+// 静态的岩浆面、前沿和裂缝是一个 DrawNode；岩浆面上是会动的精灵：流纹滑动、浮渣漂移、气泡鼓起破裂、火星飘散，
+// 这些元素按“近大远小”缩放并压扁成贴着地面的样子；前沿外有零星碎岩，暖光照亮前沿，也洒在城墙顶上。
+// 可独立创建和摆放；动画规则在 lava_flow::LavaFlow，图形在 lava_art，深度规则在 ground_depth，
+// 这里只负责把模型状态逐帧写到精灵上。
 // 坐标：本节点的原点是熔岩带左下角，子节点都用带内坐标。
 class LavaView : public ax::Node
 {
@@ -29,12 +32,13 @@ private:
     bool shownInHierarchy() const;
 
     lava_flow::LavaFlow _flow;
-    ax::DrawNode* _body = nullptr;  // 静态岩浆面与外沿的焦土
+    ax::DrawNode* _body = nullptr;  // 静态的焦土、岩浆面、前沿、冷却壳与裂缝
     ax::Node* _surface = nullptr;   // 流纹、浮渣、气泡（在岩浆面上）
-    ax::Node* _bank = nullptr;      // 岸石
-    ax::Node* _flames = nullptr;    // 外沿的火舌（FlameView，用战场页里的火焰帧）
-    ax::Node* _glow = nullptr;      // 外沿的暖光
+    ax::Node* _bank = nullptr;      // 前沿外零星的冷却碎岩
+    ax::Node* _glow = nullptr;      // 前沿与城墙顶的暖光
     ax::Node* _embers = nullptr;    // 火星
     std::vector<IconView*> _strandViews, _crustViews, _bubbleViews, _emberViews, _glowViews;
+    std::vector<IconView*> _spillViews;  // 洒在城墙顶上的暖光（盖在墙垛上，亮度随 _glowViews 起伏）
+    float _bandHeight = 0.0f;            // 整条带的名义高度（熔岩宽度）；_flow 只管熔岩面，高度是前沿凹得最深处以下的部分
     float _time = 0.0f;
 };

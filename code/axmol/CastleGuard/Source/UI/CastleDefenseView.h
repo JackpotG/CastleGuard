@@ -17,6 +17,10 @@ public:
     void init(ax::Node* battleRoot, WallFacilityView* facilities);
     void layout(const ax::Rect& field, const ax::Vec2& wall);
     void setFacilities(int towers, float lavaWidth);
+    // 调试预览：不管城防成长，直接按这个宽度显示熔岩带（只改画面，不改伤害）。负数表示回到跟随游戏。
+    void previewLava(float width);
+    // 回到游戏本来的状态：熔岩跟随城防成长，魔法塔按成长数量重新放回塔台（盖掉塔台上手摆的设施）。
+    void showGameFacilities();
     void drawProjectiles(const std::vector<MagicBolt>& bolts);
     void clearProjectiles();
     SpellPoint towerMuzzle(int index) const;
@@ -32,4 +36,5 @@ private:
     ax::Vec2 _wall;
     int _towerCount = 0;
     float _lavaWidth = 0;
+    float _lavaPreview = -1.0f;  // 负数：没有预览，显示 _lavaWidth
 };

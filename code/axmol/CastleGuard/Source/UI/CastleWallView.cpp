@@ -129,9 +129,9 @@ void CastleWallView::layout(const Vec2& origin, const Size& visibleSize)
         _pieces->addChild(flame, Z_FLAME);
     }
 
-    // 铭牌：钉在城门左侧的墙面上，数字由文字节点盖在牌上。
-    const Vec2 plaqueCenter(centerX - w * 0.14f, wallBase + h * 0.030f);
-    const float plaqueScale = std::min({1.0f, w * 0.086f / PLAQUE_WIDTH, h * 0.032f / PLAQUE_HEIGHT});
-    addPiece(FRAME_PLAQUE, plaqueCenter.x, plaqueCenter.y, plaqueScale, plaqueScale, Z_PLAQUE);
+    // 铭牌：钉在城门左侧火把外面的墙面上（不压住火把），数字由文字节点盖在牌上。
+    const Vec2 plaqueCenter(centerX - plaqueOffsetX(w, h), wallBase + h * 0.030f);
+    const float scale = plaqueScale(w, h);
+    addPiece(FRAME_PLAQUE, plaqueCenter.x, plaqueCenter.y, scale, scale, Z_PLAQUE);
     _plaque->setPosition(plaqueCenter);
 }

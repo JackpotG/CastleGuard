@@ -47,6 +47,7 @@
 #include "Battle/SkillResources.h"
 #include "UI/SkillHud.h"
 #include "UI/CastleDefenseView.h"
+#include "UI/FacilityShowcasePanel.h"
 #include "Battle/WaveDirector.h"
 #include "axmol.h"
 
@@ -143,6 +144,7 @@ private:
     bool _sandboxNoSkillCooldown = false;
     bool _sandboxNoFireCooldown  = false;
     bool _debugPanelParked       = false;
+    FacilityShowcasePanel _showcase;  // 「展台」页：一键摆出全部城墙设施、调出各级熔岩
     ax::Vec2 _debugPanelSavedPos = ax::Vec2::ZERO;
     std::string _plannerWorkbenchMessage;
     int _monsterTuningType       = 0;
