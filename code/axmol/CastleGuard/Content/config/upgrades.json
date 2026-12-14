@@ -529,7 +529,7 @@
           "attribute": "fire_rate",
           "operation": "set",
           "values": [
-            1.0,
+            1,
             0.882353,
             0.789474,
             0.714286,
@@ -657,7 +657,7 @@
           "attribute": "poison_attack_slow",
           "operation": "set",
           "values": [
-            0.0,
+            0,
             0.05,
             0.1,
             0.15,
@@ -714,7 +714,7 @@
           "attribute": "precision",
           "operation": "set",
           "values": [
-            0.0,
+            0,
             0.050667,
             0.101333,
             0.152,
@@ -910,7 +910,7 @@
           "attribute": "experience_bonus",
           "operation": "set",
           "values": [
-            0.0,
+            0,
             0.05,
             0.1,
             0.15,
@@ -1067,7 +1067,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 90.0,
+            "damage": 90,
             "mana": 22,
             "radius": 75,
             "cooldown": 10,
@@ -1078,7 +1078,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 120.0,
+            "damage": 120,
             "mana": 24,
             "radius": 75,
             "cooldown": 10,
@@ -1089,7 +1089,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 150.0,
+            "damage": 150,
             "mana": 26,
             "radius": 75,
             "cooldown": 10,
@@ -1100,7 +1100,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 180.0,
+            "damage": 180,
             "mana": 28,
             "radius": 75,
             "cooldown": 10,
@@ -1111,7 +1111,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 210.0,
+            "damage": 210,
             "mana": 30,
             "radius": 75,
             "cooldown": 10,
@@ -1122,7 +1122,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 240.0,
+            "damage": 240,
             "mana": 32,
             "radius": 75,
             "cooldown": 10,
@@ -1133,7 +1133,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 270.0,
+            "damage": 270,
             "mana": 34,
             "radius": 75,
             "cooldown": 10,
@@ -1144,7 +1144,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 300.0,
+            "damage": 300,
             "mana": 36,
             "radius": 75,
             "cooldown": 10,
@@ -1155,7 +1155,7 @@
             "castDelay": 0.4
           },
           {
-            "damage": 330.0,
+            "damage": 330,
             "mana": 38,
             "radius": 75,
             "cooldown": 10,
@@ -1216,7 +1216,7 @@
             "castDelay": 0
           },
           {
-            "damage": 90.0,
+            "damage": 90,
             "mana": 22,
             "radius": 75,
             "cooldown": 10,
@@ -1227,7 +1227,7 @@
             "castDelay": 0
           },
           {
-            "damage": 120.0,
+            "damage": 120,
             "mana": 24,
             "radius": 75,
             "cooldown": 10,
@@ -1238,7 +1238,7 @@
             "castDelay": 0
           },
           {
-            "damage": 150.0,
+            "damage": 150,
             "mana": 26,
             "radius": 75,
             "cooldown": 10,
@@ -1249,7 +1249,7 @@
             "castDelay": 0
           },
           {
-            "damage": 180.0,
+            "damage": 180,
             "mana": 28,
             "radius": 75,
             "cooldown": 10,
@@ -1260,7 +1260,7 @@
             "castDelay": 0
           },
           {
-            "damage": 210.0,
+            "damage": 210,
             "mana": 30,
             "radius": 75,
             "cooldown": 10,
@@ -1271,7 +1271,7 @@
             "castDelay": 0
           },
           {
-            "damage": 240.0,
+            "damage": 240,
             "mana": 32,
             "radius": 75,
             "cooldown": 10,
@@ -1282,7 +1282,7 @@
             "castDelay": 0
           },
           {
-            "damage": 270.0,
+            "damage": 270,
             "mana": 34,
             "radius": 75,
             "cooldown": 10,
@@ -1293,7 +1293,7 @@
             "castDelay": 0
           },
           {
-            "damage": 300.0,
+            "damage": 300,
             "mana": 36,
             "radius": 75,
             "cooldown": 10,
@@ -1304,7 +1304,7 @@
             "castDelay": 0
           },
           {
-            "damage": 330.0,
+            "damage": 330,
             "mana": 38,
             "radius": 75,
             "cooldown": 10,
@@ -1365,7 +1365,7 @@
             "castDelay": 0
           },
           {
-            "damage": 90.0,
+            "damage": 90,
             "mana": 22,
             "radius": 75,
             "cooldown": 10,
@@ -1376,7 +1376,7 @@
             "castDelay": 0
           },
           {
-            "damage": 120.0,
+            "damage": 120,
             "mana": 24,
             "radius": 75,
             "cooldown": 10,
@@ -1387,7 +1387,7 @@
             "castDelay": 0
           },
           {
-            "damage": 150.0,
+            "damage": 150,
             "mana": 26,
             "radius": 75,
             "cooldown": 10,
@@ -1398,7 +1398,7 @@
             "castDelay": 0
           },
           {
-            "damage": 180.0,
+            "damage": 180,
             "mana": 28,
             "radius": 75,
             "cooldown": 10,
@@ -1409,7 +1409,7 @@
             "castDelay": 0
           },
           {
-            "damage": 210.0,
+            "damage": 210,
             "mana": 30,
             "radius": 75,
             "cooldown": 10,
@@ -1420,7 +1420,7 @@
             "castDelay": 0
           },
           {
-            "damage": 240.0,
+            "damage": 240,
             "mana": 32,
             "radius": 75,
             "cooldown": 10,
@@ -1431,7 +1431,7 @@
             "castDelay": 0
           },
           {
-            "damage": 270.0,
+            "damage": 270,
             "mana": 34,
             "radius": 75,
             "cooldown": 10,
@@ -1442,7 +1442,7 @@
             "castDelay": 0
           },
           {
-            "damage": 300.0,
+            "damage": 300,
             "mana": 36,
             "radius": 75,
             "cooldown": 10,
@@ -1453,7 +1453,7 @@
             "castDelay": 0
           },
           {
-            "damage": 330.0,
+            "damage": 330,
             "mana": 38,
             "radius": 75,
             "cooldown": 10,
@@ -2195,7 +2195,7 @@
             "mana": 100,
             "radius": 10000,
             "cooldown": 16,
-            "duration": 5.0,
+            "duration": 5,
             "secondaryDamage": 264,
             "pulses": 3,
             "pulseInterval": 0.65,
@@ -2486,7 +2486,7 @@
             "mana": 80,
             "radius": 10000,
             "cooldown": 16,
-            "duration": 3.0,
+            "duration": 3,
             "secondaryDamage": 0,
             "pulses": 1,
             "pulseInterval": 0.65,
@@ -2706,7 +2706,7 @@
             "mana": 120,
             "radius": 10000,
             "cooldown": 16,
-            "duration": 6.0,
+            "duration": 6,
             "secondaryDamage": 0,
             "pulses": 1,
             "pulseInterval": 0.65,
@@ -2997,7 +2997,7 @@
             "mana": 100,
             "radius": 10000,
             "cooldown": 16,
-            "duration": 5.0,
+            "duration": 5,
             "secondaryDamage": 0,
             "pulses": 3,
             "pulseInterval": 0.65,
@@ -3215,7 +3215,7 @@
       ],
       "track": "defense",
       "treeRow": 1,
-      "treeX": 0.27,
+      "treeX": 0.245,
       "prerequisites": [
         {
           "id": "wall_health",
@@ -3262,7 +3262,7 @@
       ],
       "track": "defense",
       "treeRow": 1,
-      "treeX": 0.73,
+      "treeX": 0.75,
       "prerequisites": [
         {
           "id": "wall_health",
@@ -3580,7 +3580,7 @@
             0.85,
             0.9,
             0.95,
-            1.0,
+            1,
             1.05
           ]
         }
