@@ -1,5 +1,6 @@
 #include "UI/LavaView.h"
 
+#include "Scene/GradientArt.h"
 #include "Scene/GroundDepth.h"
 #include "Scene/LavaArt.h"
 #include "UI/IconView.h"
@@ -24,19 +25,6 @@ uint8_t opacityByte(float alpha)
 {
     return static_cast<uint8_t>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f + 0.5f);
 }
-
-// 摆放用的小随机数：只决定岸石和火舌的位置，种子固定，每次重建结果一样。
-struct Scatter
-{
-    uint32_t state;
-    float next()
-    {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        return static_cast<float>(state >> 8) / 16777216.0f;
-    }
-};
 }  // namespace
 
 LavaView* LavaView::create()
@@ -116,7 +104,7 @@ void LavaView::rebuild(float width, float height)
     for (size_t i = 0; i < _flow.embers().size(); ++i) addView(_embers, _emberViews, lava_art::FRAME_EMBER);
 
     const float factor = _flow.sizeFactor();
-    Scatter scatter{0x9e3779b9u};
+    gradient_art::Scatter scatter{0x9e3779b9u};
 
     // 冷却的碎岩：稀疏地散落在前沿外的地面上，很小，和地面上的石头一样平躺着。熔岩带两端伸到屏幕之外，所以没有端头。
     const auto placeRock = [&](float x, float y) {

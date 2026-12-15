@@ -36,7 +36,8 @@ float edgeHeight(float x, float bandHeight);
 // 动画元素（流纹、浮渣、气泡）可以活动的高度：前沿凹得最深处以下，这样它们永远不会跑到熔岩之外。
 float flowHeight(float bandHeight);
 
-// 岩浆面与前沿（静态）：竖向渐变的岩浆、横向略有明暗，前沿一圈发亮的熔融边、一道很薄的冷却壳，以及从熔岩边向战场渗透的龟裂缝（蜂窝状、越远越细越稀，缝间露出地面）。
+// 岩浆面与前沿（静态）：竖向渐变的岩浆、横向略有明暗，前沿一圈发亮的熔融边。
+// 岸线以外的部分（冷却壳、焦黑、渗进地里的裂缝）是河岸，画在战场背景里，见 Scene/MoatBankArt.h；两边共用上面的 edgeHeight。
 // 一个 DrawNode 里的渐变四边形和线段，不随时间变化，不占每帧开销。原点在熔岩带左下角。
 void drawBody(ax::DrawNode* node, float width, float height);
 

@@ -97,16 +97,20 @@ void CastleDefenseView::placeLava()
     const float width = _lavaPreview >= 0.0f ? _lavaPreview : _lavaWidth;
     if (width <= 0)
     {
-        _lava->setBand(Rect::ZERO);
-        return;
+        _band = Rect::ZERO;
     }
-    // 岩浆带贴着城墙远端的边缘，向外 lavaWidth 个单位，横向铺满战场。
-    // 它是一条横穿战场的壕沟：两端各伸出屏幕之外一段（超出部分被视口裁掉），看上去一直延伸下去，没有端头。
-    const float inset = std::min(4.0f, width * .1f);
-    const float left = _field.getMinX() - LAVA_OVERSCAN;
-    const float right = _field.getMaxX() + LAVA_OVERSCAN;
-    const float bottom = _wall.y + inset;
-    _lava->setBand(Rect(left, bottom, right - left, _wall.y + width - bottom));
+    else
+    {
+        // 岩浆带贴着城墙远端的边缘，向外 lavaWidth 个单位，横向铺满战场。
+        // 它是一条横穿战场的壕沟：两端各伸出屏幕之外一段（超出部分被视口裁掉），看上去一直延伸下去，没有端头。
+        const float inset = std::min(4.0f, width * .1f);
+        const float left = _field.getMinX() - LAVA_OVERSCAN;
+        const float right = _field.getMaxX() + LAVA_OVERSCAN;
+        const float bottom = _wall.y + inset;
+        _band = Rect(left, bottom, right - left, _wall.y + width - bottom);
+    }
+    _lava->setBand(_band);
+    if (_bandListener) _bandListener(_band);
 }
 
 void CastleDefenseView::clearProjectiles()

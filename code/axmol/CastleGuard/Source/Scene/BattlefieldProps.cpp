@@ -17,10 +17,11 @@ BattlefieldProps* BattlefieldProps::create()
     return nullptr;
 }
 
-void BattlefieldProps::layout(const Vec2& origin, const Size& visibleSize, float wallTop)
+void BattlefieldProps::layout(const Vec2& origin, const Size& visibleSize, float wallTop,
+                              const moat_bank::Channel& channel)
 {
     removeAllChildren();
-    for (const auto& prop : battlefield_art::props(origin, visibleSize, wallTop))
+    for (const auto& prop : battlefield_art::propsBesideChannel(origin, visibleSize, wallTop, channel))
     {
         auto* view = IconView::create();
         view->setPosition(prop.position);

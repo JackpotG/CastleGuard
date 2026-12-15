@@ -3,6 +3,7 @@
 #include "Battle/CastleDefenseModel.h"
 #include "axmol.h"
 
+#include <functional>
 #include <vector>
 
 class IconView;
@@ -24,6 +25,11 @@ public:
     void drawProjectiles(const std::vector<MagicBolt>& bolts);
     void clearProjectiles();
     SpellPoint towerMuzzle(int index) const;
+    // 熔岩带在战场坐标里的矩形（没有熔岩时是空矩形）。战场背景据此为熔岩河留出河道、画河岸。
+    const ax::Rect& lavaBand() const { return _band; }
+    // 熔岩带每次重新摆放（宽度变了、布局变了）后调用，参数就是新的带矩形。
+    void setBandListener(std::function<void(const ax::Rect&)> listener) { _bandListener = std::move(listener); }
+
 private:
     void placeTowers();
     void placeLava();
@@ -37,4 +43,6 @@ private:
     int _towerCount = 0;
     float _lavaWidth = 0;
     float _lavaPreview = -1.0f;  // 负数：没有预览，显示 _lavaWidth
+    ax::Rect _band = ax::Rect::ZERO;
+    std::function<void(const ax::Rect&)> _bandListener;
 };

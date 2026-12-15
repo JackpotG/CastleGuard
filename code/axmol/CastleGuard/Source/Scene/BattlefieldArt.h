@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/GroundTone.h"
+#include "Scene/MoatBankArt.h"
 #include "UI/IconSheet.h"
 #include "axmol.h"
 
@@ -138,6 +140,31 @@ inline std::vector<Prop> props(const ax::Vec2& origin, const ax::Size& visibleSi
     return result;
 }
 
+// 有熔岩河时的装饰摆放：在 props() 的基础上，①去掉落进河道里（或压着岸线）的装饰，河道要留给熔岩；
+// ②沿河岸补几处焦痕——还是荒野里那块焦痕的图（field/scorch），摆在裂缝外沿，让河岸的焦黑和地面上原有的焦痕连成一片。
+// 没有河（channel 为空）时返回的就是 props()。焦痕是战场页的帧，排在最前面，仍然满足“战场页在前、游戏页在后”的顺序。
+inline std::vector<Prop> propsBesideChannel(const ax::Vec2& origin, const ax::Size& visibleSize, float wallTop,
+                                            const moat_bank::Channel& channel)
+{
+    auto all = props(origin, visibleSize, wallTop);
+    if (channel.empty()) return all;
+
+    const float width = visibleSize.width;
+    std::vector<Prop> result;
+    // 横向位置避开中间的道路（近墙处路宽约占 0.28）；离岸线的距离各不相同，不排成一条线。
+    struct Shore { float x, away, scale; };
+    const Shore shore[] = {{0.12f, 30.0f, 1.0f}, {0.29f, 38.0f, 1.15f}, {0.72f, 33.0f, 1.1f}, {0.89f, 40.0f, 0.9f}};
+    for (const auto& s : shore)
+    {
+        const float x = origin.x + width * s.x;
+        const float size = width * (SCORCH_REFERENCE / DESIGN_WIDTH) * s.scale;
+        result.push_back({FRAME_SCORCH, ax::Vec2(x, channel.edgeY(x) + s.away), size});
+    }
+    for (const auto& prop : all)
+        if (!channel.covers(prop.position, prop.size * 0.6f + 6.0f)) result.push_back(prop);
+    return result;
+}
+
 // 荒野新增装饰的矢量原稿（原点：枯树、草丛、战旗在根部，其余在中心）。size 是各自的名义大小，见上面的参考尺寸。
 void drawDeadTree(ax::DrawNode* art, const ax::Vec2& base, float height);
 void drawDryTree(ax::DrawNode* art, const ax::Vec2& center, float radius);
@@ -167,13 +194,17 @@ inline void drawProp(ax::DrawNode* art, const Prop& prop)
 std::vector<IconSheet::Entry> sheetEntries();
 
 // 地面本体配色向暖灰靠拢的程度，0 为原色，1 为纯灰。
-inline constexpr float GROUND_DESATURATION = 0.45f;
+inline constexpr float GROUND_DESATURATION = ground_tone::DESATURATION;
 
 // 城墙外的静态地形。所有坐标按战场矩形归一化，随可见尺寸一起重画。
-// 地面本体：底色、枯草地与裸土、城墙前踩实的空地、道路和车辙、路边栅栏。装饰另见 props()，远处的雾见 drawHaze()。
+// 地面本体：底色、枯草地与裸土、道路和车辙、路边栅栏。装饰另见 props()，远处的雾见 drawHaze()。
 // 配色刻意和主城区分：城内是明亮的绿草地加灰米色石路，城外是干枯的橄榄褐荒野加暖褐泥路。
-inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
-                       const ax::Size& visibleSize, float wallTop)
+//
+// battleLine 是城墙前那条踩实的深褐夯土“战线”（外缘高低不齐，里面撒碎石）。它是熔岩第一轮加的，原本给熔岩带垫底；
+// 后来 Stark 指出：没有熔岩时地面不该有这块深色区域，有熔岩时它又会从窄熔岩上方露出来。所以两个背景现在都不画它，
+// 基础版就是原来的战场地面。画法保留在这里（传 true 就能画出来，位置在道路之前），当前没有使用方。
+inline void drawTerrain(ax::DrawNode* art, const ax::Vec2& origin,
+                        const ax::Size& visibleSize, float wallTop, bool battleLine)
 {
     const float width = visibleSize.width;
     const float depth = origin.y + visibleSize.height - wallTop;
@@ -181,14 +212,7 @@ inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
         return ax::Vec2(origin.x + width * x, wallTop + depth * y);
     };
     // 地面配色向暖灰靠拢：城墙是灰蓝的石头，熔岩是整个画面里唯一高饱和的亮色，荒野不再用偏黄绿的橄榄色去抢。
-    const auto tone = [](ax::Color4F color) {
-        const float grey = color.r * 0.30f + color.g * 0.59f + color.b * 0.11f;
-        const float keep = 1.0f - GROUND_DESATURATION;
-        color.r = color.r * keep + (grey + 0.012f) * GROUND_DESATURATION;
-        color.g = color.g * keep + grey * GROUND_DESATURATION;
-        color.b = color.b * keep + (grey - 0.012f) * GROUND_DESATURATION;
-        return color;
-    };
+    const auto tone = [](ax::Color4F color) { return ground_tone::apply(color); };
     const auto poly = [&](std::initializer_list<ax::Vec2> points, const ax::Color4F& color) {
         art->drawSolidPoly(points.begin(), static_cast<int>(points.size()), tone(color));
     };
@@ -216,23 +240,26 @@ inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
     poly({p(0.22f, 0.70f), p(0.33f, 0.74f), p(0.30f, 0.86f), p(0.20f, 0.82f)},
          ax::Color4F(0.40f, 0.38f, 0.33f, 0.8f));
 
-    // 城墙前被反复踩踏的空地：深褐色的夯土，外缘高低不齐，里面撒一些碎石。
-    // 熔岩带就铺在这块地上；没有熔岩时它也让城墙脚下有一圈“战线”的感觉。
-    poly({p(0.00f, 0.00f), p(1.00f, 0.00f), p(1.00f, 0.095f), p(0.90f, 0.118f), p(0.78f, 0.096f),
-          p(0.64f, 0.122f), p(0.50f, 0.100f), p(0.36f, 0.125f), p(0.22f, 0.098f), p(0.10f, 0.120f),
-          p(0.00f, 0.100f)},
-         ax::Color4F(0.32f, 0.27f, 0.21f, 1.0f));
-    poly({p(0.00f, 0.00f), p(1.00f, 0.00f), p(1.00f, 0.050f), p(0.90f, 0.062f), p(0.70f, 0.048f),
-          p(0.50f, 0.064f), p(0.30f, 0.050f), p(0.10f, 0.062f), p(0.00f, 0.050f)},
-         ax::Color4F(0.26f, 0.22f, 0.17f, 0.7f));
-    for (int i = 0; i < 14; ++i)
+    if (battleLine)
     {
-        const float x = 0.04f + 0.068f * static_cast<float>(i);
-        const float y = 0.010f + 0.075f * std::fmod(static_cast<float>(i) * 0.37f, 1.0f);
-        const float r = width * 0.006f;
-        const ax::Vec2 pebble[] = {p(x, y) + ax::Vec2(-r, -r * 0.6f), p(x, y) + ax::Vec2(r, -r * 0.6f),
-                                   p(x, y) + ax::Vec2(r * 0.4f, r * 0.7f), p(x, y) + ax::Vec2(-r * 0.7f, r * 0.5f)};
-        art->drawSolidPoly(pebble, 4, ax::Color4F(0.43f, 0.38f, 0.31f, 1.0f));
+        // 城墙前被反复踩踏的空地：深褐色的夯土，外缘高低不齐，里面撒一些碎石。
+        // 熔岩带原本铺在这块地上，没有熔岩时它让城墙脚下有一圈“战线”的感觉（现在两个背景都不画它，见上）。
+        poly({p(0.00f, 0.00f), p(1.00f, 0.00f), p(1.00f, 0.095f), p(0.90f, 0.118f), p(0.78f, 0.096f),
+              p(0.64f, 0.122f), p(0.50f, 0.100f), p(0.36f, 0.125f), p(0.22f, 0.098f), p(0.10f, 0.120f),
+              p(0.00f, 0.100f)},
+             ax::Color4F(0.32f, 0.27f, 0.21f, 1.0f));
+        poly({p(0.00f, 0.00f), p(1.00f, 0.00f), p(1.00f, 0.050f), p(0.90f, 0.062f), p(0.70f, 0.048f),
+              p(0.50f, 0.064f), p(0.30f, 0.050f), p(0.10f, 0.062f), p(0.00f, 0.050f)},
+             ax::Color4F(0.26f, 0.22f, 0.17f, 0.7f));
+        for (int i = 0; i < 14; ++i)
+        {
+            const float x = 0.04f + 0.068f * static_cast<float>(i);
+            const float y = 0.010f + 0.075f * std::fmod(static_cast<float>(i) * 0.37f, 1.0f);
+            const float r = width * 0.006f;
+            const ax::Vec2 pebble[] = {p(x, y) + ax::Vec2(-r, -r * 0.6f), p(x, y) + ax::Vec2(r, -r * 0.6f),
+                                       p(x, y) + ax::Vec2(r * 0.4f, r * 0.7f), p(x, y) + ax::Vec2(-r * 0.7f, r * 0.5f)};
+            art->drawSolidPoly(pebble, 4, ax::Color4F(0.43f, 0.38f, 0.31f, 1.0f));
+        }
     }
 
     // 路向远处收窄，宽度与城门相接；两条车辙延续同一透视方向。泥路比城内的石路更暖、更深。
@@ -267,6 +294,29 @@ inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
                               wood, 3.0f);
         }
     }
+}
+
+// 基础版背景：没有熔岩河时用。就是荒野的地形：底色、草地与裸土、道路和车辙、栅栏，没有深色的战线。
+inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
+                       const ax::Size& visibleSize, float wallTop)
+{
+    drawTerrain(art, origin, visibleSize, wallTop, false);
+}
+
+// 熔岩河衔接版背景：有熔岩河时用。基础版的地形，加上河岸（焦土、冷却岩、裂口、河床）；
+// 河岸是这张背景的一部分，和地形画在同一个 DrawNode 里，用同样平涂多边形的画法和同一套地面色调。
+// 两个背景的差别就只有河岸：没有熔岩的地方，画面和基础版一模一样。
+// 熔岩本身盖在河道上，岸线是 lava_art::edgeHeight，两边共用，所以拼接处没有缝。channel 为空时等同基础版。
+inline void drawGroundWithMoat(ax::DrawNode* art, const ax::Vec2& origin, const ax::Size& visibleSize, float wallTop,
+                               const moat_bank::Channel& channel)
+{
+    if (channel.empty())
+    {
+        drawGround(art, origin, visibleSize, wallTop);
+        return;
+    }
+    drawGround(art, origin, visibleSize, wallTop);
+    moat_bank::draw(art, channel.band);
 }
 
 // 远处的雾：从战场中段起向远端渐浓的偏冷浅灰蓝（大气透视：越远越淡、越偏蓝），

@@ -57,6 +57,7 @@ class ModeSelectPanel;
 class ModeHomePanel;
 class DevelopmentMenuPanel;
 class SupplyCrateView;
+class BattlefieldGround;
 class CastleWallView;
 class IconView;
 class WallFacilityView;
@@ -369,6 +370,7 @@ private:
     ax::Node* _battleRoot                           = nullptr;  // 战斗局部坐标，从城墙处展开俯视地面
     ax::DrawNode* _worldBackdrop                    = nullptr;
     ax::Node* _battlefield                          = nullptr;
+    BattlefieldGround* _ground                      = nullptr;  // 战场背景层（_battlefield 的子节点）：地面、河岸、装饰
     // 记录上次布局时的可见尺寸，尺寸变化（旋转/窗口缩放）时自动重排战场
     ax::Size _lastVisibleSize                       = ax::Size::ZERO;
 };

@@ -27,7 +27,7 @@
 
 #include "Battle/BattleFrames.h"
 #include "Scene/BattlefieldArt.h"
-#include "Scene/BattlefieldProps.h"
+#include "Scene/BattlefieldGround.h"
 #include "UI/BattleHudLayout.h"
 #include "Scene/CastleWallArt.h"
 #include "Scene/CastleWorldLayout.h"
@@ -192,6 +192,10 @@ bool MainScene::init()
     for (const auto& dressing : wall_facility::defaultDressing())
         _wallFacilities->place(dressing.slot, dressing.kind);
     _castleDefenseView.init(_battleRoot, _wallFacilities);
+    // 熔岩带变了（升级、布局、展台预览），背景要跟着为河道留位置、重画河岸。
+    _castleDefenseView.setBandListener([this](const Rect& band) {
+        if (_ground) _ground->setMoat(band);
+    });
 #if CG_DEBUG_TOOLS
     _showcase.bind(_wallFacilities, &_castleDefenseView);
 #endif
@@ -275,6 +279,7 @@ void MainScene::buildBattlefield()
     {
         _battleRoot->removeChild(_battlefield);
         _battlefield = nullptr;
+        _ground = nullptr;
     }
     _battlefield      = Node::create();
     _battleRoot->addChild(_battlefield, 0);
@@ -321,14 +326,11 @@ void MainScene::buildBattlefield()
 #endif
 
     // 地形只负责视觉；怪物仍按原战斗坐标移动与排序。
-    auto ground = DrawNode::create();
-    battlefield_art::drawGround(ground, origin, visibleSize, wallTop);
-    // 远端的雾：出怪的一端阴沉遥远，与明亮的城内拉开差别。并进地面这一个绘制节点，不多占一次绘制。
-    battlefield_art::drawHaze(ground, origin, visibleSize, wallTop);
-    _battlefield->addChild(ground, 0);
-    auto props = BattlefieldProps::create();
-    props->layout(origin, visibleSize, wallTop);
-    _battlefield->addChild(props, 0);
+    // 背景层包办地面、远处的雾、装饰和熔岩河的河岸：有熔岩时背景为河道留出位置并画好河岸，
+    // 熔岩带变化时由下面登记的回调重画（见 init 里的 setBandListener）。
+    _ground = BattlefieldGround::create();
+    _ground->layout(origin, visibleSize, wallTop, _castleDefenseView.lavaBand());
+    _battlefield->addChild(_ground, 0);
 
 #if CG_DEBUG_TOOLS
     _debugDepthLines = DrawNode::create();
