@@ -1,10 +1,13 @@
 #pragma once
 
+
 #include "Progression/ProgressionTypes.h"
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
 #include <functional>
+
+class PanelArt;
 
 class IconView;
 
@@ -29,18 +32,18 @@ private:
     bool _skill = false;
     float _width = 0;
     float _maxHeight = 0;
-    ax::DrawNode* _frame = nullptr;
+    PanelArt* _frame = nullptr;
     ax::ui::ScrollView* _content = nullptr;
     ax::ui::Text* _title = nullptr;
     ax::ui::Text* _description = nullptr;
     ax::ui::Text* _current = nullptr;
     ax::ui::Text* _next = nullptr;
     ax::Node* _requirements = nullptr;
-    ax::DrawNode* _contentArt = nullptr;
+    PanelArt* _contentArt = nullptr;
     IconView* _costIcon = nullptr;
     ax::ui::Text* _cost = nullptr;
     ax::ui::Button* _purchaseButton = nullptr;
-    ax::DrawNode* _buttonArt = nullptr;
+    PanelArt* _buttonArt = nullptr;
     IconView* _buttonStatus = nullptr;
     std::function<void(const PurchaseResult&)> _purchaseCallback;
 };

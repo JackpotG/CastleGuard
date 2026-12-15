@@ -30,6 +30,8 @@ TEST_SUITE("CityArt")
     {
         for (const char* frame : {city_building_art::FRAME_WORKSHOP, city_building_art::FRAME_WORKSHOP_SIGN,
                                   city_building_art::FRAME_COTTAGE, city_building_art::FRAME_TOWN_SHOP,
+                                  city_building_art::FRAME_ARMORY, city_building_art::FRAME_ACADEMY,
+                                  city_building_art::FRAME_WALLWORKS,
                                   city_ground_art::FRAME_DISC})
         {
             INFO(frame);
@@ -45,15 +47,13 @@ TEST_SUITE("CityArt")
         CHECK(disc->reference == doctest::Approx(city_ground_art::DISC_REFERENCE));
     }
 
-    TEST_CASE("buildings with a frame use the sprite path; the unused styles stay vector-only but are kept")
+    TEST_CASE("all building styles have a sprite frame")
     {
-        for (const Kind kind : {Kind::Workshop, Kind::Cottage, Kind::TownShop})
+        for (const Kind kind : {Kind::Workshop, Kind::Cottage, Kind::TownShop, Kind::Armory, Kind::Academy, Kind::Wallworks})
         {
             REQUIRE(city_building_art::frameOf(kind) != nullptr);
             CHECK(IconSheet::find(city_building_art::frameOf(kind)) != nullptr);
         }
-        for (const Kind kind : {Kind::Armory, Kind::Academy, Kind::Wallworks})
-            CHECK(city_building_art::frameOf(kind) == nullptr);
         CHECK(city_building_art::signFrameOf(Kind::Workshop) != nullptr);
         for (const Kind kind : {Kind::Armory, Kind::Academy, Kind::Wallworks, Kind::Cottage, Kind::TownShop})
             CHECK(city_building_art::signFrameOf(kind) == nullptr);

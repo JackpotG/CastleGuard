@@ -1,5 +1,6 @@
 #include "UI/UpgradeDetailPanel.h"
 
+#include "UI/PanelArt.h"
 #include "Progression/GameData.h"
 #include "UI/IconView.h"
 #include "UI/UpgradeVisuals.h"
@@ -20,7 +21,7 @@ constexpr float FOOTER_HEIGHT = 56.0f;
 bool UpgradeDetailPanel::init()
 {
     if (!Node::init()) return false;
-    _frame = DrawNode::create();
+    _frame = PanelArt::create();
     addChild(_frame);
     _content = ui::ScrollView::create();
     _content->setDirection(ui::ScrollView::Direction::VERTICAL);
@@ -46,7 +47,7 @@ bool UpgradeDetailPanel::init()
     _content->addChild(_loadout);
     _requirements = Node::create();
     _content->addChild(_requirements);
-    _contentArt = DrawNode::create();
+    _contentArt = PanelArt::create();
     _content->addChild(_contentArt);
     _costIcon = IconView::create();
     _costIcon->setPosition(Vec2(30, FOOTER_HEIGHT * .5f));
@@ -58,7 +59,7 @@ bool UpgradeDetailPanel::init()
     _purchaseButton->setTitleFontName("Arial");
     _purchaseButton->setTitleFontSize(21);
     _purchaseButton->setTitleColor(Color3B(UpgradeVisuals::TEXT));
-    _buttonArt = DrawNode::create();
+    _buttonArt = PanelArt::create();
     _purchaseButton->addChild(_buttonArt, -1);
     _buttonStatus = IconView::create();
     _buttonStatus->setPosition(Vec2(24, 18));
@@ -258,7 +259,7 @@ void UpgradeDetailPanel::refresh()
                 button->setTitleText(StringUtils::format(data.researchSpellSlot(node.spell.id) == slot ? "已携带 %d" : "携带至 %d", slot + 1));
                 button->setAnchorPoint(Vec2(0, 1));
                 button->setPosition(Vec2(slot * (buttonWidth + slotGap), 0));
-                auto* art = DrawNode::create();
+                auto* art = PanelArt::create();
                 UpgradeVisuals::drawButton(art, button->getContentSize(), true);
                 button->addChild(art, -1);
                 button->addClickEventListener([this, id = node.spell.id, slot](Object*) {
@@ -291,7 +292,7 @@ void UpgradeDetailPanel::layoutContent(float width)
     setContentSize(size);
     _frame->clear();
     UpgradeVisuals::drawFrame(_frame, Rect(Vec2::ZERO, size), Color4F(.105f, .15f, .135f, 1));
-    _frame->drawLine(Vec2(18, FOOTER_HEIGHT - 4), Vec2(_width - 18, FOOTER_HEIGHT - 4),
+    _frame->line(Vec2(18, FOOTER_HEIGHT - 4), Vec2(_width - 18, FOOTER_HEIGHT - 4),
                      Color4F(.32f, .34f, .27f, 1), 1);
     _content->setContentSize(Size(width, viewportH));
     _content->setScrollBarOpacity(contentH > viewportH ? 180 : 0);
@@ -310,9 +311,7 @@ void UpgradeDetailPanel::layoutContent(float width)
     {
         const Vec2 arrow(width * .5f, y - comparisonH * .5f);
         const Color4F color(UpgradeVisuals::BRASS);
-        _contentArt->drawLine(arrow - Vec2(10,0), arrow + Vec2(10,0), color, 2);
-        _contentArt->drawLine(arrow + Vec2(3,7), arrow + Vec2(10,0), color, 2);
-        _contentArt->drawLine(arrow + Vec2(3,-7), arrow + Vec2(10,0), color, 2);
+        _contentArt->stamp(panel_art::COMPARE_ARROW, arrow, color);
     }
     y -= comparisonH + loadoutGap;
     _loadout->setPosition(Vec2(0, y));

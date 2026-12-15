@@ -21,13 +21,15 @@ enum class Kind
     Workshop
 };
 
+inline constexpr char FRAME_ARMORY[] = "city/armory";
+inline constexpr char FRAME_ACADEMY[] = "city/academy";
+inline constexpr char FRAME_WALLWORKS[] = "city/wallworks";
 inline constexpr const char* FRAME_WORKSHOP = "city/workshop";
 inline constexpr const char* FRAME_WORKSHOP_SIGN = "city/workshop-sign";  // 工坊门前的盾旗，要盖在屋顶细线之上，单独成层
 inline constexpr const char* FRAME_COTTAGE = "city/cottage";
 inline constexpr const char* FRAME_TOWN_SHOP = "city/town-shop";
 
-// 在 bounds 里画一座建筑（本体）。军械所、研究院、城防营目前不在主城场景里，也没有登记图集帧，
-// 仍然只用矢量绘制；组件照样可以创建、布局和显示它们。
+// 建筑本体的矢量原稿。
 void draw(ax::DrawNode* art, Kind kind, const ax::Rect& bounds);
 // 工坊的盾旗层。
 void drawWorkshopSign(ax::DrawNode* art, const ax::Rect& bounds);

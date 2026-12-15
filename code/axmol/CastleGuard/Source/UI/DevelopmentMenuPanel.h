@@ -1,11 +1,14 @@
 #pragma once
 
+
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
 #include <array>
 #include <functional>
 #include <utility>
+
+class PanelArt;
 
 #ifndef CG_DEBUG_TOOLS
 #define CG_DEBUG_TOOLS 1
@@ -35,16 +38,16 @@ public:
 private:
     struct EntryView
     {
-        ax::DrawNode* background     = nullptr;
+        PanelArt* background     = nullptr;
         ax::ui::Text* title          = nullptr;
         ax::ui::Text* status         = nullptr;
         ax::ui::Text* description    = nullptr;
         ax::ui::Button* button       = nullptr;
-        ax::DrawNode* buttonBg       = nullptr;
+        PanelArt* buttonBg       = nullptr;
     };
 
-    ax::DrawNode* _backdrop = nullptr;
-    ax::DrawNode* _panel    = nullptr;
+    PanelArt* _backdrop = nullptr;
+    PanelArt* _panel    = nullptr;
     ax::ui::Text* _title    = nullptr;
     ax::ui::Text* _subtitle = nullptr;
     std::array<EntryView, 3> _views;

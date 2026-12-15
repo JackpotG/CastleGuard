@@ -1,4 +1,6 @@
 #include "UI/UpgradePanel.h"
+
+#include "UI/PanelArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 #include "UI/UpgradeDetailPanel.h"
@@ -20,7 +22,6 @@ constexpr float NODE_HEIGHT           = 108.0f;
 constexpr float NODE_ROW_HEIGHT       = 168.0f;
 constexpr Vec2 ICON_POSITION(-3, 14);
 constexpr Vec2 BADGE_POSITION(43, 31);  // 卡片右上角的等级／状态角标
-constexpr float ICON_RING_WIDTH       = 1.25f;
 constexpr float CLOSE_BUTTON_SIZE     = 64.0f;
 
 ui::Text* addText(Node* parent, const std::string& text, float fontSize, const Vec2& anchor, int z = 2)
@@ -40,9 +41,9 @@ bool UpgradePanel::init()
         return false;
     }
 
-    _backdrop = DrawNode::create();
+    _backdrop = PanelArt::create();
     addChild(_backdrop, 0);
-    _panel = DrawNode::create();
+    _panel = PanelArt::create();
     addChild(_panel, 1);
 
     _title = ui::Text::create("城堡工坊", "Arial", 34);
@@ -66,7 +67,7 @@ bool UpgradePanel::init()
         _tabs[i]->setTitleFontSize(20);
         _tabs[i]->setTitleColor(Color3B(UpgradeVisuals::TEXT));
         _tabs[i]->setTitleText(tabNames[i]);
-        _tabArt[i] = DrawNode::create();
+        _tabArt[i] = PanelArt::create();
         _tabs[i]->addChild(_tabArt[i], -1);
         _tabs[i]->addClickEventListener([this, section = sections[i]](Object*) { switchSection(section); });
         addChild(_tabs[i], 3);
@@ -103,7 +104,7 @@ bool UpgradePanel::init()
     _startButton->setTitleText("开始下一局");
     _startButton->setTitleFontName("Arial");
     _startButton->setTitleFontSize(27.0f);
-    _startButtonBg = DrawNode::create();
+    _startButtonBg = PanelArt::create();
     UpgradeVisuals::drawButton(_startButtonBg, _startButton->getContentSize(), true);
     addChild(_startButtonBg, 2);
     _startButton->addClickEventListener([this](Object*) {
@@ -169,11 +170,11 @@ void UpgradePanel::layout(const Vec2& origin, const Size& visibleSize)
     const bool facility = !_overview;
 
     _backdrop->clear();
-    _backdrop->drawSolidRect(origin, origin + Vec2(visibleSize.width, visibleSize.height),
+    _backdrop->fill(origin, origin + Vec2(visibleSize.width, visibleSize.height),
                              Color4F(0.02f, 0.03f, 0.05f, facility ? 0.60f : 0.90f));
     _panel->clear();
     UpgradeVisuals::drawFrame(_panel, Rect(panelMin, Size(panelW, panelH)), Color4F(.075f, .105f, .095f, 1));
-    _panel->drawSolidRect(panelMin + Vec2(8, panelH - 100), panelMax - Vec2(8, 8), Color4F(.12f, .16f, .135f, 1));
+    _panel->fill(panelMin + Vec2(8, panelH - 100), panelMax - Vec2(8, 8), Color4F(.12f, .16f, .135f, 1));
     _title->setPosition(Vec2(center.x, panelMax.y - 34));
     for (size_t i = 0; i < _wallet.size(); ++i)
     {
@@ -190,8 +191,8 @@ void UpgradePanel::layout(const Vec2& origin, const Size& visibleSize)
         _tabs[i]->setPosition(Vec2(panelMin.x + 18 + tabW * (i + .5f) + i * 4, panelMax.y - 123));
         _tabArt[i]->clear();
         const bool selected = _section == sections[i];
-        _tabArt[i]->drawSolidRect(Vec2::ZERO, Vec2(tabW, 43), selected ? Color4F(.26f, .31f, .23f, 1) : Color4F(.12f, .16f, .14f, 1));
-        _tabArt[i]->drawLine(Vec2(0, 1), Vec2(tabW, 1), selected ? UpgradeVisuals::BRASS : Color4F(.25f, .29f, .25f, 1), selected ? 3 : 1);
+        _tabArt[i]->fill(Vec2::ZERO, Vec2(tabW, 43), selected ? Color4F(.26f, .31f, .23f, 1) : Color4F(.12f, .16f, .14f, 1));
+        _tabArt[i]->line(Vec2(0, 1), Vec2(tabW, 1), selected ? UpgradeVisuals::BRASS : Color4F(.25f, .29f, .25f, 1), selected ? 3 : 1);
     }
     const float maxDetailH = std::clamp(panelH * .23f, 190.0f, 236.0f);
     const float footerH = facility ? 36.0f : 106.0f;
@@ -243,10 +244,10 @@ UpgradePanel::TreeNodeView UpgradePanel::createTreeNode(int id, bool skill, cons
     TreeNodeView node;
     node.id = id;
     node.skill = skill;
-    node.graphic = DrawNode::create();
+    node.graphic = PanelArt::create();
     node.graphic->setPosition(position);
     _tree->addChild(node.graphic, 1);
-    node.icon = DrawNode::create();
+    node.icon = PanelArt::create();
     node.icon->setPosition(ICON_POSITION);
     node.graphic->addChild(node.icon);
     node.glyph = IconView::create();
@@ -323,7 +324,7 @@ void UpgradePanel::rebuildTree(float contentWidth)
         TreeTrackView view;
         view.top = y;
         view.bottom = y - track.height;
-        view.connector = DrawNode::create();
+        view.connector = PanelArt::create();
         _tree->addChild(view.connector, 0);
         view.heading = addText(_tree, track.title, 21.0f, Vec2(0.0f, 0.5f));
         view.heading->setTextColor(Color4B(195, 173, 125, 255));
@@ -402,7 +403,7 @@ void UpgradePanel::refresh()
 
     const auto& data = GameData::getInstance();
     const Color4F active(.65f,.56f,.35f,1), locked(.29f,.34f,.30f,1);
-    const auto drawConnections = [&](DrawNode* layer, const std::vector<TreeNodeView*>& nodes,
+    const auto drawConnections = [&](PanelArt* layer, const std::vector<TreeNodeView*>& nodes,
         const std::vector<TreeConnections::Edge>& edges, const std::vector<Color4F>& colors,
         const std::vector<ui::Text*>& extraLabels, ConnectionCache& cache, float top, float bottom) {
         if (!layer) return;
@@ -444,11 +445,11 @@ void UpgradePanel::refresh()
         {
             for (const auto& stroke : cache.routes[i].strokes)
                 for (size_t j=1;j<stroke.size();++j)
-                    layer->drawLine(Vec2(stroke[j-1].x,-stroke[j-1].y),Vec2(stroke[j].x,-stroke[j].y),colors[i],2.0f);
+                    layer->line(Vec2(stroke[j-1].x,-stroke[j-1].y),Vec2(stroke[j].x,-stroke[j].y),colors[i],2.0f);
             const auto& points = cache.routes[i].points;
             if (points.empty()) continue;
             for (const auto point : {points.front(), points.back()})
-                layer->drawSolidCircle(Vec2(point.x, -point.y), 3.5f, 0, 12, colors[i]);
+                layer->stamp(panel_art::LINK_JOINT, Vec2(point.x, -point.y), colors[i]);
         }
     };
 
@@ -550,21 +551,21 @@ void UpgradePanel::drawNode(TreeNodeView& node, NodeState state, bool affordable
 
     node.graphic->clear();
     const Vec2 lo(-NODE_WIDTH * .5f, -NODE_HEIGHT * .5f), hi(NODE_WIDTH * .5f, NODE_HEIGHT * .5f);
-    node.graphic->drawSolidRect(lo + Vec2(0,-3), hi + Vec2(0,-3), Color4F(.025f, .04f, .03f, 1));
-    node.graphic->drawSolidRect(lo, hi, fill);
-    node.graphic->drawRect(lo, hi, line, 1.5f);
+    node.graphic->fill(lo + Vec2(0,-3), hi + Vec2(0,-3), Color4F(.025f, .04f, .03f, 1));
+    node.graphic->fill(lo, hi, fill);
+    node.graphic->border(lo, hi, line, 1.5f);
     if (_details->isSelected(node.id, node.skill))
     {
-        node.graphic->drawRect(lo - Vec2(4,4), hi + Vec2(4,4), UpgradeVisuals::BRASS, 2);
+        node.graphic->border(lo - Vec2(4,4), hi + Vec2(4,4), UpgradeVisuals::BRASS, 2);
     }
     node.icon->clear();
-    node.icon->drawSolidCircle(Vec2::ZERO, node.radius, 0.0f, 32, Color4F(.08f, .13f, .11f, 1));
-    node.icon->drawCircle(Vec2::ZERO, node.radius, 0.0f, 32, false, line, ICON_RING_WIDTH);
+    node.icon->stamp(panel_art::ICON_BACK, Vec2::ZERO, Color4F(.08f, .13f, .11f, 1));
+    node.icon->stamp(panel_art::ICON_RIM, Vec2::ZERO, line);
     node.glyph->show(UpgradeVisuals::iconFrame(node.id, node.skill), node.radius);
     node.title->setTextColor(text);
     const Vec2 badge = BADGE_POSITION;
-    node.graphic->drawSolidCircle(badge, 10, 0, 20, Color4F(.08f, .12f, .10f, 1));
-    node.graphic->drawCircle(badge, 10, 0, 20, false, line, 1);
+    node.graphic->stamp(panel_art::BADGE_BACK, badge, Color4F(.08f, .12f, .10f, 1));
+    node.graphic->stamp(panel_art::BADGE_RIM, badge, line);
     if (state == NodeState::Locked || node.skill || state == NodeState::Completed)
     {
         node.level->setVisible(false);

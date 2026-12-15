@@ -1,6 +1,9 @@
 #pragma once
 
+
 #include "axmol.h"
+
+class PanelArt;
 
 class BattleSettingsPanel
 {
@@ -20,7 +23,7 @@ public:
 private:
     ax::Node* _button = nullptr;
     ax::Node* _panel = nullptr;
-    ax::DrawNode* _art = nullptr;
+    PanelArt* _art = nullptr;
     ax::Label* _title = nullptr;
     ax::Label* _music = nullptr;
     ax::Label* _effects = nullptr;

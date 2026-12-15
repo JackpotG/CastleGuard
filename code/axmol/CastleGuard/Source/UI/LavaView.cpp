@@ -3,6 +3,7 @@
 #include "Scene/GradientArt.h"
 #include "Scene/GroundDepth.h"
 #include "Scene/LavaArt.h"
+#include "Scene/MoatArt.h"
 #include "UI/IconView.h"
 
 #include <algorithm>
@@ -43,7 +44,7 @@ bool LavaView::init()
 {
     if (!Node::init()) return false;
     // 层次决定绘制顺序，也决定合批：同一张图集页的层相邻，贴图切换最少。
-    _body = DrawNode::create();
+    _body = Sprite::create();
     addChild(_body, 0);
     _surface = Node::create();
     addChild(_surface, 1);
@@ -62,6 +63,11 @@ void LavaView::setBand(const Rect& band)
 {
     const float width = band.size.width;
     const float height = band.size.height;
+    if (_bodySize != band.size)
+    {
+        _bodySize = band.size;
+        moat_art::place(_body, moat_art::Layer::Lava, Rect(Vec2::ZERO, _bodySize));
+    }
     if (width <= 0.0f || height <= 0.0f)
     {
         if (_flow.width() > 0.0f) rebuild(0.0f, 0.0f);
@@ -75,7 +81,6 @@ void LavaView::setBand(const Rect& band)
 
 void LavaView::rebuild(float width, float height)
 {
-    _body->clear();
     for (auto* layer : {_surface, _bank, _glow, _embers}) layer->removeAllChildren();
     _strandViews.clear();
     _crustViews.clear();
@@ -88,8 +93,6 @@ void LavaView::rebuild(float width, float height)
     const float surface = lava_art::flowHeight(height);
     _flow.reset(width, surface, FLOW_SEED);
     if (width <= 0.0f || surface <= 0.0f) return;
-
-    lava_art::drawBody(_body, width, height);
 
     const auto addView = [](Node* parent, std::vector<IconView*>& pool, const char* frame) {
         auto* view = IconView::create();

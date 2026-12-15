@@ -17,7 +17,10 @@ namespace IconSheet
 inline constexpr int PAGE_GAME = 0;  // game-art：图标、战斗、战斗界面、城墙
 inline constexpr int PAGE_CITY = 1;  // city-art：主城地面与建筑
 inline constexpr int PAGE_FIELD = 2;  // field-art：城墙外的战场：熔岩带与荒野地面装饰
-inline constexpr int PAGE_COUNT = 3;
+inline constexpr int PAGE_PANEL = 3;  // panel-art：界面底板、标记与按钮图案
+inline constexpr int PAGE_GROUND = 4; // ground-art：主城与战场地面
+inline constexpr int PAGE_MOAT = 5;   // moat-art：熔岩河面与河岸
+inline constexpr int PAGE_COUNT = 6;
 
 struct PageInfo
 {

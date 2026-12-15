@@ -1,5 +1,6 @@
 #include "UI/ThreeChoicePanel.h"
 
+#include "UI/PanelArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 
@@ -14,12 +15,12 @@ constexpr float CHOICE_GAP    = 14.0f;
 constexpr float BUTTON_W      = 132.0f;
 constexpr float BUTTON_H      = 54.0f;
 
-void drawButton(DrawNode* background, const Size& size)
+void drawButton(PanelArt* background, const Size& size)
 {
     background->clear();
-    background->drawSolidRect(Vec2::ZERO, Vec2(size.width, size.height),
+    background->fill(Vec2::ZERO, Vec2(size.width, size.height),
                               Color4F(0.18f, 0.56f, 0.36f, 1.0f));
-    background->drawRect(Vec2::ZERO, Vec2(size.width, size.height),
+    background->border(Vec2::ZERO, Vec2(size.width, size.height),
                          Color4F(0.72f, 1.0f, 0.82f, 1.0f), 2.0f);
 }
 
@@ -46,9 +47,9 @@ bool ThreeChoicePanel::init()
         return false;
     }
 
-    _backdrop = DrawNode::create();
+    _backdrop = PanelArt::create();
     addChild(_backdrop, 0);
-    _panel = DrawNode::create();
+    _panel = PanelArt::create();
     addChild(_panel, 1);
     _title = ui::Text::create("", "Arial", 42);
     addChild(_title, 2);
@@ -59,7 +60,7 @@ bool ThreeChoicePanel::init()
     for (size_t i = 0; i < _views.size(); ++i)
     {
         auto& view = _views[i];
-        view.background = DrawNode::create();
+        view.background = PanelArt::create();
         addChild(view.background, 2);
         view.icon = IconView::create();
         addChild(view.icon, 3);
@@ -83,7 +84,7 @@ bool ThreeChoicePanel::init()
         view.button->setTitleText("选择");
         view.button->setTitleFontName("Arial");
         view.button->setTitleFontSize(24.0f);
-        view.buttonBg = DrawNode::create();
+        view.buttonBg = PanelArt::create();
         drawButton(view.buttonBg, view.button->getContentSize());
         addChild(view.buttonBg, 3);
         view.button->addClickEventListener([this, i](Object*) {
@@ -112,11 +113,11 @@ void ThreeChoicePanel::layout(const Vec2& origin, const Size& visibleSize)
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
 
     _backdrop->clear();
-    _backdrop->drawSolidRect(origin, origin + Vec2(visibleSize.width, visibleSize.height),
+    _backdrop->fill(origin, origin + Vec2(visibleSize.width, visibleSize.height),
                              Color4F(0.02f, 0.03f, 0.05f, 0.92f));
     _panel->clear();
-    _panel->drawSolidRect(panelMin, panelMax, Color4F(0.08f, 0.10f, 0.14f, 1.0f));
-    _panel->drawRect(panelMin, panelMax, Color4F(0.72f, 0.78f, 0.88f, 1.0f), 3.0f);
+    _panel->fill(panelMin, panelMax, Color4F(0.08f, 0.10f, 0.14f, 1.0f));
+    _panel->border(panelMin, panelMax, Color4F(0.72f, 0.78f, 0.88f, 1.0f), 3.0f);
 
     _title->setPosition(Vec2(center.x, panelMax.y - 48.0f));
     _subtitle->setPosition(Vec2(center.x, panelMax.y - 86.0f));
@@ -134,9 +135,9 @@ void ThreeChoicePanel::layout(const Vec2& origin, const Size& visibleSize)
         const auto accent8 = _cards[i].accent;
         const Color4F accent(accent8.r / 255.0f, accent8.g / 255.0f, accent8.b / 255.0f, 1.0f);
         view.background->clear();
-        view.background->drawSolidRect(rowMin, rowMax, Color4F(0.13f, 0.16f, 0.21f, 1.0f));
-        view.background->drawSolidRect(rowMin, Vec2(rowMin.x + 7.0f, rowMax.y), accent);
-        view.background->drawRect(rowMin, rowMax, Color4F(0.30f, 0.35f, 0.43f, 1.0f), 1.5f);
+        view.background->fill(rowMin, rowMax, Color4F(0.13f, 0.16f, 0.21f, 1.0f));
+        view.background->fill(rowMin, Vec2(rowMin.x + 7.0f, rowMax.y), accent);
+        view.background->border(rowMin, rowMax, Color4F(0.30f, 0.35f, 0.43f, 1.0f), 1.5f);
 
         if (_iconLayout)
         {

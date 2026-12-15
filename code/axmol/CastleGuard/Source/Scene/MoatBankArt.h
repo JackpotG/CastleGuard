@@ -4,7 +4,7 @@
 
 #include <vector>
 
-// 熔岩河的河岸：“熔岩河衔接版”背景的一部分（见 battlefield_art::drawGroundWithMoat）。
+// 熔岩河的河岸：由战场背景摆放的图集精灵。
 //
 // 熔岩本身（岩浆面、流纹、气泡）在 lava_art / LavaView，河岸（岸线外的焦土、冷却岩、岩浆裂口）在这里。
 // 两边共用同一条岸线（lava_art::edgeHeight），所以拼接处没有缝：熔岩画到岸线为止，河岸从岸线开始往外画。
@@ -14,6 +14,8 @@
 // ground_tone，和地面同一个色调）、一圈棱角分明的冷却岩、几道又短又粗的岩浆裂口。
 namespace moat_bank
 {
+float sizeFactor(float bandHeight);
+
 // 河道在战场坐标里的位置：就是熔岩带的矩形。矩形为空表示没有河（没有熔岩时用原来的地面）。
 struct Channel
 {

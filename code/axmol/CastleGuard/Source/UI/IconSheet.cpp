@@ -4,6 +4,8 @@
 #include "Scene/BattlefieldArt.h"
 #include "Scene/CastleWallArt.h"
 #include "Scene/CityGroundArt.h"
+#include "Scene/GroundArt.h"
+#include "Scene/MoatArt.h"
 #include "Scene/LavaArt.h"
 #include "Scene/WallFacilityArt.h"
 #include "Scene/WallSupplyArt.h"
@@ -11,6 +13,7 @@
 #include "UI/HudArt.h"
 #include "UI/IconArt.h"
 #include "UI/IconFrames.h"
+#include "UI/PanelArt.h"
 #include "UI/ProgressionIcons.h"
 #include "UI/UpgradeVisuals.h"
 
@@ -96,13 +99,17 @@ std::vector<Entry> build()
     for (auto& entry : city_building_art::sheetEntries()) result.push_back(std::move(entry));
     // 战场页：熔岩带的流纹、浮渣、岸石、气泡与火星（原稿在 Scene/LavaArt）
     for (auto& entry : lava_art::sheetEntries()) result.push_back(std::move(entry));
+    for (auto& entry : panel_art::sheetEntries()) result.push_back(std::move(entry));
+    for (auto& entry : ground_art::sheetEntries()) result.push_back(std::move(entry));
+    for (auto& entry : moat_art::sheetEntries()) result.push_back(std::move(entry));
     return result;
 }
 }  // namespace
 
 const PageInfo& pageInfo(int page)
 {
-    static const PageInfo pages[PAGE_COUNT] = {{"game-art", 2048}, {"city-art", 1024}, {"field-art", 1024}};
+    static const PageInfo pages[PAGE_COUNT] = {{"game-art", 2048}, {"city-art", 1024}, {"field-art", 1024},
+                                                {"panel-art", 512}, {"ground-art", 2048}, {"moat-art", 1024}};
     return pages[page >= 0 && page < PAGE_COUNT ? page : PAGE_GAME];
 }
 

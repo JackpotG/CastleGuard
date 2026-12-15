@@ -9,7 +9,7 @@ class IconView;
 
 // 城墙外的熔岩带：和战场地面持平的一道裂口——岩浆从地面的裂缝里涌出来、向外淌，前沿凹凸不齐，
 // 边外有冷却壳和伸进地面的发光裂缝；近处藏在城墙脚下。没有高出地面的岸壁，怪物走过去脚下就是地面。
-// 静态的岩浆面、前沿和裂缝是一个 DrawNode；岩浆面上是会动的精灵：流纹滑动、浮渣漂移、气泡鼓起破裂、火星飘散，
+// 静态的岩浆面和前沿使用图集精灵；岩浆面上是会动的精灵：流纹滑动、浮渣漂移、气泡鼓起破裂、火星飘散，
 // 这些元素按“近大远小”缩放并压扁成贴着地面的样子；前沿外有零星碎岩，暖光照亮前沿，也洒在城墙顶上。
 // 可独立创建和摆放；动画规则在 lava_flow::LavaFlow，图形在 lava_art，深度规则在 ground_depth，
 // 这里只负责把模型状态逐帧写到精灵上。
@@ -32,7 +32,8 @@ private:
     bool shownInHierarchy() const;
 
     lava_flow::LavaFlow _flow;
-    ax::DrawNode* _body = nullptr;  // 静态的焦土、岩浆面、前沿、冷却壳与裂缝
+    ax::Size _bodySize;
+    ax::Sprite* _body = nullptr;    // 静态岩浆面，河岸由 BattlefieldGround 摆放
     ax::Node* _surface = nullptr;   // 流纹、浮渣、气泡（在岩浆面上）
     ax::Node* _bank = nullptr;      // 前沿外零星的冷却碎岩
     ax::Node* _glow = nullptr;      // 前沿与城墙顶的暖光

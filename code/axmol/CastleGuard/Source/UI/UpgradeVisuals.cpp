@@ -1,4 +1,6 @@
 #include "UI/UpgradeVisuals.h"
+
+#include "UI/PanelArt.h"
 #include "Progression/GameData.h"
 #include "UI/IconFrames.h"
 #include "UI/ProgressionIcons.h"
@@ -71,12 +73,6 @@ IconHints iconHints(int id, bool skill)
 }
 }
 
-void drawIcon(DrawNode* graphic, int id, bool skill, float radius, const Color4F& color)
-{
-    const auto hints = iconHints(id, skill);
-    ProgressionIcons::draw(graphic, hints.icon, hints.key, hints.attribute, radius, color.a);
-}
-
 std::string iconFrame(int id, bool skill)
 {
     const auto hints = iconHints(id, skill);
@@ -93,16 +89,16 @@ std::string currencyFrame(Currency currency, int radius)
     return IconFrames::currency(currency == Currency::Coins ? "coins" : "crystals", radius);
 }
 
-void drawFrame(DrawNode* art, const Rect& bounds, const Color4F& fill)
+void drawFrame(PanelArt* art, const Rect& bounds, const Color4F& fill)
 {
     const Vec2 lo(bounds.getMinX(), bounds.getMinY()), hi(bounds.getMaxX(), bounds.getMaxY());
-    art->drawSolidRect(lo + Vec2(0, -5), hi + Vec2(0, -5), Color4F(.025f, .035f, .03f, .65f));
-    art->drawSolidRect(lo, hi, fill);
-    art->drawRect(lo, hi, BRASS, 2);
-    art->drawRect(lo + Vec2(5, 5), hi - Vec2(5, 5), Color4F(.28f, .30f, .25f, 1), 1);
+    art->fill(lo + Vec2(0, -5), hi + Vec2(0, -5), Color4F(.025f, .035f, .03f, .65f));
+    art->fill(lo, hi, fill);
+    art->border(lo, hi, BRASS, 2);
+    art->border(lo + Vec2(5, 5), hi - Vec2(5, 5), Color4F(.28f, .30f, .25f, 1), 1);
     for (float x : {lo.x + 10, hi.x - 10})
         for (float y : {lo.y + 10, hi.y - 10})
-            art->drawSolidCircle(Vec2(x, y), 2, 0, 8, BRASS);
+            art->stamp(panel_art::STUD, Vec2(x, y), BRASS);
 }
 
 void drawCurrency(DrawNode* art, Currency currency, const Vec2& center, float radius)
@@ -143,12 +139,12 @@ void drawStatus(DrawNode* art, StatusIcon icon, const Vec2& center, float radius
     }
 }
 
-void drawButton(DrawNode* art, const Size& size, bool enabled)
+void drawButton(PanelArt* art, const Size& size, bool enabled)
 {
     art->clear();
     drawFrame(art, Rect(Vec2::ZERO, size), enabled ? Color4F(.22f, .38f, .29f, 1)
                                                                : Color4F(.17f, .20f, .18f, 1));
-    art->drawLine(Vec2(9, size.height - 8), Vec2(size.width - 9, size.height - 8),
+    art->line(Vec2(9, size.height - 8), Vec2(size.width - 9, size.height - 8),
                   enabled ? Color4F(.47f, .60f, .39f, 1) : Color4F(.30f, .33f, .28f, 1), 1);
 }
 }

@@ -143,8 +143,8 @@ TEST_SUITE("BattlefieldArt")
         std::map<std::string, std::pair<float, int>> nearSum, farSum;
         for (const auto& prop : props)
         {
-            const bool far = (prop.position.y - wallTop) / depth > 0.5f;
-            auto& entry = far ? farSum[prop.frame] : nearSum[prop.frame];
+            const bool inFarHalf = (prop.position.y - wallTop) / depth > 0.5f;
+            auto& entry = inFarHalf ? farSum[prop.frame] : nearSum[prop.frame];
             entry.first += prop.size;
             ++entry.second;
         }

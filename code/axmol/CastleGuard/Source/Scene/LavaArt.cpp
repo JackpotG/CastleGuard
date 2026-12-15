@@ -228,7 +228,6 @@ constexpr float EDGE_DIP_MAX = 10.0f;
 constexpr float EDGE_DIP_RATIO = 0.09f;
 constexpr float EDGE_BULGE_MAX = 6.0f;
 constexpr float EDGE_BULGE_RATIO = 0.05f;
-constexpr float EDGE_STEP = 16.0f;  // 前沿一段一段折线的横向步长
 
 Color4F shaded(const Color4F& color, float brightness)
 {
@@ -264,14 +263,17 @@ float edgeHeight(float x, float bandHeight)
     return bandHeight - dip * 0.5f + dip * 0.5f * wobble + bulge * tongue;
 }
 
-void drawBody(DrawNode* node, float width, float height)
+void drawBody(DrawNode* node, const Rect& band)
 {
+    const float width = band.size.width;
+    const float height = band.size.height;
+    const auto at = band.origin;
     if (width <= 0.0f || height <= 0.0f) return;
     const float flowTop = flowHeight(height);
     const float floor = std::min(2.0f, height * 0.05f);
 
     // 近墙一侧：岩浆被城墙的影子压暗，贴墙脚一条更深的暗边。
-    node->drawSolidRect(Vec2(0.0f, 0.0f), Vec2(width, floor), Color4F(0.20f, 0.06f, 0.04f, 1.0f));
+    node->drawSolidRect(at, at + Vec2(width, floor), Color4F(0.20f, 0.06f, 0.04f, 1.0f));
 
     const Color4F edgeLow(0.55f, 0.12f, 0.04f, 1.0f);   // 近墙一侧：被城墙的影子压暗
     const Color4F core(1.00f, 0.58f, 0.14f, 1.0f);      // 中间最亮
@@ -290,9 +292,9 @@ void drawBody(DrawNode* node, float width, float height)
             const float xa = width * static_cast<float>(column) / COLUMNS;
             const float xb = width * static_cast<float>(column + 1) / COLUMNS;
             const float ba = brightness[column % 7], bb = brightness[(column + 1) % 7];
-            gradient_art::verticalQuad(node, xa, xb, floor, floor, mid, mid, shaded(edgeLow, ba), shaded(edgeLow, bb), shaded(core, ba),
+            gradient_art::verticalQuad(node, at.x + xa, at.x + xb, at.y + floor, at.y + floor, at.y + mid, at.y + mid, shaded(edgeLow, ba), shaded(edgeLow, bb), shaded(core, ba),
                          shaded(core, bb));
-            gradient_art::verticalQuad(node, xa, xb, mid, mid, flowTop, flowTop, shaded(core, ba), shaded(core, bb), shaded(edgeHigh, ba),
+            gradient_art::verticalQuad(node, at.x + xa, at.x + xb, at.y + mid, at.y + mid, at.y + flowTop, at.y + flowTop, shaded(core, ba), shaded(core, bb), shaded(edgeHigh, ba),
                          shaded(edgeHigh, bb));
         }
     }
@@ -306,7 +308,7 @@ void drawBody(DrawNode* node, float width, float height)
         const float xb = width * static_cast<float>(step + 1) / steps;
         const float ya = edgeHeight(xa, height), yb = edgeHeight(xb, height);
         const float ba = brightness[step % 7], bb = brightness[(step + 1) % 7];
-        gradient_art::verticalQuad(node, xa, xb, flowTop, flowTop, ya, yb, shaded(edgeHigh, ba), shaded(edgeHigh, bb),
+        gradient_art::verticalQuad(node, at.x + xa, at.x + xb, at.y + flowTop, at.y + flowTop, at.y + ya, at.y + yb, shaded(edgeHigh, ba), shaded(edgeHigh, bb),
                                    shaded(rim, ba), shaded(rim, bb));
     }
 }

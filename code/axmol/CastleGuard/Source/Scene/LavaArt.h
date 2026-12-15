@@ -22,6 +22,7 @@ inline constexpr const char* FRAME_EMBER = "lava/ember";    // 火星
 inline constexpr const char* FRAME_FLAME = "lava/flame";    // 火舌：与城墙火盆同一份原稿，登记在战场页。熔岩前沿现在不放火舌（看上去像插在地上），帧保留登记以便复用
 inline constexpr const char* FRAME_GLOW = "lava/glow";      // 白色柔光圆，运行时着色，用来烘托岩浆的热光
 inline constexpr float GLOW_REFERENCE = 48.0f;
+inline constexpr float EDGE_STEP = 16.0f;  // 岸线烘焙与贴图变形共用分段步长
 
 // 熔岩池和战场地面是持平的：它是地面上裂开的一道口子，岩浆从裂缝里涌出来、向外淌，没有高出地面的岸壁
 // （怪物走过时脚下就是地面，不会像站在一堵墙前面）。远处的一边是凹凸不齐的熔岩前沿，一道暗色的冷却壳，
@@ -39,7 +40,7 @@ float flowHeight(float bandHeight);
 // 岩浆面与前沿（静态）：竖向渐变的岩浆、横向略有明暗，前沿一圈发亮的熔融边。
 // 岸线以外的部分（冷却壳、焦黑、渗进地里的裂缝）是河岸，画在战场背景里，见 Scene/MoatBankArt.h；两边共用上面的 edgeHeight。
 // 一个 DrawNode 里的渐变四边形和线段，不随时间变化，不占每帧开销。原点在熔岩带左下角。
-void drawBody(ax::DrawNode* node, float width, float height);
+void drawBody(ax::DrawNode* node, const ax::Rect& band);
 
 // 登记进图集的熔岩帧。IconSheet 在构建登记表时调用。
 std::vector<IconSheet::Entry> sheetEntries();

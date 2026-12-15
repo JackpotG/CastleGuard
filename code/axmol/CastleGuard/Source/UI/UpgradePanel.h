@@ -1,5 +1,6 @@
 #pragma once
 
+
 #include "Progression/GameData.h"
 #include "UI/TreeConnectionRouter.h"
 #include "axmol.h"
@@ -9,6 +10,8 @@
 #include <functional>
 #include <utility>
 #include <vector>
+
+class PanelArt;
 
 class IconView;
 class UpgradeDetailPanel;
@@ -50,8 +53,8 @@ private:
         int id          = 0;
         float radius    = 25.0f;
         bool skill      = false;
-        ax::DrawNode* graphic  = nullptr;
-        ax::DrawNode* icon     = nullptr;  // 圆形底与描边
+        PanelArt* graphic  = nullptr;
+        PanelArt* icon     = nullptr;  // 圆形底与描边
         IconView* glyph        = nullptr;  // 图标精灵，挂在 icon 上
         IconView* status       = nullptr;  // 右上角锁定／完成／可升级角标，挂在 graphic 上
         ax::ui::Text* title    = nullptr;
@@ -71,12 +74,12 @@ private:
     void selectNode(int id, bool skill);
     void showResult(const PurchaseResult& result);
 
-    ax::DrawNode* _backdrop       = nullptr;
-    ax::DrawNode* _panel          = nullptr;
+    PanelArt* _backdrop       = nullptr;
+    PanelArt* _panel          = nullptr;
     ax::ui::Text* _title          = nullptr;
     UpgradeDetailPanel* _details = nullptr;
     std::array<ax::ui::Button*, 3> _tabs{};
-    std::array<ax::DrawNode*, 3> _tabArt{};
+    std::array<PanelArt*, 3> _tabArt{};
     std::array<ax::ui::Text*, 2> _wallet{};
     std::array<IconView*, 2> _walletIcons{};
     ax::ui::Text* _feedback       = nullptr;
@@ -84,7 +87,7 @@ private:
     ax::ui::Layout* _tree        = nullptr;
     ax::ui::Button* _closeButton  = nullptr;
     ax::ui::Button* _startButton  = nullptr;
-    ax::DrawNode* _startButtonBg  = nullptr;
+    PanelArt* _startButtonBg  = nullptr;
     ax::Touch* _dismissTouch = nullptr;
     struct ConnectionCache
     {
@@ -93,7 +96,7 @@ private:
     };
     struct TreeTrackView
     {
-        ax::DrawNode* connector = nullptr;
+        PanelArt* connector = nullptr;
         ax::ui::Text* heading = nullptr;
         float top = 0, bottom = 0;
         std::vector<TreeNodeView> nodes;

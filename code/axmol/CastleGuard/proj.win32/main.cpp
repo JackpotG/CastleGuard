@@ -46,6 +46,10 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPTSTR lpCmdL
     UNREFERENCED_PARAMETER(lpCmdLine);
 
 #ifdef USE_WIN32_CONSOLE
+    // The atlas tools are invoked by scripts. Keep their redirected stdout and stderr.
+    if (GetEnvironmentVariableW(L"CG_EXPORT_UI_ICONS", nullptr, 0) ||
+        GetEnvironmentVariableW(L"CG_CHECK_UI_ICONS", nullptr, 0))
+        return axmol_main();
 #    include "platform/win32/EmbedConsole.h"
 #endif
 

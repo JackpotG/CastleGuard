@@ -1,6 +1,9 @@
 #include "Scene/BattlefieldGround.h"
 
-#include "Scene/BattlefieldArt.h"
+#include "Scene/GroundArt.h"
+#include "Scene/MoatArt.h"
+#include "Scene/MoatBankArt.h"
+#include "UI/IconView.h"
 
 using namespace ax;
 
@@ -19,10 +22,14 @@ BattlefieldGround* BattlefieldGround::create()
 bool BattlefieldGround::init()
 {
     if (!Node::init()) return false;
-    _art = DrawNode::create();
-    addChild(_art, 0);
+    _terrain = IconView::create();
+    addChild(_terrain, 0);
+    _bank = Sprite::create();
+    addChild(_bank, 1);
+    _haze = IconView::create();
+    addChild(_haze, 2);
     _props = BattlefieldProps::create();
-    addChild(_props, 1);
+    addChild(_props, 3);
     return true;
 }
 
@@ -33,24 +40,27 @@ void BattlefieldGround::layout(const Vec2& origin, const Size& visibleSize, floa
     _wallTop = wallTop;
     _moat = moat;
     _laidOut = true;
-    rebuild();
+    const Vec2 low(origin.x, wallTop);
+    const float depth = origin.y + visibleSize.height - wallTop;
+    const float scaleY = depth / ground_art::fieldHeight();
+    _terrain->show(ground_art::FIELD);
+    _terrain->setPosition(low);
+    _terrain->setScale(visibleSize.width / ground_art::WIDTH, scaleY);
+    _haze->show(ground_art::HAZE);
+    _haze->setPosition(low);
+    _haze->setScale(visibleSize.width / ground_art::HAZE_WIDTH, scaleY);
+    layoutMoat();
 }
 
 void BattlefieldGround::setMoat(const Rect& moat)
 {
     if (!_laidOut || moat.equals(_moat)) return;
     _moat = moat;
-    rebuild();
+    layoutMoat();
 }
 
-void BattlefieldGround::rebuild()
+void BattlefieldGround::layoutMoat()
 {
-    moat_bank::Channel channel;
-    channel.band = _moat;
-    _art->clear();
-    // 两个背景二选一：没有熔岩用基础版，有熔岩用熔岩河衔接版（河岸是背景的一部分，已经画在里面）。
-    battlefield_art::drawGroundWithMoat(_art, _origin, _visibleSize, _wallTop, channel);
-    // 远端的雾画在地面之后：河岸离远端的雾很远（雾从战场 35% 处起），两者不会重叠。
-    battlefield_art::drawHaze(_art, _origin, _visibleSize, _wallTop);
-    _props->layout(_origin, _visibleSize, _wallTop, channel);
+    moat_art::place(_bank, moat_art::Layer::Bank, _moat);
+    _props->layout(_origin, _visibleSize, _wallTop, moat_bank::Channel{_moat});
 }

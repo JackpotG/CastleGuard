@@ -15,7 +15,52 @@
       <key>spriteSourceSize</key>
       <string>{172,172}</string>
       <key>textureRect</key>
-      <string>{{452,4},{172,172}}</string>
+      <string>{{842,4},{172,172}}</string>
+      <key>textureRotated</key>
+      <false/>
+    </dict>
+    <key>city/armory</key>
+    <dict>
+      <key>aliases</key>
+      <array/>
+      <key>spriteOffset</key>
+      <string>{0,0}</string>
+      <key>spriteSize</key>
+      <string>{367,377}</string>
+      <key>spriteSourceSize</key>
+      <string>{367,377}</string>
+      <key>textureRect</key>
+      <string>{{4,424},{367,377}}</string>
+      <key>textureRotated</key>
+      <false/>
+    </dict>
+    <key>city/academy</key>
+    <dict>
+      <key>aliases</key>
+      <array/>
+      <key>spriteOffset</key>
+      <string>{0,0}</string>
+      <key>spriteSize</key>
+      <string>{367,416}</string>
+      <key>spriteSourceSize</key>
+      <string>{367,416}</string>
+      <key>textureRect</key>
+      <string>{{4,4},{367,416}}</string>
+      <key>textureRotated</key>
+      <false/>
+    </dict>
+    <key>city/wallworks</key>
+    <dict>
+      <key>aliases</key>
+      <array/>
+      <key>spriteOffset</key>
+      <string>{0,0}</string>
+      <key>spriteSize</key>
+      <string>{367,406}</string>
+      <key>spriteSourceSize</key>
+      <string>{367,406}</string>
+      <key>textureRect</key>
+      <string>{{375,4},{367,406}}</string>
       <key>textureRotated</key>
       <false/>
     </dict>
@@ -30,7 +75,7 @@
       <key>spriteSourceSize</key>
       <string>{348,384}</string>
       <key>textureRect</key>
-      <string>{{4,4},{348,384}}</string>
+      <string>{{375,414},{348,384}}</string>
       <key>textureRotated</key>
       <false/>
     </dict>
@@ -45,7 +90,7 @@
       <key>spriteSourceSize</key>
       <string>{92,198}</string>
       <key>textureRect</key>
-      <string>{{356,4},{92,198}}</string>
+      <string>{{746,4},{92,198}}</string>
       <key>textureRotated</key>
       <false/>
     </dict>
@@ -60,7 +105,7 @@
       <key>spriteSourceSize</key>
       <string>{190,172}</string>
       <key>textureRect</key>
-      <string>{{628,4},{190,172}}</string>
+      <string>{{746,206},{190,172}}</string>
       <key>textureRotated</key>
       <false/>
     </dict>
@@ -75,7 +120,7 @@
       <key>spriteSourceSize</key>
       <string>{190,164}</string>
       <key>textureRect</key>
-      <string>{{822,4},{190,164}}</string>
+      <string>{{746,382},{190,164}}</string>
       <key>textureRotated</key>
       <false/>
     </dict>
@@ -93,7 +138,7 @@
     <key>textureFileName</key>
     <string>city-art.png</string>
     <key>size</key>
-    <string>{1024,512}</string>
+    <string>{1024,1024}</string>
     <key>bakeScale</key>
     <real>2</real>
     <key>sourceHash</key>

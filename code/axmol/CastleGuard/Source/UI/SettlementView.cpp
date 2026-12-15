@@ -1,5 +1,6 @@
 #include "UI/SettlementView.h"
 
+#include "UI/PanelArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 
@@ -20,9 +21,9 @@ void SettlementView::init(Scene* scene)
     _layer->setVisible(false);
     scene->addChild(_layer, 20);
 
-    _backdrop = DrawNode::create();
+    _backdrop = PanelArt::create();
     _layer->addChild(_backdrop, 0);
-    _panel = DrawNode::create();
+    _panel = PanelArt::create();
     _layer->addChild(_panel, 1);
     constexpr const char* iconFrames[] = {IconFrames::RESULT_TARGET, IconFrames::RESULT_COIN,
                                           IconFrames::RESULT_CRYSTAL};
@@ -53,15 +54,12 @@ void SettlementView::init(Scene* scene)
     _layer->addChild(_totals, 2);
 
     _restartButton = Node::create();
-    auto restartBg = DrawNode::create();
-    restartBg->drawSolidRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
+    auto restartBg = PanelArt::create();
+    restartBg->fill(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
                              Color4F(0.18f, 0.58f, 0.36f, 1.0f));
-    restartBg->drawRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
+    restartBg->border(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
                         Color4F(0.75f, 1.0f, 0.84f, 1.0f), 3.0f);
-    restartBg->drawCircle(Vec2(30.0f, 34.0f), 14.0f, 0.0f, 22, false,
-                          Color4F(0.91f, 1.0f, 0.91f, 1.0f), 3.0f);
-    restartBg->drawSolidTriangle(Vec2(14.0f, 44.0f), Vec2(29.0f, 42.0f),
-                                  Vec2(20.0f, 31.0f), Color4F::WHITE, Color4F::WHITE);
+    restartBg->stamp(panel_art::RESTART, Vec2(30.0f, 34.0f));
     _restartButton->addChild(restartBg);
     _restartLabel = Label::createWithSystemFont("再来一局", "Arial", 30);
     _restartLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
@@ -70,14 +68,12 @@ void SettlementView::init(Scene* scene)
 
 
     _nextButton = Node::create();
-    auto nextBg = DrawNode::create();
-    nextBg->drawSolidRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
+    auto nextBg = PanelArt::create();
+    nextBg->fill(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
                           Color4F(0.18f, 0.48f, 0.55f, 1.0f));
-    nextBg->drawRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
+    nextBg->border(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
                      Color4F(0.64f, 0.91f, 0.94f, 1.0f), 3.0f);
-    nextBg->drawLine(Vec2(18.0f, 34.0f), Vec2(48.0f, 34.0f), Color4F::WHITE, 4.0f);
-    nextBg->drawSolidTriangle(Vec2(49.0f, 34.0f), Vec2(34.0f, 45.0f),
-                               Vec2(34.0f, 23.0f), Color4F::WHITE, Color4F::WHITE);
+    nextBg->stamp(panel_art::NEXT, Vec2(32.0f, 34.0f));
     _nextButton->addChild(nextBg);
     _nextLabel = Label::createWithSystemFont("下一关", "Arial", 26);
     _nextLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
@@ -85,16 +81,12 @@ void SettlementView::init(Scene* scene)
     _layer->addChild(_nextButton, 2);
 
     _homeButton = Node::create();
-    auto modeBg = DrawNode::create();
-    modeBg->drawSolidRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
+    auto modeBg = PanelArt::create();
+    modeBg->fill(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
                           Color4F(0.40f, 0.30f, 0.58f, 1.0f));
-    modeBg->drawRect(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
+    modeBg->border(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
                      Color4F(0.88f, 0.82f, 1.0f, 1.0f), 3.0f);
-    modeBg->drawSolidTriangle(Vec2(15.0f, 36.0f), Vec2(50.0f, 36.0f),
-                              Vec2(32.0f, 50.0f), Color4F::WHITE, Color4F::WHITE);
-    modeBg->drawSolidRect(Vec2(20.0f, 19.0f), Vec2(44.0f, 36.0f), Color4F::WHITE);
-    modeBg->drawSolidRect(Vec2(29.0f, 19.0f), Vec2(36.0f, 32.0f),
-                           Color4F(0.40f, 0.30f, 0.58f, 1.0f));
+    modeBg->stamp(panel_art::HOME, Vec2(32.0f, 34.0f));
     _homeButton->addChild(modeBg);
     _homeLabel = Label::createWithSystemFont("王城", "Arial", 28);
     _homeLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
@@ -118,10 +110,10 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
 
     _backdrop->clear();
-    _backdrop->drawSolidRect(origin, Vec2(right, top), Color4F(0.02f, 0.03f, 0.05f, 0.78f));
+    _backdrop->fill(origin, Vec2(right, top), Color4F(0.02f, 0.03f, 0.05f, 0.78f));
     _panel->clear();
-    _panel->drawSolidRect(panelMin, panelMax, Color4F(0.10f, 0.12f, 0.17f, 0.98f));
-    _panel->drawRect(panelMin, panelMax, Color4F(0.68f, 0.74f, 0.84f, 1.0f), 3.0f);
+    _panel->fill(panelMin, panelMax, Color4F(0.10f, 0.12f, 0.17f, 0.98f));
+    _panel->border(panelMin, panelMax, Color4F(0.68f, 0.74f, 0.84f, 1.0f), 3.0f);
 
     _title->setPosition(Vec2(center.x, center.y + panelH * 0.34f));
     _rewards->setVisible(!campaign);

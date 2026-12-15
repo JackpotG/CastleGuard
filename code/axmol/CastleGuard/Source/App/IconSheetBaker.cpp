@@ -261,7 +261,7 @@ void bake(int page, std::function<void(Outcome)> done)
         art->visit(director->getRenderer(), Mat4::IDENTITY, 0);
     }
     keep->target->end();
-    keep->target->newImage([keep, result = std::move(result), done = std::move(done)](RefPtr<Image> image) mutable {
+    auto readback = [keep, result = std::move(result), done = std::move(done)](RefPtr<Image> image) mutable {
         if (!image || image->getWidth() != result.width || image->getHeight() != result.height ||
             image->getDataLen() != static_cast<ssize_t>(result.width) * result.height * 4)
         {
@@ -291,7 +291,15 @@ void bake(int page, std::function<void(Outcome)> done)
         }
         result.image = image;
         done(Outcome{"", std::move(result)});
-    });
+    };
+    // OpenGL reads immediately. Queue the readback behind RenderTexture::end(), after the draw commands.
+    auto* renderer = director->getRenderer();
+    auto* command = renderer->nextCallbackCommand();
+    command->init(0);
+    command->func = [keep, readback = std::move(readback)]() mutable {
+        keep->target->newImage(std::move(readback));
+    };
+    renderer->addCommand(command);
 }
 
 std::string plistText(const Result& result, const std::string& pngName)

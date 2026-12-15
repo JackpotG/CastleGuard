@@ -1,5 +1,6 @@
 #include "UI/DevelopmentMenuPanel.h"
 
+#include "UI/PanelArt.h"
 #if CG_DEBUG_TOOLS
 
 #include <algorithm>
@@ -11,11 +12,11 @@ namespace
 constexpr float BUTTON_W = 166.0f;
 constexpr float BUTTON_H = 56.0f;
 
-void drawButton(DrawNode* node, const Size& size, const Color4F& color)
+void drawButton(PanelArt* node, const Size& size, const Color4F& color)
 {
     node->clear();
-    node->drawSolidRect(Vec2::ZERO, Vec2(size.width, size.height), color);
-    node->drawRect(Vec2::ZERO, Vec2(size.width, size.height), Color4F(0.90f, 0.94f, 1.0f, 1.0f), 2.0f);
+    node->fill(Vec2::ZERO, Vec2(size.width, size.height), color);
+    node->border(Vec2::ZERO, Vec2(size.width, size.height), Color4F(0.90f, 0.94f, 1.0f, 1.0f), 2.0f);
 }
 }  // namespace
 
@@ -23,8 +24,8 @@ bool DevelopmentMenuPanel::init()
 {
     if (!Node::init()) return false;
 
-    _backdrop = DrawNode::create();
-    _panel    = DrawNode::create();
+    _backdrop = PanelArt::create();
+    _panel    = PanelArt::create();
     addChild(_backdrop, 0);
     addChild(_panel, 1);
 
@@ -56,7 +57,7 @@ bool DevelopmentMenuPanel::init()
     for (size_t i = 0; i < _views.size(); ++i)
     {
         auto& view = _views[i];
-        view.background = DrawNode::create();
+        view.background = PanelArt::create();
         view.title = ui::Text::create(titles[i], "Arial", 29);
         view.title->setAnchorPoint(Vec2(0.0f, 0.5f));
         view.status = ui::Text::create(statuses[i], "Arial", 17);
@@ -73,7 +74,7 @@ bool DevelopmentMenuPanel::init()
         view.button->setTitleText(buttons[i]);
         view.button->setTitleFontName("Arial");
         view.button->setTitleFontSize(22.0f);
-        view.buttonBg = DrawNode::create();
+        view.buttonBg = PanelArt::create();
         drawButton(view.buttonBg, view.button->getContentSize(), colors[i]);
         view.button->addClickEventListener([this, i](Object*) {
             if (!_choiceCallback) return;
@@ -106,11 +107,11 @@ void DevelopmentMenuPanel::layout(const Vec2& origin, const Size& visibleSize)
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
 
     _backdrop->clear();
-    _backdrop->drawSolidRect(origin, origin + Vec2(visibleSize.width, visibleSize.height),
+    _backdrop->fill(origin, origin + Vec2(visibleSize.width, visibleSize.height),
                              Color4F(0.02f, 0.03f, 0.05f, 0.96f));
     _panel->clear();
-    _panel->drawSolidRect(panelMin, panelMax, Color4F(0.075f, 0.09f, 0.12f, 1.0f));
-    _panel->drawRect(panelMin, panelMax, Color4F(0.64f, 0.70f, 0.80f, 1.0f), 3.0f);
+    _panel->fill(panelMin, panelMax, Color4F(0.075f, 0.09f, 0.12f, 1.0f));
+    _panel->border(panelMin, panelMax, Color4F(0.64f, 0.70f, 0.80f, 1.0f), 3.0f);
     _title->setPosition(Vec2(center.x, panelMax.y - 48.0f));
     _subtitle->setPosition(Vec2(center.x, panelMax.y - 86.0f));
 
@@ -123,8 +124,8 @@ void DevelopmentMenuPanel::layout(const Vec2& origin, const Size& visibleSize)
         const Vec2 rowMin(panelMin.x + 20.0f, rowTop - rowH);
         const Vec2 rowMax(rowMin.x + rowW, rowTop);
         view.background->clear();
-        view.background->drawSolidRect(rowMin, rowMax, Color4F(0.12f, 0.145f, 0.19f, 1.0f));
-        view.background->drawRect(rowMin, rowMax, Color4F(0.29f, 0.34f, 0.42f, 1.0f), 1.5f);
+        view.background->fill(rowMin, rowMax, Color4F(0.12f, 0.145f, 0.19f, 1.0f));
+        view.background->border(rowMin, rowMax, Color4F(0.29f, 0.34f, 0.42f, 1.0f), 1.5f);
 
         const float textRight = rowMax.x - BUTTON_W - 48.0f;
         view.title->setPosition(Vec2(rowMin.x + 20.0f, rowMax.y - 34.0f));

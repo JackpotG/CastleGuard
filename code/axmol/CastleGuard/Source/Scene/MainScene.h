@@ -51,6 +51,8 @@
 #include "Battle/WaveDirector.h"
 #include "axmol.h"
 
+class PanelArt;
+
 class UpgradePanel;
 class ThreeChoicePanel;
 class ModeSelectPanel;
@@ -125,9 +127,9 @@ private:
     bool _showLaneLines = false;
     bool _showDepthLines = false;
     bool _showSpawnLine = false;
-    ax::DrawNode* _debugLaneLines = nullptr;
-    ax::DrawNode* _debugDepthLines = nullptr;
-    ax::DrawNode* _debugSpawnLine = nullptr;
+    PanelArt* _debugLaneLines = nullptr;
+    PanelArt* _debugDepthLines = nullptr;
+    PanelArt* _debugSpawnLine = nullptr;
     void gotoWave(int offset);             // 调试跳波：offset = ±1（清场但不动血量）
 
     // ---- 常驻开发面板（ImGui 扩展） ----
@@ -368,7 +370,7 @@ private:
     int _sceneID                                    = 0;
     ax::Node* _worldRoot                            = nullptr;  // 城内与战场共享的连续世界
     ax::Node* _battleRoot                           = nullptr;  // 战斗局部坐标，从城墙处展开俯视地面
-    ax::DrawNode* _worldBackdrop                    = nullptr;
+    PanelArt* _worldBackdrop                    = nullptr;
     ax::Node* _battlefield                          = nullptr;
     BattlefieldGround* _ground                      = nullptr;  // 战场背景层（_battlefield 的子节点）：地面、河岸、装饰
     // 记录上次布局时的可见尺寸，尺寸变化（旋转/窗口缩放）时自动重排战场

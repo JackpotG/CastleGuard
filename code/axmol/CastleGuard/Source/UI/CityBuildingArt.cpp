@@ -322,6 +322,9 @@ const char* frameOf(Kind kind)
 {
     switch (kind)
     {
+    case Kind::Armory: return FRAME_ARMORY;
+    case Kind::Academy: return FRAME_ACADEMY;
+    case Kind::Wallworks: return FRAME_WALLWORKS;
     case Kind::Workshop: return FRAME_WORKSHOP;
     case Kind::Cottage: return FRAME_COTTAGE;
     case Kind::TownShop: return FRAME_TOWN_SHOP;
@@ -337,12 +340,16 @@ const char* signFrameOf(Kind kind)
 Size referenceSize(Kind kind)
 {
     const Size design(DESIGN_WIDTH, DESIGN_HEIGHT);
-    return kind == Kind::Workshop ? city_layout::workshopSize(design) : city_layout::houseSize(design);
+    if (kind == Kind::Cottage || kind == Kind::TownShop) return city_layout::houseSize(design);
+    return city_layout::workshopSize(design);
 }
 
 std::vector<IconSheet::Entry> sheetEntries()
 {
     return {
+        makeEntry(FRAME_ARMORY, referenceSize(Kind::Armory), {-0.06f, -0.06f, 1.06f, 1.08f}, drawArmory),
+        makeEntry(FRAME_ACADEMY, referenceSize(Kind::Academy), {-0.06f, -0.06f, 1.06f, 1.20f}, drawAcademy),
+        makeEntry(FRAME_WALLWORKS, referenceSize(Kind::Wallworks), {-0.06f, -0.06f, 1.06f, 1.17f}, drawWallworks),
         makeEntry(FRAME_WORKSHOP, referenceSize(Kind::Workshop), {-0.03f, -0.06f, 1.03f, 1.10f}, drawWorkshop),
         makeEntry(FRAME_WORKSHOP_SIGN, referenceSize(Kind::Workshop), {0.76f, 0.12f, 1.01f, 0.70f},
                   drawWorkshopSignLayer),

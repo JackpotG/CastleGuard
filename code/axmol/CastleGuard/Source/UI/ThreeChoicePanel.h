@@ -1,5 +1,6 @@
 #pragma once
 
+
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
@@ -7,6 +8,8 @@
 #include <functional>
 #include <string>
 #include <utility>
+
+class PanelArt;
 
 class IconView;
 
@@ -42,17 +45,17 @@ public:
 private:
     struct ChoiceView
     {
-        ax::DrawNode* background  = nullptr;
+        PanelArt* background  = nullptr;
         IconView* icon            = nullptr;
         ax::ui::Text* title       = nullptr;
         ax::ui::Text* description = nullptr;
         ax::ui::Text* detail      = nullptr;
         ax::ui::Button* button    = nullptr;
-        ax::DrawNode* buttonBg    = nullptr;
+        PanelArt* buttonBg    = nullptr;
     };
 
-    ax::DrawNode* _backdrop = nullptr;
-    ax::DrawNode* _panel    = nullptr;
+    PanelArt* _backdrop = nullptr;
+    PanelArt* _panel    = nullptr;
     ax::ui::Text* _title    = nullptr;
     ax::ui::Text* _subtitle = nullptr;
     std::array<ChoiceView, CHOICE_COUNT> _views;

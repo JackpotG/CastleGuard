@@ -1,5 +1,6 @@
 #include "UI/BattleSettingsPanel.h"
 
+#include "UI/PanelArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 
@@ -11,10 +12,10 @@ using namespace ax;
 void BattleSettingsPanel::init(Scene* scene)
 {
     _button = Node::create();
-    auto* buttonArt = DrawNode::create();
-    buttonArt->drawSolidRect(Vec2::ZERO, Vec2(64.0f, 64.0f),
+    auto* buttonArt = PanelArt::create();
+    buttonArt->fill(Vec2::ZERO, Vec2(64.0f, 64.0f),
                              Color4F(0.10f, 0.18f, 0.20f, 0.91f));
-    buttonArt->drawRect(Vec2::ZERO, Vec2(64.0f, 64.0f),
+    buttonArt->border(Vec2::ZERO, Vec2(64.0f, 64.0f),
                         Color4F(0.78f, 0.83f, 0.76f, 1.0f), 2.0f);
     _button->addChild(buttonArt);
     auto* gear = IconView::create();
@@ -27,7 +28,7 @@ void BattleSettingsPanel::init(Scene* scene)
     scene->addChild(_button, 19);
 
     _panel = Node::create();
-    _art = DrawNode::create();
+    _art = PanelArt::create();
     _panel->addChild(_art);
     const auto addLabel = [this](const char* text, int size, const Color4B& color) {
         auto* label = Label::createWithSystemFont(text, "Arial", size);
@@ -60,9 +61,9 @@ void BattleSettingsPanel::layout(const Vec2& origin, const Size& visibleSize)
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
     _art->clear();
-    _art->drawSolidRect(origin, Vec2(right, top), Color4F(0.02f, 0.04f, 0.05f, 0.74f));
-    _art->drawSolidRect(panelMin, panelMax, Color4F(0.10f, 0.17f, 0.18f, 0.98f));
-    _art->drawRect(panelMin, panelMax, Color4F(0.70f, 0.78f, 0.70f, 1.0f), 3.0f);
+    _art->fill(origin, Vec2(right, top), Color4F(0.02f, 0.04f, 0.05f, 0.74f));
+    _art->fill(panelMin, panelMax, Color4F(0.10f, 0.17f, 0.18f, 0.98f));
+    _art->border(panelMin, panelMax, Color4F(0.70f, 0.78f, 0.70f, 1.0f), 3.0f);
     _title->setPosition(Vec2(center.x, panelMax.y - panelH * 0.10f));
     _music->setPosition(Vec2(center.x, panelMax.y - panelH * 0.25f));
     _effects->setPosition(Vec2(center.x, panelMax.y - panelH * 0.36f));
@@ -80,7 +81,7 @@ void BattleSettingsPanel::layout(const Vec2& origin, const Size& visibleSize)
     {
         *buttonRects[i] = Rect(center.x - buttonW * 0.5f, buttonY[i], buttonW, buttonH);
         const auto& rect = *buttonRects[i];
-        _art->drawSolidRect(rect.origin, rect.origin + Vec2(rect.size.width, rect.size.height), fills[i]);
+        _art->fill(rect.origin, rect.origin + Vec2(rect.size.width, rect.size.height), fills[i]);
         labels[i]->setPosition(Vec2(center.x, buttonY[i] + buttonH * 0.5f));
     }
 }

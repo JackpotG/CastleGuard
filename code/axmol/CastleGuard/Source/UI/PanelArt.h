@@ -1,0 +1,44 @@
+#pragma once
+
+#include "axmol.h"
+
+#include <cstddef>
+#include <vector>
+
+namespace IconSheet { struct Entry; }
+
+// Places reusable atlas pieces at the bounds calculated by the layout.
+class PanelArt : public ax::Node
+{
+public:
+    CREATE_FUNC(PanelArt);
+
+    void clear();
+    void fill(const ax::Vec2& low, const ax::Vec2& high, const ax::Color4F& color);
+    void border(const ax::Vec2& low, const ax::Vec2& high, const ax::Color4F& color, float width);
+    void line(const ax::Vec2& from, const ax::Vec2& to, const ax::Color4F& color, float width);
+    void stamp(const char* frame, const ax::Vec2& center, const ax::Color4F& color = ax::Color4F::WHITE);
+
+private:
+    ax::Sprite* takeSprite(const char* frame, const ax::Vec2& center, const ax::Color4F& color);
+    void bar(const ax::Vec2& center, const ax::Size& size, const ax::Color4F& color, float rotation = 0.0f);
+
+    std::vector<ax::Sprite*> _sprites;
+    std::size_t _used = 0;
+};
+
+namespace panel_art
+{
+inline constexpr char STUD[] = "panel/stud";
+inline constexpr char LINK_JOINT[] = "panel/link-joint";
+inline constexpr char ICON_BACK[] = "panel/icon-back";
+inline constexpr char ICON_RIM[] = "panel/icon-rim";
+inline constexpr char BADGE_BACK[] = "panel/badge-back";
+inline constexpr char BADGE_RIM[] = "panel/badge-rim";
+inline constexpr char COMPARE_ARROW[] = "panel/compare-arrow";
+inline constexpr char RESTART[] = "panel/restart";
+inline constexpr char NEXT[] = "panel/next";
+inline constexpr char HOME[] = "panel/home";
+
+std::vector<IconSheet::Entry> sheetEntries();
+}

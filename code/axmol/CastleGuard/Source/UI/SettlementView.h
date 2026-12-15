@@ -1,10 +1,13 @@
 #pragma once
 
+
 #include "Progression/EconomyModel.h"
 #include "axmol.h"
 
 #include <array>
 #include <string>
+
+class PanelArt;
 
 class IconView;
 
@@ -37,8 +40,8 @@ public:
 
 private:
     ax::Node* _layer = nullptr;
-    ax::DrawNode* _backdrop = nullptr;
-    ax::DrawNode* _panel = nullptr;
+    PanelArt* _backdrop = nullptr;
+    PanelArt* _panel = nullptr;
     std::array<IconView*, 3> _icons{};  // 击杀、金币、水晶
     std::array<ax::Label*, 3> _captions{};
     std::array<ax::Label*, 3> _values{};

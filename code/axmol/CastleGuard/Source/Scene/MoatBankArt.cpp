@@ -44,12 +44,6 @@ const Color4F LIP_TOP(0.32f, 0.17f, 0.11f, 1.0f);      // 冷却岩顶面：被�
 const Color4F FISSURE_OUTER(0.52f, 0.14f, 0.05f, 1.0f);
 const Color4F FISSURE_CORE(1.00f, 0.56f, 0.13f, 1.0f);
 
-// 窄熔岩的河岸略小一点，但不会小得太多：河岸是背景，不随熔岩宽度成比例缩放。
-float sizeFactor(float bandHeight)
-{
-    return 0.8f + 0.2f * std::clamp(bandHeight / 120.0f, 0.55f, 1.0f);
-}
-
 Color4F scaled(const Color4F& color, float brightness)
 {
     return Color4F(std::min(1.0f, color.r * brightness), std::min(1.0f, color.g * brightness),
@@ -162,6 +156,12 @@ void addFissures(std::vector<Piece>& out, gradient_art::Scatter& scatter, float 
     }
 }
 }  // namespace
+
+// 窄熔岩的河岸略小一点，但不会随熔岩宽度成比例缩放。
+float sizeFactor(float bandHeight)
+{
+    return 0.8f + 0.2f * std::clamp(bandHeight / 120.0f, 0.55f, 1.0f);
+}
 
 float Channel::edgeY(float x) const
 {

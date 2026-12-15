@@ -303,25 +303,9 @@ inline void drawGround(ax::DrawNode* art, const ax::Vec2& origin,
     drawTerrain(art, origin, visibleSize, wallTop, false);
 }
 
-// 熔岩河衔接版背景：有熔岩河时用。基础版的地形，加上河岸（焦土、冷却岩、裂口、河床）；
-// 河岸是这张背景的一部分，和地形画在同一个 DrawNode 里，用同样平涂多边形的画法和同一套地面色调。
-// 两个背景的差别就只有河岸：没有熔岩的地方，画面和基础版一模一样。
-// 熔岩本身盖在河道上，岸线是 lava_art::edgeHeight，两边共用，所以拼接处没有缝。channel 为空时等同基础版。
-inline void drawGroundWithMoat(ax::DrawNode* art, const ax::Vec2& origin, const ax::Size& visibleSize, float wallTop,
-                               const moat_bank::Channel& channel)
-{
-    if (channel.empty())
-    {
-        drawGround(art, origin, visibleSize, wallTop);
-        return;
-    }
-    drawGround(art, origin, visibleSize, wallTop);
-    moat_bank::draw(art, channel.band);
-}
-
 // 远处的雾：从战场中段起向远端渐浓的偏冷浅灰蓝（大气透视：越远越淡、越偏蓝），
 // 站在城墙上向外望，天边是一层薄雾，出怪的一端因此显得遥远，也和明亮的城内区分。
-// 和地面画在同一个 DrawNode 里（在装饰之下）：远端的树和战旗不被雾盖住，反而更容易看清，也省一次绘制。
+// 运行时放在地面之上、装饰之下，远端的树和战旗仍清晰。
 inline void drawHaze(ax::DrawNode* art, const ax::Vec2& origin,
                      const ax::Size& visibleSize, float wallTop)
 {
@@ -340,7 +324,7 @@ inline void drawHaze(ax::DrawNode* art, const ax::Vec2& origin,
     art->drawColoredTriangle(upper, upperColors);
 }
 
-// 完整的矢量版战场外景（地面 + 全部装饰），保留作参考与回退；运行时地面用 drawGround，装饰用精灵。
+// 完整的矢量版战场外景（地面 + 全部装饰），保留作参考与回退；地面和装饰各自烘焙。
 inline void drawExterior(ax::DrawNode* art, const ax::Vec2& origin,
                          const ax::Size& visibleSize, float wallTop)
 {

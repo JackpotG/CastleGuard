@@ -1,10 +1,13 @@
 #pragma once
 
+
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
 #include <functional>
 #include <utility>
+
+class PanelArt;
 
 enum class ModeHomeKind
 {
@@ -34,8 +37,8 @@ private:
     void layoutCity(const ax::Vec2& origin, const ax::Size& visibleSize);
 
     ModeHomeKind _kind = ModeHomeKind::Campaign;
-    ax::DrawNode* _backdrop       = nullptr;
-    ax::DrawNode* _accent         = nullptr;
+    PanelArt* _backdrop       = nullptr;
+    PanelArt* _accent         = nullptr;
     ax::ui::Text* _eyebrow        = nullptr;
     ax::ui::Text* _title          = nullptr;
     ax::ui::Text* _subtitle       = nullptr;
@@ -43,9 +46,9 @@ private:
     ax::ui::Text* _progress       = nullptr;
     ax::ui::Text* _combatSnapshot = nullptr;
     ax::ui::Button* _startButton  = nullptr;
-    ax::DrawNode* _startButtonBg  = nullptr;
+    PanelArt* _startButtonBg  = nullptr;
     ax::ui::Button* _workshopButton = nullptr;
-    ax::DrawNode* _workshopButtonBg = nullptr;
+    PanelArt* _workshopButtonBg = nullptr;
     CityGroundView* _ground = nullptr;  // 闯关主城的地面（底色、道路、广场、树）
     ax::Rect _wallHitRect;
     CityBuildingView* _workshopFacility = nullptr;

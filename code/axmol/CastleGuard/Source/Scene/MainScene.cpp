@@ -24,6 +24,7 @@
  ****************************************************************************/
 
 #include "Scene/MainScene.h"
+#include "UI/PanelArt.h"
 
 #include "Battle/BattleFrames.h"
 #include "Scene/BattlefieldArt.h"
@@ -180,7 +181,7 @@ bool MainScene::init()
     // 玩家钱包和成长存档在 GameData 构造时加载；新一局从当前城墙上限开始。
     _wallMaxHP = GameData::getInstance().wallMaxHealth();
     _wallHP    = _wallMaxHP;
-    _worldBackdrop = DrawNode::create();
+    _worldBackdrop = PanelArt::create();
     addChild(_worldBackdrop, -1);
     _worldRoot = Node::create();
     addChild(_worldRoot, 0);
@@ -210,9 +211,7 @@ bool MainScene::init()
     _skillHud.init(this, _battleRoot);
 
     /////////////////////////////
-    // 3. 战场骨架：全部用 DrawNode 矢量绘制占位，不依赖美术资源
-    //    DrawNode 是引擎自带的"画板节点"：直线/矩形/圆/多边形直接画，
-    //    原型验证和调试可视化的利器。
+    // 3. 建立共用世界中的战场背景、城墙和设施。
     buildBattlefield();
 
     /////////////////////////////
@@ -292,7 +291,7 @@ void MainScene::buildBattlefield()
     const float right = origin.x + visibleSize.width;
     const float top   = origin.y + visibleSize.height;
     _worldBackdrop->clear();
-    _worldBackdrop->drawSolidRect(origin, Vec2(right, top),
+    _worldBackdrop->fill(origin, Vec2(right, top),
                                  Color4F(0.40f, 0.51f, 0.38f, 1.0f));
 
 #if CG_DEBUG_TOOLS
@@ -333,11 +332,11 @@ void MainScene::buildBattlefield()
     _battlefield->addChild(_ground, 0);
 
 #if CG_DEBUG_TOOLS
-    _debugDepthLines = DrawNode::create();
+    _debugDepthLines = PanelArt::create();
     for (int i = 1; i < GROUND_BANDS; ++i)
     {
         const float y = wallTop + i * (top - wallTop) / GROUND_BANDS;
-        _debugDepthLines->drawSolidRect(Vec2(origin.x, y - 1.5f),
+        _debugDepthLines->fill(Vec2(origin.x, y - 1.5f),
                                          Vec2(right, y + 1.5f),
                                          Color4F(0.90f, 0.79f, 0.42f, 0.85f));
     }
@@ -345,12 +344,12 @@ void MainScene::buildBattlefield()
     _battlefield->addChild(_debugDepthLines, 2);
 
     // 车道：LANE_COUNT 条纵向分隔（怪物沿车道上→下推进，原作就是多车道出怪）
-    _debugLaneLines = DrawNode::create();
+    _debugLaneLines = PanelArt::create();
     const float laneW = visibleSize.width / LANE_COUNT;
     for (int i = 1; i < LANE_COUNT; ++i)
     {
         float x = origin.x + i * laneW;
-        _debugLaneLines->drawSolidRect(Vec2(x - 1.5f, wallTop),
+        _debugLaneLines->fill(Vec2(x - 1.5f, wallTop),
                                         Vec2(x + 1.5f, top),
                                         Color4F(0.90f, 0.79f, 0.42f, 0.7f));
     }
@@ -379,10 +378,10 @@ void MainScene::buildBattlefield()
 
 #if CG_DEBUG_TOOLS
     // 出怪线（顶）：横向红色虚线，贯穿全宽
-    _debugSpawnLine = DrawNode::create();
+    _debugSpawnLine = PanelArt::create();
     for (float x = origin.x; x + dash <= right; x += dash + gap)
     {
-        _debugSpawnLine->drawSolidRect(Vec2(x, spawnY), Vec2(x + dash, spawnY + lineW),
+        _debugSpawnLine->fill(Vec2(x, spawnY), Vec2(x + dash, spawnY + lineW),
                                         Color4F(0.9f, 0.15f, 0.15f, 1.0f));
     }
     _debugSpawnLine->setVisible(_showSpawnLine);

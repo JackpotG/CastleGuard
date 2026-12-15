@@ -1,4 +1,6 @@
 #include "UI/CastleDefenseView.h"
+
+#include "Scene/MoatArt.h"
 #include "Scene/WallFacilityArt.h"
 #include "UI/WallFacilityView.h"
 #include "UI/HudFrames.h"
@@ -17,8 +19,7 @@ using wall_facility::Slot;
 
 // 熔岩带两端各伸出屏幕之外的距离，要不小于带两端元素淡出的距离（lava_flow::EDGE_FADE），
 // 这样淡入淡出和绕回都发生在屏幕外。
-constexpr float LAVA_OVERSCAN = 64.0f;
-static_assert(LAVA_OVERSCAN >= lava_flow::EDGE_FADE, "overscan must cover the edge fade");
+static_assert(moat_art::OVERSCAN >= lava_flow::EDGE_FADE, "overscan must cover the edge fade");
 
 // 第 index 座魔法塔站在哪个塔台挂点上（0 左、1 右）。
 Slot towerSlot(int index)
@@ -104,8 +105,8 @@ void CastleDefenseView::placeLava()
         // 岩浆带贴着城墙远端的边缘，向外 lavaWidth 个单位，横向铺满战场。
         // 它是一条横穿战场的壕沟：两端各伸出屏幕之外一段（超出部分被视口裁掉），看上去一直延伸下去，没有端头。
         const float inset = std::min(4.0f, width * .1f);
-        const float left = _field.getMinX() - LAVA_OVERSCAN;
-        const float right = _field.getMaxX() + LAVA_OVERSCAN;
+        const float left = _field.getMinX() - moat_art::OVERSCAN;
+        const float right = _field.getMaxX() + moat_art::OVERSCAN;
         const float bottom = _wall.y + inset;
         _band = Rect(left, bottom, right - left, _wall.y + width - bottom);
     }

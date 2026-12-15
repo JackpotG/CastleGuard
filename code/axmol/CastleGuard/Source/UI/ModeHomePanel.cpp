@@ -1,4 +1,6 @@
 #include "UI/ModeHomePanel.h"
+
+#include "UI/PanelArt.h"
 #include "UI/CityBuildingView.h"
 #include "UI/CityGroundView.h"
 
@@ -17,11 +19,11 @@ constexpr float PRIMARY_H = 76.0f;
 constexpr float SECONDARY_W = 260.0f;
 constexpr float SECONDARY_H = 64.0f;
 
-void drawButton(DrawNode* background, const Size& size, const Color4F& fill, const Color4F& line)
+void drawButton(PanelArt* background, const Size& size, const Color4F& fill, const Color4F& line)
 {
     background->clear();
-    background->drawSolidRect(Vec2::ZERO, Vec2(size.width, size.height), fill);
-    background->drawRect(Vec2::ZERO, Vec2(size.width, size.height), line, 2.0f);
+    background->fill(Vec2::ZERO, Vec2(size.width, size.height), fill);
+    background->border(Vec2::ZERO, Vec2(size.width, size.height), line, 2.0f);
 }
 
 }  // namespace
@@ -55,8 +57,8 @@ bool ModeHomePanel::initWithKind(ModeHomeKind kind)
     // 肉鸽主页是屏幕面板，有深色底和强调条；闯关主城的底色和地面由 CityGroundView 负责。
     if (!campaign)
     {
-        _backdrop = DrawNode::create();
-        _accent   = DrawNode::create();
+        _backdrop = PanelArt::create();
+        _accent   = PanelArt::create();
         addChild(_backdrop, 0);
         addChild(_accent, 1);
     }
@@ -83,7 +85,7 @@ bool ModeHomePanel::initWithKind(ModeHomeKind kind)
     _startButton->setContentSize(Size(PRIMARY_W, PRIMARY_H));
     _startButton->setTitleFontName("Arial");
     _startButton->setTitleFontSize(29.0f);
-    _startButtonBg = DrawNode::create();
+    _startButtonBg = PanelArt::create();
     drawButton(_startButtonBg, _startButton->getContentSize(), accentColor,
                Color4F(0.88f, 0.94f, 1.0f, 1.0f));
     _startButton->addClickEventListener([this](Object*) {
@@ -98,7 +100,7 @@ bool ModeHomePanel::initWithKind(ModeHomeKind kind)
     _workshopButton->setTitleText("城堡工坊");
     _workshopButton->setTitleFontName("Arial");
     _workshopButton->setTitleFontSize(25.0f);
-    _workshopButtonBg = DrawNode::create();
+    _workshopButtonBg = PanelArt::create();
     drawButton(_workshopButtonBg, _workshopButton->getContentSize(),
                Color4F(0.14f, 0.20f, 0.28f, 1.0f), Color4F(0.55f, 0.68f, 0.82f, 1.0f));
     _workshopButton->addClickEventListener([this](Object*) {
@@ -145,14 +147,14 @@ void ModeHomePanel::layout(const Vec2& origin, const Size& visibleSize)
     const float bottom = origin.y;
 
     _backdrop->clear();
-    _backdrop->drawSolidRect(origin, origin + Vec2(visibleSize.width, visibleSize.height),
+    _backdrop->fill(origin, origin + Vec2(visibleSize.width, visibleSize.height),
                              Color4F(0.035f, 0.045f, 0.065f, 1.0f));
     _accent->clear();
     const Color4F accentColor = _kind == ModeHomeKind::Campaign
                                     ? Color4F(0.18f, 0.56f, 0.72f, 1.0f)
                                     : Color4F(0.72f, 0.30f, 0.42f, 1.0f);
-    _accent->drawSolidRect(Vec2(origin.x, top - 8.0f), Vec2(origin.x + visibleSize.width, top), accentColor);
-    _accent->drawSolidRect(Vec2(center.x - 150.0f, center.y + 62.0f),
+    _accent->fill(Vec2(origin.x, top - 8.0f), Vec2(origin.x + visibleSize.width, top), accentColor);
+    _accent->fill(Vec2(center.x - 150.0f, center.y + 62.0f),
                            Vec2(center.x + 150.0f, center.y + 65.0f), accentColor);
 
     _eyebrow->setPosition(Vec2(center.x, top - 90.0f));

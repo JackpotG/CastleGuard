@@ -39,6 +39,8 @@ std::vector<uint8_t> premultipliedBytes(Image& image)
 class Checker : public Node
 {
 public:
+    Checker(int firstPage, int endPage) : _pending(firstPage), _endPage(endPage) {}
+
     void onEnter() override
     {
         Node::onEnter();
@@ -117,7 +119,7 @@ private:
             _results.push_back(cell);
         }
 
-        if (fresh.page + 1 < IconSheet::PAGE_COUNT)
+        if (fresh.page + 1 < _endPage)
         {
             _pending = fresh.page + 1;
             return;
@@ -137,7 +139,8 @@ private:
                        ProgressionIcons::catalogHash());
     }
 
-    int _pending = 0;  // 下一个要检查的页；-1 表示正在烘焙
+    int _pending;  // 下一个要检查的页；-1 表示正在烘焙
+    int _endPage;
     std::vector<CellResult> _results;  // 各页累计
 };
 }  // namespace
@@ -148,8 +151,17 @@ Scene* createSceneIfRequested()
 {
     const char* flag = std::getenv("CG_CHECK_UI_ICONS");
     if (!flag || !*flag) return nullptr;
+    int firstPage = 0;
+    int endPage = IconSheet::PAGE_COUNT;
+    for (int page = 0; page < IconSheet::PAGE_COUNT; ++page)
+    {
+        if (std::string_view(flag) != IconSheet::pageInfo(page).name) continue;
+        firstPage = page;
+        endPage = page + 1;
+        break;
+    }
     auto* scene = Scene::create();
-    auto* checker = new Checker();
+    auto* checker = new Checker(firstPage, endPage);
     checker->init();
     checker->autorelease();
     scene->addChild(checker);

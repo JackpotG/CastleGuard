@@ -4,7 +4,7 @@
 #include "axmol.h"
 
 // 战场地面上的树、石头、草丛：一组图集精灵，随战场布局一起重建。
-// 地面本体（底色、草地、道路、栅栏）仍是 DrawNode；这里只负责装饰，所以装饰多了也不增加顶点数。
+// 地面图集由 BattlefieldGround 摆放，这里只负责装饰精灵。
 class BattlefieldProps : public ax::Node
 {
 public:

@@ -1,5 +1,6 @@
 #include "UI/ModeSelectPanel.h"
 
+#include "UI/PanelArt.h"
 #include <algorithm>
 
 using namespace ax;
@@ -9,19 +10,19 @@ namespace
 constexpr float BUTTON_W = 190.0f;
 constexpr float BUTTON_H = 58.0f;
 
-void drawButton(DrawNode* node, const Size& size, const Color4F& color)
+void drawButton(PanelArt* node, const Size& size, const Color4F& color)
 {
     node->clear();
-    node->drawSolidRect(Vec2::ZERO, Vec2(size.width, size.height), color);
-    node->drawRect(Vec2::ZERO, Vec2(size.width, size.height), Color4F(0.78f, 0.92f, 1.0f, 1.0f), 2.0f);
+    node->fill(Vec2::ZERO, Vec2(size.width, size.height), color);
+    node->border(Vec2::ZERO, Vec2(size.width, size.height), Color4F(0.78f, 0.92f, 1.0f, 1.0f), 2.0f);
 }
 }  // namespace
 
 bool ModeSelectPanel::init()
 {
     if (!Node::init()) return false;
-    _backdrop = DrawNode::create();
-    _panel    = DrawNode::create();
+    _backdrop = PanelArt::create();
+    _panel    = PanelArt::create();
     addChild(_backdrop, 0);
     addChild(_panel, 1);
     _title = ui::Text::create("选择守城方式", "Arial", 44);
@@ -40,7 +41,7 @@ bool ModeSelectPanel::init()
     for (size_t i = 0; i < _views.size(); ++i)
     {
         auto& view = _views[i];
-        view.background = DrawNode::create();
+        view.background = PanelArt::create();
         view.title = ui::Text::create(titles[i], "Arial", 31);
         view.title->setAnchorPoint(Vec2(0.0f, 0.5f));
         view.description = ui::Text::create(descriptions[i], "Arial", 21);
@@ -54,7 +55,7 @@ bool ModeSelectPanel::init()
         view.button->setTitleText(i == 0 ? "开始推关" : "开始无尽");
         view.button->setTitleFontName("Arial");
         view.button->setTitleFontSize(24.0f);
-        view.buttonBg = DrawNode::create();
+        view.buttonBg = PanelArt::create();
         drawButton(view.buttonBg, view.button->getContentSize(), colors[i]);
         view.button->addClickEventListener([this, i](Object*) {
             if (_choiceCallback) _choiceCallback(i == 1);
@@ -77,11 +78,11 @@ void ModeSelectPanel::layout(const Vec2& origin, const Size& visibleSize)
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
     _backdrop->clear();
-    _backdrop->drawSolidRect(origin, origin + Vec2(visibleSize.width, visibleSize.height),
+    _backdrop->fill(origin, origin + Vec2(visibleSize.width, visibleSize.height),
                              Color4F(0.02f, 0.03f, 0.05f, 0.94f));
     _panel->clear();
-    _panel->drawSolidRect(panelMin, panelMax, Color4F(0.08f, 0.10f, 0.14f, 1.0f));
-    _panel->drawRect(panelMin, panelMax, Color4F(0.68f, 0.74f, 0.84f, 1.0f), 3.0f);
+    _panel->fill(panelMin, panelMax, Color4F(0.08f, 0.10f, 0.14f, 1.0f));
+    _panel->border(panelMin, panelMax, Color4F(0.68f, 0.74f, 0.84f, 1.0f), 3.0f);
     _title->setPosition(Vec2(center.x, panelMax.y - 52.0f));
     _subtitle->setPosition(Vec2(center.x, panelMax.y - 92.0f));
 
@@ -94,8 +95,8 @@ void ModeSelectPanel::layout(const Vec2& origin, const Size& visibleSize)
         const Vec2 rowMin(panelMin.x + 24.0f, rowTop - rowH);
         const Vec2 rowMax(rowMin.x + rowW, rowTop);
         view.background->clear();
-        view.background->drawSolidRect(rowMin, rowMax, Color4F(0.13f, 0.16f, 0.21f, 1.0f));
-        view.background->drawRect(rowMin, rowMax, Color4F(0.30f, 0.35f, 0.43f, 1.0f), 1.5f);
+        view.background->fill(rowMin, rowMax, Color4F(0.13f, 0.16f, 0.21f, 1.0f));
+        view.background->border(rowMin, rowMax, Color4F(0.30f, 0.35f, 0.43f, 1.0f), 1.5f);
         view.title->setPosition(Vec2(rowMin.x + 24.0f, rowMax.y - 38.0f));
         view.description->setTextAreaSize(Size(std::max(190.0f, rowW - BUTTON_W - 72.0f), 82.0f));
         view.description->setPosition(Vec2(rowMin.x + 24.0f, rowMin.y + rowH * 0.43f));

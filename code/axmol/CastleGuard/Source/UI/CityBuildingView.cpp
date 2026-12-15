@@ -22,17 +22,13 @@ bool CityBuildingView::initWithKind(Kind kind)
 {
     if (!Node::init()) return false;
     _kind = kind;
-    if (city_building_art::frameOf(kind))
+    _sprite = IconView::create();
+    addChild(_sprite);
+    // 工坊盾旗在屋顶细线之上，独立成层。
+    if (city_building_art::signFrameOf(kind))
     {
-        _sprite = IconView::create();
-        addChild(_sprite);
-        // 盾旗独立成层：矢量版里 DrawNode 会把细线排在填色后绘制，盾旗要遮住屋顶细线必须另起一层，
-        // 烘焙后保持同样的分层。
-        if (city_building_art::signFrameOf(kind))
-        {
-            _signSprite = IconView::create();
-            addChild(_signSprite, 1);
-        }
+        _signSprite = IconView::create();
+        addChild(_signSprite, 1);
     }
     const char* name = "";
     const char* detail = "";
@@ -58,10 +54,7 @@ void CityBuildingView::layout(const Rect& bounds)
 {
     setPosition(bounds.origin);
     setContentSize(bounds.size);
-    if (_sprite)
-        layoutSprites(bounds.size);
-    else
-        layoutVector(Rect(Vec2::ZERO, bounds.size));
+    layoutSprites(bounds.size);
     _title->setFontSize(std::min(26.0f, bounds.size.width / 4.4f));
     _detail->setFontSize(std::min(18.0f, bounds.size.width / 4.5f));
     _title->setPosition(Vec2(bounds.size.width * .5f, -20));
@@ -81,18 +74,6 @@ void CityBuildingView::layoutSprites(const Size& size)
         _signSprite->show(city_building_art::signFrameOf(_kind));
         _signSprite->setScale(scaleX, scaleY);
     }
-}
-
-// 没有登记图集帧的建筑：保留原来的矢量绘制，第一次需要时才创建绘制节点。
-void CityBuildingView::layoutVector(const Rect& local)
-{
-    if (!_art)
-    {
-        _art = DrawNode::create();
-        addChild(_art);
-    }
-    _art->clear();
-    city_building_art::draw(_art, _kind, local);
 }
 
 bool CityBuildingView::containsWorldPoint(const Vec2& point) const
