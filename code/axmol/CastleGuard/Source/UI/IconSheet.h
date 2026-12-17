@@ -20,7 +20,8 @@ inline constexpr int PAGE_FIELD = 2;  // field-art：城墙外的战场：熔岩
 inline constexpr int PAGE_PANEL = 3;  // panel-art：界面底板、标记与按钮图案
 inline constexpr int PAGE_GROUND = 4; // ground-art：主城与战场地面
 inline constexpr int PAGE_MOAT = 5;   // moat-art：熔岩河面与河岸
-inline constexpr int PAGE_COUNT = 6;
+inline constexpr int PAGE_NUMBER = 6; // number-art：带描边的数字与符号
+inline constexpr int PAGE_COUNT = 7;
 
 struct PageInfo
 {
@@ -50,6 +51,8 @@ struct Entry
     // 这时 half 只管纵向。放在最后，前面的成员保持原有的聚合初始化顺序。
     float halfX = 0;
     int page = PAGE_GAME;  // 烘焙进哪一页
+    // 数字等原稿由导出器创建为节点，在与矢量稿相同的坐标系中烘焙。
+    std::function<ax::Node*(float bakeScale)> makeBakeSource;
 };
 
 // 本帧实际使用的烘焙倍率。
@@ -67,7 +70,8 @@ const Entry* find(const std::string& frame);
 // 某一页的全部帧，顺序与 entries() 中的相对顺序一致。
 std::vector<const Entry*> entriesOfPage(int page);
 
-// 首次调用时载入这一页并为纹理生成 mipmap；图集缺失或损坏返回 false（已记日志）。各页独立，
-// 一页缺失只影响这一页的帧（退回矢量绘制），不拖累别的页。
+// 载入图集并为纹理生成 mipmap。资源缺失时记录错误。
 bool load(int page);
+ax::SpriteFrame* loadFrame(const Entry& entry);
+ax::SpriteFrame* loadFrame(const std::string& frame);
 }  // namespace IconSheet

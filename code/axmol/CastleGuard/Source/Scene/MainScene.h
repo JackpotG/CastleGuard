@@ -52,6 +52,7 @@
 #include "axmol.h"
 
 class PanelArt;
+class NumberView;
 
 class UpgradePanel;
 class ThreeChoicePanel;
@@ -275,8 +276,8 @@ private:
     void advanceEndlessWave();
     SupplyCrateView* _coinCrate         = nullptr;
     SupplyCrateView* _crystalCrate      = nullptr;
-    ax::Label* _coinLabel               = nullptr;
-    ax::Label* _crystalLabel            = nullptr;
+    NumberView* _coinLabel              = nullptr;
+    NumberView* _crystalLabel           = nullptr;
     CoinPickupAnimator _coinPickups;
     SettlementView _settlementView;
     UpgradePanel* _upgradePanel         = nullptr;

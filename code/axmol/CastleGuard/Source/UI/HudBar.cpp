@@ -12,6 +12,7 @@ namespace
 Sprite* makeQuad(Node* parent, int z, const Color4F& color)
 {
     auto* quad = PanelArt::createSolid();
+    if (!quad) return nullptr;
     quad->setAnchorPoint(Vec2::ZERO);
     quad->setColor(Color3B(static_cast<uint8_t>(color.r * 255.0f + 0.5f),
                            static_cast<uint8_t>(color.g * 255.0f + 0.5f),
@@ -47,6 +48,7 @@ bool HudBar::init(const Style& style)
         return false;
     _style = style;
     _back = makeQuad(this, 0, style.back);
+    if (!_back) return true;
     _fill = makeQuad(this, 1, _fillColor);
     for (auto& edge : _edges)
         edge = makeQuad(this, 2, style.border);
@@ -55,7 +57,7 @@ bool HudBar::init(const Style& style)
 
 void HudBar::setBarSize(const Size& size)
 {
-    if (size.equals(_size))
+    if (!_back || size.equals(_size))
         return;
     _size = size;
     applyGeometry();
@@ -64,6 +66,7 @@ void HudBar::setBarSize(const Size& size)
 
 void HudBar::setFill(float ratio, const Color4F& color)
 {
+    if (!_fill) return;
     ratio = std::clamp(ratio, 0.0f, 1.0f);
     if (ratio == _ratio && color == _fillColor)
         return;

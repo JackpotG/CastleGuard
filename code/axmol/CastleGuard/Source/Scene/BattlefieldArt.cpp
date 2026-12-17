@@ -19,7 +19,7 @@ constexpr float MARGIN = 3.0f;
 constexpr float PI = 3.14159265f;
 
 // 荒野装饰的画笔：坐标按“参考尺寸下的像素”书写，按 size / reference 整体缩放，再平移到落点 at。
-// 这样每件装饰的原稿只写一遍，登记图集（size = reference）和按实际大小回退绘制走同一份代码。
+// 每件装饰的原稿可以按参考大小登记图集，也可以按实际大小做矢量预览。
 class WildPen
 {
 public:

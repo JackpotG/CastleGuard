@@ -16,6 +16,14 @@ Color3B asRgb(const Color4F& color)
 {
     return Color3B(Color4B(color));
 }
+
+void useSolidCenter(Sprite* sprite)
+{
+    // 拉伸白色贴片时避开四周透明的边。
+    const auto rect = sprite->getTextureRect();
+    const auto origin = rect.origin + (rect.size - Size(SOLID_SAMPLE, SOLID_SAMPLE)) * 0.5f;
+    sprite->setTextureRect(Rect(origin.x, origin.y, SOLID_SAMPLE, SOLID_SAMPLE));
+}
 }
 
 void PanelArt::clear()
@@ -27,13 +35,12 @@ void PanelArt::clear()
 
 Sprite* PanelArt::takeSprite(const char* frame, const Vec2& center, const Color4F& color)
 {
-    if (!IconSheet::load(IconSheet::PAGE_PANEL)) return nullptr;
-    auto* spriteFrame = SpriteFrameCache::getInstance()->getSpriteFrameByName(frame);
+    auto* spriteFrame = IconSheet::loadFrame(frame);
     if (!spriteFrame) return nullptr;
 
     if (_used == _sprites.size())
     {
-        auto* sprite = Sprite::create();
+        auto* sprite = Sprite::createWithSpriteFrame(spriteFrame);
         addChild(sprite, -1);
         _sprites.push_back(sprite);
     }
@@ -53,10 +60,7 @@ void PanelArt::bar(const Vec2& center, const Size& size, const Color4F& color, f
     auto* sprite = takeSprite(SOLID, center, color);
     if (!sprite) return;
 
-    // Sample the opaque center so stretching a large panel cannot stretch the transparent gutter.
-    const auto rect = sprite->getTextureRect();
-    const auto origin = rect.origin + (rect.size - Size(SOLID_SAMPLE, SOLID_SAMPLE)) * 0.5f;
-    sprite->setTextureRect(Rect(origin.x, origin.y, SOLID_SAMPLE, SOLID_SAMPLE));
+    useSolidCenter(sprite);
     sprite->setScale(size.width / SOLID_SAMPLE, size.height / SOLID_SAMPLE);
     sprite->setRotation(rotation);
 }
@@ -85,20 +89,10 @@ void PanelArt::line(const Vec2& from, const Vec2& to, const Color4F& color, floa
 
 Sprite* PanelArt::createSolid()
 {
-    auto* sprite = Sprite::create();
-    auto* frame = IconSheet::load(IconSheet::PAGE_PANEL) ? SpriteFrameCache::getInstance()->getSpriteFrameByName(SOLID) : nullptr;
-    if (frame)
-    {
-        sprite->setSpriteFrame(frame);
-        // 只取不透明的中心：拉伸时不会把贴片四周透明的边带进来。
-        const auto rect = sprite->getTextureRect();
-        const auto origin = rect.origin + (rect.size - Size(SOLID_SAMPLE, SOLID_SAMPLE)) * 0.5f;
-        sprite->setTextureRect(Rect(origin.x, origin.y, SOLID_SAMPLE, SOLID_SAMPLE));
-    }
-    else
-    {
-        sprite->setTextureRect(Rect(0.0f, 0.0f, 2.0f, 2.0f));
-    }
+    auto* frame = IconSheet::loadFrame(SOLID);
+    if (!frame) return nullptr;
+    auto* sprite = Sprite::createWithSpriteFrame(frame);
+    useSolidCenter(sprite);
     return sprite;
 }
 
@@ -166,7 +160,7 @@ void next(DrawNode* node, const Color4F&)
 {
     using namespace icon_shapes;
     const auto shaft = roundedRect(Vec2(-17.0f, -2.8f), Vec2(3.0f, 2.8f), 2.8f, CORNER_BOTTOM_LEFT | CORNER_TOP_LEFT);
-    const Polygon head{Vec2(3.0f, -11.5f), Vec2(19.5f, 0.0f), Vec2(3.0f, 11.5f)};
+    const icon_shapes::Polygon head{Vec2(3.0f, -11.5f), Vec2(19.5f, 0.0f), Vec2(3.0f, 11.5f)};
     paint(node, {part(shaft, GLYPH), part(head, GLYPH)}, Vec2(-1.25f, 0.0f));
 }
 
@@ -176,12 +170,12 @@ void home(DrawNode* node, const Color4F&)
 {
     using namespace icon_shapes;
     const auto slope = [](float x) { return 18.5f - 17.5f / 19.0f * x; };  // 右侧屋顶斜边的高度
-    const Polygon roof{Vec2(-19.0f, 1.0f), Vec2(19.0f, 1.0f), Vec2(0.0f, 18.5f)};
-    const Polygon wall{Vec2(-14.0f, -16.0f), Vec2(14.0f, -16.0f), Vec2(14.0f, 1.0f), Vec2(-14.0f, 1.0f)};
-    const Polygon chimney{Vec2(8.0f, slope(8.0f)), Vec2(12.5f, slope(12.5f)), Vec2(12.5f, 17.0f), Vec2(8.0f, 17.0f)};
-    const Polygon eave{Vec2(-14.0f, -1.2f), Vec2(14.0f, -1.2f), Vec2(14.0f, 1.0f), Vec2(-14.0f, 1.0f)};
-    const Polygon windowLeft{Vec2(-11.0f, -9.5f), Vec2(-6.8f, -9.5f), Vec2(-6.8f, -5.0f), Vec2(-11.0f, -5.0f)};
-    const Polygon windowRight{Vec2(6.8f, -9.5f), Vec2(11.0f, -9.5f), Vec2(11.0f, -5.0f), Vec2(6.8f, -5.0f)};
+    const icon_shapes::Polygon roof{Vec2(-19.0f, 1.0f), Vec2(19.0f, 1.0f), Vec2(0.0f, 18.5f)};
+    const icon_shapes::Polygon wall{Vec2(-14.0f, -16.0f), Vec2(14.0f, -16.0f), Vec2(14.0f, 1.0f), Vec2(-14.0f, 1.0f)};
+    const icon_shapes::Polygon chimney{Vec2(8.0f, slope(8.0f)), Vec2(12.5f, slope(12.5f)), Vec2(12.5f, 17.0f), Vec2(8.0f, 17.0f)};
+    const icon_shapes::Polygon eave{Vec2(-14.0f, -1.2f), Vec2(14.0f, -1.2f), Vec2(14.0f, 1.0f), Vec2(-14.0f, 1.0f)};
+    const icon_shapes::Polygon windowLeft{Vec2(-11.0f, -9.5f), Vec2(-6.8f, -9.5f), Vec2(-6.8f, -5.0f), Vec2(-11.0f, -5.0f)};
+    const icon_shapes::Polygon windowRight{Vec2(6.8f, -9.5f), Vec2(11.0f, -9.5f), Vec2(11.0f, -5.0f), Vec2(6.8f, -5.0f)};
     paint(node,
           {part(roof, GLYPH), part(wall, GLYPH), part(chimney, GLYPH),
            part(eave, GLYPH_DETAIL, false), part(arch(Vec2(0.0f, -16.0f), 3.8f, 11.5f), GLYPH_DETAIL, false),

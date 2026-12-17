@@ -5,6 +5,7 @@
 #include <array>
 
 class HudBar;
+class NumberView;
 
 struct BossHealthSummary
 {
@@ -25,7 +26,7 @@ public:
 
 private:
     HudBar* _wallBar = nullptr;
-    ax::Label* _wallLabel = nullptr;
+    NumberView* _wallLabel = nullptr;
     int _wallHealthShown = -1;
     int _wallMaximumShown = -1;
     HudBar* _bossBar = nullptr;

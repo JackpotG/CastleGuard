@@ -20,7 +20,7 @@ public:
     void stamp(const char* frame, const ax::Vec2& center, const ax::Color4F& color = ax::Color4F::WHITE);
 
     // 一块纯色方块：图集里白色贴片的不透明中心，调用方用 setScale 拉成想要的尺寸、用 setColor 与 setOpacity 上色。
-    // 面板页缺失时退回引擎自带的白色纹理。方块的原始边长取 getTextureRect().size，不要写死。
+    // 缺少贴片时返回 nullptr。方块的原始边长取 getTextureRect().size。
     static ax::Sprite* createSolid();
 
 private:

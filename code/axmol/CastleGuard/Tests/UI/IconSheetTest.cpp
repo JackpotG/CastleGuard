@@ -51,7 +51,7 @@ TEST_SUITE("IconSheet")
             CHECK(names.insert(entry.frame).second);
             CHECK(entry.half > 0);
             CHECK(entry.reference > 0);
-            CHECK(static_cast<bool>(entry.draw));
+            CHECK(static_cast<bool>(entry.draw) != static_cast<bool>(entry.makeBakeSource));
         }
         CHECK(IconSheet::find(IconFrames::UI_GEAR) != nullptr);
         CHECK(IconSheet::find("no/such-frame") == nullptr);

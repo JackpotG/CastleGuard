@@ -13,11 +13,13 @@
 #include "UI/HudArt.h"
 #include "UI/IconArt.h"
 #include "UI/IconFrames.h"
+#include "UI/NumberView.h"
 #include "UI/PanelArt.h"
 #include "UI/ProgressionIcons.h"
 #include "UI/UpgradeVisuals.h"
 
 #include <unordered_map>
+#include <unordered_set>
 
 using namespace ax;
 
@@ -105,6 +107,7 @@ std::vector<Entry> build()
     for (auto& entry : panel_art::sheetEntries()) result.push_back(std::move(entry));
     for (auto& entry : ground_art::sheetEntries()) result.push_back(std::move(entry));
     for (auto& entry : moat_art::sheetEntries()) result.push_back(std::move(entry));
+    for (auto& entry : number_art::sheetEntries()) result.push_back(std::move(entry));
     return result;
 }
 }  // namespace
@@ -112,7 +115,8 @@ std::vector<Entry> build()
 const PageInfo& pageInfo(int page)
 {
     static const PageInfo pages[PAGE_COUNT] = {{"game-art", 2048}, {"city-art", 1024}, {"field-art", 1024},
-                                                {"panel-art", 512}, {"ground-art", 2048}, {"moat-art", 1024}};
+                                              {"panel-art", 512}, {"ground-art", 2048}, {"moat-art", 1024},
+                                              {"number-art", 512}};
     return pages[page >= 0 && page < PAGE_COUNT ? page : PAGE_GAME];
 }
 
@@ -153,25 +157,31 @@ std::vector<const Entry*> entriesOfPage(int page)
 
 bool load(int page)
 {
-    static bool reported[PAGE_COUNT] = {};  // 缺图集时每个图标都会尝试载入，每页只报一次
+    // Packaged resources are fixed for the running game. Avoid hitting the filesystem on every draw
+    // request if a page failed to load.
+    static bool unavailable[PAGE_COUNT] = {};
+    if (page < 0 || page >= PAGE_COUNT || unavailable[page]) return false;
     const std::string plist = plistPath(page);
     auto* cache = SpriteFrameCache::getInstance();
     if (!cache->isSpriteFramesWithFileLoaded(plist))
     {
-        if (!FileUtils::getInstance()->isFileExist(plist))
+        auto* files = FileUtils::getInstance();
+        const auto png = pngPath(page);
+        if (!files->isFileExist(plist) || !files->isFileExist(png))
         {
-            if (!reported[page]) AXLOGE("[IconSheet] atlas {} is missing; its icons fall back to vector drawing", plist);
-            reported[page] = true;
+            AXLOGE("[IconSheet] atlas is incomplete; expected {} and {}", plist, png);
+            unavailable[page] = true;
             return false;
         }
         cache->addSpriteFramesWithFile(plist);
     }
     // 任取本页一帧找到图集纹理；图标缩小显示时用 mipmap 抑制锯齿。图集是 2 的幂尺寸，满足 mipmap 要求。
     const auto onPage = entriesOfPage(page);
-    auto* frame = onPage.empty() ? nullptr : cache->getSpriteFrameByName(onPage.front()->frame);
+    auto* frame = onPage.empty() ? nullptr : cache->findFrame(onPage.front()->frame);
     if (!frame || !frame->getTexture())
     {
-        AXLOGE("[IconSheet] atlas {} loaded but its first frame is absent", plist);
+        AXLOGE("[IconSheet] atlas {} has no usable texture", plist);
+        unavailable[page] = true;
         return false;
     }
     auto* texture = frame->getTexture();
@@ -183,5 +193,24 @@ bool load(int page)
             backend::SamplerAddressMode::CLAMP_TO_EDGE));
     }
     return true;
+}
+
+SpriteFrame* loadFrame(const Entry& entry)
+{
+    if (!load(entry.page)) return nullptr;
+    auto* frame = SpriteFrameCache::getInstance()->findFrame(entry.frame);
+    if (frame && frame->getTexture()) return frame;
+    static std::unordered_set<std::string> reported;
+    if (reported.insert(entry.frame).second)
+        AXLOGE("[IconSheet] frame '{}' is missing from {}", entry.frame, plistPath(entry.page));
+    return nullptr;
+}
+
+SpriteFrame* loadFrame(const std::string& frame)
+{
+    const auto* entry = find(frame);
+    if (entry) return loadFrame(*entry);
+    AXLOGE("[IconSheet] unknown frame '{}'", frame);
+    return nullptr;
 }
 }  // namespace IconSheet

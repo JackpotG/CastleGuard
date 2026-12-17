@@ -97,7 +97,7 @@ TEST_SUITE("IconShapes")
         CHECK(minY == doctest::Approx(-3.0f));
         CHECK(maxY == doctest::Approx(4.0f));
         // 圆角的角没有顶点落在方角上。
-        const auto hasPoint = [](const Polygon& polygon, const ax::Vec2& at) {
+        const auto hasPoint = [](const icon_shapes::Polygon& polygon, const ax::Vec2& at) {
             return std::any_of(polygon.begin(), polygon.end(), [&](const ax::Vec2& p) { return distance(p, at) < 1e-3f; });
         };
         CHECK_FALSE(hasPoint(all, high));

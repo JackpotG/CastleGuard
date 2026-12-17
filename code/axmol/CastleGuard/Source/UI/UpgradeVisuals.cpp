@@ -140,7 +140,7 @@ void drawPadlock(DrawNode* art, const Vec2& center, float radius, const Color4F&
                            center + Vec2(side * (shackleMid - shackleThickness * .5f), r * .06f)});
     const auto body = roundedRect(center + Vec2(-r * .74f, -r * .80f), center + Vec2(r * .74f, r * .10f), r * .22f);
     const Color4F hole(0.0f, 0.0f, 0.0f, 0.55f);
-    const Polygon stem{center + Vec2(-r * .07f, -r * .26f), center + Vec2(r * .07f, -r * .26f),
+    const icon_shapes::Polygon stem{center + Vec2(-r * .07f, -r * .26f), center + Vec2(r * .07f, -r * .26f),
                        center + Vec2(r * .12f, -r * .62f), center + Vec2(-r * .12f, -r * .62f)};
     paint(art, {part(std::move(shackle), color, false), part(body, color, false),
                 part(disc(center + Vec2(0, -r * .30f), r * .17f, 16), hole, false), part(stem, hole, false)},

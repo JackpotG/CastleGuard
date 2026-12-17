@@ -134,12 +134,12 @@ std::vector<IconSheet::Entry> sheetEntries()
 void place(Sprite* sprite, Layer layer, const Rect& band)
 {
     sprite->setVisible(false);
-    if (band.size.width <= 0 || band.size.height <= 0 || !IconSheet::load(IconSheet::PAGE_MOAT)) return;
+    if (band.size.width <= 0 || band.size.height <= 0) return;
     const int index = referenceIndex(band.size.height);
     const char* name = layer == Layer::Bank ? BANK_FRAMES[index] : LAVA_FRAMES[index];
-    auto* frame = SpriteFrameCache::getInstance()->getSpriteFrameByName(name);
-    if (!frame) return;
     const auto& entry = *IconSheet::find(name);
+    auto* frame = IconSheet::loadFrame(entry);
+    if (!frame) return;
     // Reuse the sprite after an arbitrary-width preview. Stock widths use a single quad.
     sprite->setBatchNode(nullptr);
     sprite->setSpriteFrame(frame);

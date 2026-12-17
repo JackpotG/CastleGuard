@@ -2,6 +2,7 @@
 
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
+#include "UI/NumberView.h"
 
 #include <algorithm>
 
@@ -25,11 +26,7 @@ void CoinPickupAnimator::init(Node* parent)
         popupIcon->setPosition(Vec2(-14.0f, 0.0f));
         popupIcon->show(IconFrames::PICKUP_POPUP_COIN);
         pickup.popup->addChild(popupIcon);
-        pickup.popupAmount = Label::createWithSystemFont("", "Arial", 22);
-        pickup.popupAmount->setAnchorPoint(Vec2(0.0f, 0.5f));
-        pickup.popupAmount->setPosition(Vec2::ZERO);
-        pickup.popupAmount->setTextColor(Color4B(255, 222, 105, 255));
-        pickup.popupAmount->enableOutline(Color4B(36, 25, 13, 230), 2);
+        pickup.popupAmount = NumberView::create(NumberView::Style::Pickup, TextHAlignment::LEFT);
         pickup.popup->addChild(pickup.popupAmount);
         pickup.popup->setVisible(false);
         parent->addChild(pickup.popup, 5);

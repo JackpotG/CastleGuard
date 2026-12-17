@@ -174,7 +174,7 @@ void drawScorch(ax::DrawNode* art, const ax::Vec2& center, float size);
 void drawDryTuft(ax::DrawNode* art, const ax::Vec2& base, float height);
 void drawWarBanner(ax::DrawNode* art, const ax::Vec2& base, float height);
 
-// 画一件装饰的矢量版：烘焙原稿与图集缺失时的回退都走它。
+// 画一件装饰的矢量原稿，供图集烘焙。
 inline void drawProp(ax::DrawNode* art, const Prop& prop)
 {
     const std::string frame = prop.frame;
@@ -324,7 +324,7 @@ inline void drawHaze(ax::DrawNode* art, const ax::Vec2& origin,
     art->drawColoredTriangle(upper, upperColors);
 }
 
-// 完整的矢量版战场外景（地面 + 全部装饰），保留作参考与回退；地面和装饰各自烘焙。
+// 完整的矢量版战场外景（地面 + 全部装饰），保留作烘焙参考。
 inline void drawExterior(ax::DrawNode* art, const ax::Vec2& origin,
                          const ax::Size& visibleSize, float wallTop)
 {

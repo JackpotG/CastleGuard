@@ -5,7 +5,7 @@
 #include <string>
 
 // 一个可独立创建、摆放和显示的图标。以节点位置为图标中心；
-// 优先显示图集精灵，图集不可用时回退到矢量原稿，所以缺图集也不会让界面空掉。
+// 从图集加载精灵。帧缺失时，该部件隐藏并记录资源错误。
 class IconView : public ax::Node
 {
 public:
@@ -21,7 +21,6 @@ private:
     bool init() override;
 
     ax::Sprite* _sprite = nullptr;
-    ax::DrawNode* _vector = nullptr;  // 回退用，第一次需要时才创建
     std::string _frame;
     float _radius = -1.0f;
     ax::Color4F _tint = ax::Color4F::WHITE;

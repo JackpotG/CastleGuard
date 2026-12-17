@@ -219,7 +219,7 @@ void flipRows(uint8_t* rgba, int width, int height)
 struct Keepalive
 {
     RenderTexture* target = nullptr;
-    std::vector<DrawNode*> art;
+    std::vector<Node*> art;
     ~Keepalive()
     {
         for (auto* node : art) node->release();
@@ -248,18 +248,31 @@ void bake(int page, std::function<void(Outcome)> done)
     auto keep = std::make_shared<Keepalive>();
     keep->target = RenderTexture::create(result.width, result.height, backend::PixelFormat::RGBA8);
     keep->target->retain();
-    keep->target->beginWithClear(0, 0, 0, 0);
     for (const auto& slot : result.slots)
     {
-        auto* art = DrawNode::create();
-        slot.entry->draw(art, Color4F::WHITE);
+        Node* art = nullptr;
+        if (slot.entry->makeBakeSource)
+            art = slot.entry->makeBakeSource(IconSheet::bakeScale(*slot.entry));
+        else if (slot.entry->draw)
+        {
+            auto* draft = DrawNode::create();
+            slot.entry->draw(draft, Color4F::WHITE);
+            art = draft;
+        }
+        if (!art)
+        {
+            done(Outcome{"could not create bake source for " + slot.entry->frame, {}});
+            return;
+        }
         art->setScale(IconSheet::bakeScale(*slot.entry));
         // 渲染目标坐标自下而上；图像坐标自上而下，verify 会确认实际读回的行序。
         art->setPosition(Vec2(slot.x + slot.w * 0.5f, result.height - (slot.y + slot.h * 0.5f)));
         art->retain();
         keep->art.push_back(art);
-        art->visit(director->getRenderer(), Mat4::IDENTITY, 0);
     }
+    keep->target->beginWithClear(0, 0, 0, 0);
+    for (auto* art : keep->art)
+        art->visit(director->getRenderer(), Mat4::IDENTITY, 0);
     keep->target->end();
     auto readback = [keep, result = std::move(result), done = std::move(done)](RefPtr<Image> image) mutable {
         if (!image || image->getWidth() != result.width || image->getHeight() != result.height ||
