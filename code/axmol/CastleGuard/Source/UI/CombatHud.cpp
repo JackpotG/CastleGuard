@@ -19,9 +19,10 @@ void CombatHud::init(Scene* scene)
 {
     _wallBar = HudBar::create({Color4F(0.04f, 0.06f, 0.08f, 0.88f), Color4F(0.80f, 0.86f, 0.90f, 0.95f), 2.0f, 0.0f});
     scene->addChild(_wallBar, 6);
-    _wallLabel = Label::createWithSystemFont("", "Arial", 12);
+    // 带描边的系统字体标签不能用 SHRINK：macOS 上描边和填充是分两次画的，SHRINK 只把填充缩小，描边还是原字号，
+    // 两层对不齐就会在文字中间多出一团黑色重影。字号直接取放得下的值，框比文字高一点，描边不会被裁掉。
+    _wallLabel = Label::createWithSystemFont("", "Arial", 11);
     _wallLabel->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    _wallLabel->setOverflow(Label::Overflow::SHRINK);
     _wallLabel->setTextColor(Color4B::WHITE);
     _wallLabel->enableOutline(Color4B(0, 0, 0, 220), 1);
     scene->addChild(_wallLabel, 6);
@@ -55,7 +56,7 @@ void CombatHud::layout(const Vec2& origin, const Size& visibleSize,
     _wallBar->setBarSize(_wallRect.size);
     _bossBar->setPosition(_bossRect.origin);
     _bossBar->setBarSize(_bossRect.size);
-    _wallLabel->setDimensions(wallW - 4.0f, battle_hud_layout::METER_HEIGHT - 4.0f);
+    _wallLabel->setDimensions(wallW - 4.0f, battle_hud_layout::METER_HEIGHT + 4.0f);
     _wallLabel->setPosition(Vec2(_wallRect.getMidX(), wallY + battle_hud_layout::METER_HEIGHT * 0.5f +
                                                      HEALTH_LABEL_OFFSET_Y));
     _bossLabel->setPosition(Vec2(centerX, bossY + 38.0f));

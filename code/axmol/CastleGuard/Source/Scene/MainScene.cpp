@@ -2229,18 +2229,17 @@ void MainScene::initEconomyUI()
     _crystalCrate = SupplyCrateView::create(wall_supply_art::Kind::Crystals);
     _worldRoot->addChild(_crystalCrate, 2);
 
-    _coinLabel = Label::createWithSystemFont("", "Arial", 14);
+    // 带描边的系统字体标签不能用 SHRINK（见 CombatHud::init）：描边和填充对不齐会出现黑色重影，字号直接取放得下的值。
+    _coinLabel = Label::createWithSystemFont("", "Arial", 11);
     _coinLabel->setAnchorPoint(Vec2(0.5f, 0.5f));
     _coinLabel->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    _coinLabel->setOverflow(Label::Overflow::SHRINK);
     _coinLabel->setTextColor(Color4B(255, 220, 95, 255));
     _coinLabel->enableOutline(Color4B(12, 26, 29, 220), 1);
     _worldRoot->addChild(_coinLabel, 3);
 
-    _crystalLabel = Label::createWithSystemFont("", "Arial", 14);
+    _crystalLabel = Label::createWithSystemFont("", "Arial", 11);
     _crystalLabel->setAnchorPoint(Vec2(0.5f, 0.5f));
     _crystalLabel->setAlignment(TextHAlignment::CENTER, TextVAlignment::CENTER);
-    _crystalLabel->setOverflow(Label::Overflow::SHRINK);
     _crystalLabel->setTextColor(Color4B(110, 225, 255, 255));
     _crystalLabel->enableOutline(Color4B(12, 26, 29, 220), 1);
     _worldRoot->addChild(_crystalLabel, 3);
@@ -2359,8 +2358,8 @@ void MainScene::refreshEconomyHUD()
     const auto supplies = wallSupplyRects(origin, visibleSize);
     _coinCrate->layout(supplies[0]);
     _crystalCrate->layout(supplies[1]);
-    _coinLabel->setDimensions(supplies[0].size.width - 18.0f, 12.0f);
-    _crystalLabel->setDimensions(supplies[1].size.width - 18.0f, 12.0f);
+    _coinLabel->setDimensions(supplies[0].size.width - 18.0f, 18.0f);
+    _crystalLabel->setDimensions(supplies[1].size.width - 18.0f, 18.0f);
     _coinLabel->setPosition(Vec2(supplies[0].getMidX(),
                                  supplies[0].getMinY() + supplies[0].size.height * 0.22f));
     _crystalLabel->setPosition(Vec2(supplies[1].getMidX(),
