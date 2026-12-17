@@ -1,18 +1,17 @@
 #include "UI/HudBar.h"
 
+#include "UI/PanelArt.h"
+
 #include <algorithm>
 
 using namespace ax;
 
 namespace
 {
-// 引擎自带的白色纹理是 2×2，方块用整张纹理，再靠缩放拉成想要的尺寸。
-constexpr float WHITE_TEXTURE_SIZE = 2.0f;
-
+// 方块取自面板页图集里的白色贴片（和面板、按钮的纯色底共用一张纹理，能与它们合批），靠缩放拉成想要的尺寸。
 Sprite* makeQuad(Node* parent, int z, const Color4F& color)
 {
-    auto* quad = Sprite::create();
-    quad->setTextureRect(Rect(0.0f, 0.0f, WHITE_TEXTURE_SIZE, WHITE_TEXTURE_SIZE));
+    auto* quad = PanelArt::createSolid();
     quad->setAnchorPoint(Vec2::ZERO);
     quad->setColor(Color3B(static_cast<uint8_t>(color.r * 255.0f + 0.5f),
                            static_cast<uint8_t>(color.g * 255.0f + 0.5f),
@@ -24,8 +23,9 @@ Sprite* makeQuad(Node* parent, int z, const Color4F& color)
 
 void placeQuad(Sprite* quad, float x, float y, float width, float height)
 {
+    const Size source = quad->getTextureRect().size;
     quad->setPosition(Vec2(x, y));
-    quad->setScale(std::max(width, 0.0f) / WHITE_TEXTURE_SIZE, std::max(height, 0.0f) / WHITE_TEXTURE_SIZE);
+    quad->setScale(std::max(width, 0.0f) / source.width, std::max(height, 0.0f) / source.height);
 }
 }  // namespace
 

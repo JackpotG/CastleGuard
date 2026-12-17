@@ -3,6 +3,7 @@
 #include "UI/PanelArt.h"
 #include "Progression/GameData.h"
 #include "UI/IconFrames.h"
+#include "UI/IconShapes.h"
 #include "UI/ProgressionIcons.h"
 
 #include <algorithm>
@@ -120,6 +121,33 @@ void drawCurrency(DrawNode* art, Currency currency, const Vec2& center, float ra
                   Color4F(.70f, .94f, 1, 1), 1);
 }
 
+namespace
+{
+// 挂锁：U 形锁梁（半圆加两条直腿）、圆角锁身、锁孔。锁孔是压在锁身上的半透明深色，所以着色后仍是同一色相的深一档，
+// 在任何底色上都读得出来。图形全部按半径比例给出，线宽随半径变，所以这一族只有 6 至 8 三个半径，且按 4 倍烘焙。
+void drawPadlock(DrawNode* art, const Vec2& center, float radius, const Color4F& color)
+{
+    using namespace icon_shapes;
+    const float r = radius;
+    const Vec2 shackleCenter = center + Vec2(0, r * .30f);
+    const float shackleMid = r * .34f, shackleThickness = r * .27f;
+    auto shackle = arcBand(shackleCenter, shackleMid, shackleThickness, 0.0f, 180.0f, false, false, 5.0f);
+    // 两条腿：从圆弧的两端垂直向下伸进锁身。
+    for (const float side : {-1.0f, 1.0f})
+        shackle.push_back({shackleCenter + Vec2(side * (shackleMid - shackleThickness * .5f), 0),
+                           shackleCenter + Vec2(side * (shackleMid + shackleThickness * .5f), 0),
+                           center + Vec2(side * (shackleMid + shackleThickness * .5f), r * .06f),
+                           center + Vec2(side * (shackleMid - shackleThickness * .5f), r * .06f)});
+    const auto body = roundedRect(center + Vec2(-r * .74f, -r * .80f), center + Vec2(r * .74f, r * .10f), r * .22f);
+    const Color4F hole(0.0f, 0.0f, 0.0f, 0.55f);
+    const Polygon stem{center + Vec2(-r * .07f, -r * .26f), center + Vec2(r * .07f, -r * .26f),
+                       center + Vec2(r * .12f, -r * .62f), center + Vec2(-r * .12f, -r * .62f)};
+    paint(art, {part(std::move(shackle), color, false), part(body, color, false),
+                part(disc(center + Vec2(0, -r * .30f), r * .17f, 16), hole, false), part(stem, hole, false)},
+          Vec2::ZERO);
+}
+}  // namespace
+
 void drawStatus(DrawNode* art, StatusIcon icon, const Vec2& center, float radius, const Color4F& color)
 {
     if (icon == StatusIcon::Check)
@@ -129,8 +157,7 @@ void drawStatus(DrawNode* art, StatusIcon icon, const Vec2& center, float radius
     }
     else if (icon == StatusIcon::Lock)
     {
-        art->drawCircle(center + Vec2(0, radius * .3f), radius * .48f, 0, 16, false, color, 2);
-        art->drawSolidRect(center + Vec2(-radius * .7f, -radius * .7f), center + Vec2(radius * .7f, radius * .25f), color);
+        drawPadlock(art, center, radius, color);
     }
     else
     {

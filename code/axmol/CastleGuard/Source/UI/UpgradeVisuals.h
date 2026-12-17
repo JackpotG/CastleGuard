@@ -25,6 +25,7 @@ std::string valueText(const UpgradeDefinition& definition, int level);
 // 成长、状态及货币的图集帧名。drawStatus 和 drawCurrency 提供烘焙原稿。
 // 状态和货币图标的线宽固定，所以只烘焙下面列出的半径；界面新增半径时要先加进列表并重新导出图集。
 inline constexpr int STATUS_RADII[] = {6, 7, 8};
+inline constexpr float LOCK_BAKE_SCALE = 4.0f;  // 挂锁的烘焙倍率，见 IconSheet 登记
 inline constexpr int CURRENCY_RADII[] = {10, 11};
 std::string iconFrame(int id, bool skill);
 std::string statusFrame(StatusIcon icon, int radius);

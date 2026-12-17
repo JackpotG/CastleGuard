@@ -50,11 +50,14 @@ std::vector<Entry> build()
     {
         for (const int radius : UpgradeVisuals::STATUS_RADII)
         {
-            result.push_back(Entry{UpgradeVisuals::statusFrame(icon, radius), radius + 3.0f,
+            Entry entry{UpgradeVisuals::statusFrame(icon, radius), radius + 3.0f,
                 static_cast<float>(radius), true,
                 [icon, radius](DrawNode* node, const Color4F& tint) {
                     UpgradeVisuals::drawStatus(node, icon, Vec2::ZERO, static_cast<float>(radius), tint);
-                }});
+                }};
+            // 挂锁只有 12 至 16 个单位大，却有圆弧、圆角和锁孔，2 倍烘焙缩小后细节会糊成一团，按 4 倍烘焙。
+            if (icon == StatusIcon::Lock) entry.bake = UpgradeVisuals::LOCK_BAKE_SCALE;
+            result.push_back(std::move(entry));
         }
     }
     for (const auto currency : {Currency::Coins, Currency::Crystals})
