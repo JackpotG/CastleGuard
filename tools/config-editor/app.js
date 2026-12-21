@@ -5,7 +5,7 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
 const clone = (value) => structuredClone(value);
 const state = {
   mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false},
-  level: 0, wave: 0, group: 0, track: "bow", node: "arrow_damage", monster: "normal",
+  level: 0, wave: 0, group: 0, chapter: "", track: "bow", node: "arrow_damage", monster: "normal", levelMonsterById: {},
   balanceCategory: "monsters", baseUpgrade: "arrow_damage", search: "", routerReady: false,
 };
 const previewState = {open: false, wave: 0, time: 0, speed: 1, randomize: false, playing: false, frame: 0, lastFrame: 0, timeline: null};
@@ -20,8 +20,9 @@ const monsterNames = {
 let toastTimer;
 let autoIdNodes = new WeakSet();
 
-function activeDocumentKind() { return state.mode === "balance" ? state.balanceCategory : state.mode; }
+function activeDocumentKind() { return state.mode === "balance" ? state.balanceCategory : state.mode === "chapters" ? "levels" : state.mode; }
 function documentData() { return state.documents[activeDocumentKind()]?.data; }
+function currentChapter() { return state.documents.levels.data.chapters.find(chapter => chapter.id === state.chapter); }
 function currentLevel() { return state.documents.levels.data.levels[state.level]; }
 function currentWave() { return currentLevel().waves[state.wave]; }
 function currentGroup() { return currentWave().groups[state.group]; }
@@ -35,10 +36,10 @@ function currentNode() {
 function currentBaseUpgrade() {
   return state.documents.tree.data.upgrades.find((entry) => entry.id === state.baseUpgrade);
 }
-function monsterSpeeds() {
+function monsterSpeeds(level = null) {
   const data = state.documents.monsters.data;
   return Object.fromEntries(Object.entries(data.monsters).map(([type, attributes]) =>
-    [type, Math.round(data.baseSpeed * attributes.speedMultiplier * 10000) / 10000]));
+    [type, Math.round(data.baseSpeed * (level?.monsterOverrides?.[type]?.speedMultiplier ?? attributes.speedMultiplier) * 10000) / 10000]));
 }
 function monsterTypes() {
   const types = new Set();
@@ -49,7 +50,7 @@ function monsterTypes() {
   return [...types].filter(Boolean).sort();
 }
 function speedReferences(group) {
-  const speeds = monsterSpeeds();
+  const speeds = monsterSpeeds(currentLevel());
   return [...new Set(group.types || [group.type])].map((type) => ({
     type, speed: speeds[type],
   })).filter(({speed}) => positive(speed));
@@ -83,6 +84,9 @@ async function loadAll() {
       return response.json();
     }),
   );
+  ChapterEditor.normalize(levels.data);
+  const chapterError = ChapterEditor.validate(levels.data);
+  if (chapterError) throw new Error(chapterError);
   UpgradeEditor.normalize(tree.data, attributes.data.abilities);
   for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
   state.abilityDefinitions = attributes.data.abilities;
@@ -92,6 +96,7 @@ async function loadAll() {
   state.documents = {levels, tree, monsters};
   state.dirty = {levels: false, tree: false, monsters: false};
   state.level = 0; state.wave = 0; state.group = 0;
+  state.chapter = levels.data.chapters?.[0]?.id;
   state.track = "bow"; state.node = tree.data.upgrades.find((item) => trackOf(item) === "bow")?.id;
   state.monster = "normal"; state.balanceCategory = "monsters"; state.baseUpgrade = "arrow_damage";
   markClean();
@@ -99,7 +104,7 @@ async function loadAll() {
   $("#open-game-button").disabled = false;
 }
 function navigate(mode, track, updateHash = true) {
-  if (!["home", "levels", "tree", "balance"].includes(mode) || !state.documents.tree) return;
+  if (!["home", "chapters", "levels", "tree", "balance"].includes(mode) || !state.documents.tree) return;
   if (previewState.open) closePreview();
   state.mode = mode;
   if (track === "spells" && usesResearchTree()) track = "magic";
@@ -112,7 +117,7 @@ function navigate(mode, track, updateHash = true) {
 }
 function applyLocation() {
   const [mode, track] = location.hash.slice(1).split("/");
-  navigate(["home", "levels", "tree", "balance"].includes(mode) ? mode : location.pathname === "/planner" ? "home" : "levels", track, false);
+  navigate(["home", "chapters", "levels", "tree", "balance"].includes(mode) ? mode : location.pathname === "/planner" ? "home" : "levels", track, false);
 }
 function markClean() {
   const dirty = Object.values(state.dirty).some(Boolean);
@@ -181,6 +186,8 @@ function validateDraft() {
   }
   if (activeDocumentKind() === "levels") {
     if (!data.levels.length) return ["至少需要一关"];
+    const chapterError = ChapterEditor.validate(data);
+    if (chapterError) return [chapterError];
     for (const [li, level] of data.levels.entries()) {
       const prefix = `第 ${li + 1} 关`;
       if (!level.name?.trim() || !Number.isInteger(level.clearCrystals) || level.clearCrystals < 0 || !level.waves.length)
@@ -253,6 +260,7 @@ function render() {
   document.body.dataset.mode = state.mode;
   for (const button of document.querySelectorAll(".mode-button")) button.disabled = false;
   $("#mode-home").classList.toggle("active", state.mode === "home");
+  $("#mode-chapters").classList.toggle("active", state.mode === "chapters");
   $("#mode-levels").classList.toggle("active", state.mode === "levels");
   $("#mode-tree").classList.toggle("active", state.mode === "tree");
   $("#mode-balance").classList.toggle("active", state.mode === "balance");
@@ -263,20 +271,27 @@ function render() {
   }
   if (!documentData()) return;
   renderSidebar();
-  if (state.mode === "levels") renderLevels();
+  if (state.mode === "chapters") renderChapters();
+  else if (state.mode === "levels") renderLevels();
   else if (state.mode === "tree") renderTree();
   else renderBalance();
 }
 function renderSidebar() {
   const head = $("#sidebar-head");
   const list = $("#sidebar-list");
+  if (state.mode === "chapters") {
+    const data = documentData();
+    head.innerHTML = '<div class="line"><p class="sidebar-title grow">章节 · ' + data.chapters.length + '</p><button class="small-button" data-action="add-chapter" title="新建章节" aria-label="新建章节">+</button></div>';
+    list.innerHTML = data.chapters.map(chapter => `<button class="sidebar-item ${chapter.id === state.chapter ? "selected" : ""}" data-action="select-chapter" data-id="${escapeHtml(chapter.id)}"><strong>${escapeHtml(chapter.name)}</strong><small>${ChapterEditor.members(data, chapter.id).length} 关 · ${escapeHtml(chapter.id)}</small></button>`).join("");
+    return;
+  }
   if (state.mode === "levels") {
     const levels = documentData().levels;
     head.innerHTML = `<div class="line"><p class="sidebar-title grow">关卡 · ${levels.length}</p><button class="small-button" data-action="add-level" title="复制当前关卡" aria-label="复制当前关卡">+</button></div><input id="level-search" class="search-input" type="search" placeholder="搜索关卡" value="${escapeHtml(state.search)}">`;
     list.innerHTML = levels.map((level, index) => ({level, index})).filter(({level, index}) =>
-      `${index + 1} ${level.name}`.toLowerCase().includes(state.search.toLowerCase())).map(({level, index}) => {
+      `${index + 1} ${level.name} ${level.id} ${level.chapter}`.toLowerCase().includes(state.search.toLowerCase())).map(({level, index}) => {
       const count = level.waves.reduce((sum, wave) => sum + wave.groups.reduce((part, group) => part + (group.types?.length || group.count || 0), 0), 0);
-      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪</small></button>`;
+      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}</small></button>`;
     }).join("");
     return;
   }
@@ -297,13 +312,56 @@ function renderSidebar() {
   const nodes = state.track === "spells" ? data.skills : data.upgrades.filter((item) => trackOf(item) === state.track);
   list.innerHTML = nodes.map((node) => `<button class="sidebar-item ${node.id === state.node ? "selected" : ""}" data-action="select-node" data-id="${escapeHtml(node.id)}"><strong>${escapeHtml(node.name)}</strong><small>${escapeHtml(node.id)}${node.treeRow >= 0 ? ` · 第 ${node.treeRow + 1} 层` : ""}</small></button>`).join("");
 }
+function renderChapters() {
+  const data = documentData();
+  const chapter = currentChapter();
+  if (!chapter) return;
+  const entries = ChapterEditor.members(data, chapter.id);
+  const chapterNames = Object.fromEntries(data.chapters.map(item => [item.id, item.name]));
+  const total = entries.reduce((sum, {level}) => sum + level.waves.length, 0);
+  $("#main-content").innerHTML = `
+    <div class="page-head"><div><p class="eyebrow">CAMPAIGN / ${escapeHtml(chapter.id)}</p><h1>${escapeHtml(chapter.name)}</h1><div class="meta-row"><span><strong>${entries.length}</strong> 关卡</span><span><strong>${total}</strong> 波次</span></div></div><button class="secondary-button danger-button" data-action="delete-chapter" ${entries.length || data.chapters.length <= 1 ? "disabled" : ""}>删除空章节</button></div>
+    <div class="field-grid">${field("chapter", "name", "章节名称", chapter.name)}<label class="field"><span>稳定章节 ID</span><input value="${escapeHtml(chapter.id)}" readonly></label></div>
+    <h2 class="section-title">关卡顺序与节奏</h2>
+    ${entries.length ? entries.map(({level, index}, ordinal) => `
+      <article class="chapter-level">
+        <div class="chapter-level-order"><b>${String(index + 1).padStart(2, "0")}</b><span class="badge">${ChapterEditor.rhythm(ordinal, level)}</span></div>
+        <button class="chapter-level-name" data-action="edit-chapter-level" data-index="${index}"><strong>${escapeHtml(level.name)}</strong><small>${escapeHtml(level.id)} · ${level.waves.length} 波 ${level.locked ? "· 锁定" : ""}</small></button>
+        <div class="chapter-level-controls"><select aria-label="移动关卡到章节" data-action="move-level-chapter" data-id="${escapeHtml(level.id)}">${options(data.chapters.map(item => item.id), chapter.id, chapterNames)}</select>
+        <button class="small-button" data-action="chapter-level-up" data-id="${escapeHtml(level.id)}" title="上移" aria-label="上移关卡" ${ordinal === 0 ? "disabled" : ""}>↑</button>
+        <button class="small-button" data-action="chapter-level-down" data-id="${escapeHtml(level.id)}" title="下移" aria-label="下移关卡" ${ordinal === entries.length - 1 ? "disabled" : ""}>↓</button></div>
+      </article>`).join("") : '<p class="muted">暂无关卡。可从其他章节移动关卡到这里。</p>'}
+  `;
+  $("#inspector").innerHTML = `<h2>章节编排</h2><div class="stack"><p class="muted">每五关有轻松、常规、挑战、轻松变体和阶段挑战的压力起伏。前 100 关在第 25、50、75、100 关安排 Boss，其他五关阶段关为资源怪潮。第 101 关起每十关安排 Boss。关卡顺序用于实际出征，稳定 ID 用于记录通关和首通奖励。</p>${Array.from({length: 5}, (_, index) => ChapterEditor.rhythm(index)).map((label, index) => `<div class="line"><span class="badge">${index + 1}</span><strong>${label}</strong></div>`).join("")}</div>`;
+}
+function renderLevelMonsterOverrides(level) {
+  const defaults = state.documents.monsters.data.monsters;
+  const present = new Set(level.waves.flatMap(wave => wave.groups.flatMap(group => group.types || [group.type])));
+  const kind = state.levelMonsterById[level.id] || (present.has("boss") ? "boss" : present.values().next().value || "normal");
+  const current = level.monsterOverrides?.[kind] || {};
+  const base = defaults[kind];
+  const researchScale = usesResearchTree() ? state.documents.tree.data.enemyHealthMultiplier ?? 1 : 1;
+  const baseline = {...base, maxHp: base.campaignMaxHp ?? base.maxHp * researchScale};
+  const labels = Object.fromEntries(Object.keys(defaults).map(id => [id, `${monsterNames[id]}${present.has(id) ? " · 本关出场" : ""}`]));
+  return `<h2 class="section-title">本关怪物数值</h2>
+    <p class="muted">空白自动继承全局闯关默认数值，输入后只影响这一关的该类型怪物。</p>
+    <div class="field-grid">
+      <label class="field"><span>怪物类型</span><select data-action="select-level-monster">${options(Object.keys(defaults), kind, labels)}</select></label>
+      ${Object.entries(ChapterEditor.overrideFields).map(([key, rule]) =>
+        `<div class="field"><label>${rule.label}</label><input aria-label="${rule.label}" type="number" data-scope="level-monster" data-id="${kind}" data-field="${key}" min="${rule.min}" max="${rule.max}" step="${rule.integer ? 1 : "any"}" value="${escapeHtml(current[key] ?? "")}" placeholder="${escapeHtml(baseline[key])}"><small class="muted">当前 ${escapeHtml(current[key] ?? baseline[key])} · 默认 ${escapeHtml(baseline[key])}</small></div>`).join("")}
+    </div>`;
+}
 function renderLevels() {
   const level = currentLevel();
   const wave = currentWave();
   const count = level.waves.reduce((sum, item) => sum + item.groups.reduce((n, group) => n + (group.types?.length || group.count || 0), 0), 0);
   $("#main-content").innerHTML = `
     <div class="page-head"><div><p class="eyebrow">CAMPAIGN / ${String(state.level + 1).padStart(2, "0")}</p><h1>${escapeHtml(level.name)}</h1><div class="meta-row"><span><strong>${level.waves.length}</strong> 波次</span><span><strong>${count}</strong> 怪物</span><span><strong>${level.clearCrystals}</strong> 水晶</span></div></div><div class="line"><button class="primary-button" data-action="open-preview" type="button">预览关卡</button><button class="small-button danger-button" data-action="delete-level" title="删除当前关卡" aria-label="删除当前关卡">×</button></div></div>
-    <div class="field-grid">${field("level", "name", "关卡名称", level.name)}${field("level", "clearCrystals", "通关水晶", level.clearCrystals, "number")}</div>
+    <div class="field-grid">${field("level", "name", "关卡名称", level.name)}${field("level", "clearCrystals", "通关水晶", level.clearCrystals, "number")}
+    <label class="field"><span>稳定关卡 ID</span><input value="${escapeHtml(level.id)}" readonly></label>
+    <label class="field"><span>所属章节</span><select data-action="move-level-chapter" data-id="${escapeHtml(level.id)}">${options(documentData().chapters.map(item => item.id), level.chapter, Object.fromEntries(documentData().chapters.map(item => [item.id, item.name])))}</select></label>
+    <label class="line"><input type="checkbox" data-scope="level" data-field="locked" ${level.locked ? "checked" : ""}> 保留为手工关卡</label></div>
+    ${renderLevelMonsterOverrides(level)}
     <h2 class="section-title">波次 <span class="section-actions"><button class="small-button" data-action="add-wave" title="添加波次" aria-label="添加波次">+</button></span></h2>
     <div class="wave-list">${level.waves.map((item, index) => `<button class="wave-tab ${index === state.wave ? "selected" : ""}" data-action="select-wave" data-index="${index}">${escapeHtml(item.name)}<small>${item.groups.length}</small></button>`).join("")}</div>
     <div class="field-grid">${field("wave", "name", "波次名称", wave.name)}${field("wave", "restAfter", "清场休整 · 秒", wave.restAfter ?? 3, "number")}</div>
@@ -373,10 +431,10 @@ function renderMonsters() {
   $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / MONSTERS</p><h1>怪物基础数值</h1><div class="meta-row"><span><strong>${entries.length}</strong> 类型</span><span>关卡血量按基础生命随关卡增长</span></div></div></div>
     <h2 class="section-title">全局基准</h2><div class="field-grid monster-global">${monsterField("monster-global", "baseSpeed", "基础移速 · 像素/秒", data.baseSpeed, 1, 500)}${monsterField("monster-global", "baseBodyRadius", "基础体型 · 半径像素", data.baseBodyRadius, 4, 48)}</div>
     <div class="monster-mobile-portrait"><strong>${monsterNames[state.monster]}</strong><canvas data-monster-art="${state.monster}" data-detail="true" width="256" height="180" role="img" aria-label="${monsterNames[state.monster]}怪物外形"></canvas></div>
-    <h2 class="section-title">类型对照</h2><div class="monster-table-wrap"><table class="monster-table"><thead><tr><th>怪物</th><th>生命</th><th>移速</th><th>攻击</th><th>间隔</th><th>金币</th></tr></thead><tbody>${entries.map(([id, name]) => { const value = data.monsters[id]; return `<tr class="${id === state.monster ? "selected" : ""}" data-monster-row="${id}"><th scope="row"><button class="monster-name" data-action="select-monster" data-id="${id}"><canvas class="monster-thumb" data-monster-art="${id}" width="48" height="48" aria-hidden="true"></canvas><span>${name}<small>${id}</small></span></button></th><td>${value.maxHp}</td><td>${speeds[id]}</td><td>${value.actionPower}</td><td>${value.actionInterval}s</td><td>${value.coinDrop}</td></tr>`; }).join("")}</tbody></table></div>`;
+    <h2 class="section-title">类型对照</h2><div class="monster-table-wrap"><table class="monster-table"><thead><tr><th>怪物</th><th>闯关生命</th><th>移速</th><th>攻击</th><th>间隔</th><th>金币</th></tr></thead><tbody>${entries.map(([id, name]) => { const value = data.monsters[id]; return `<tr class="${id === state.monster ? "selected" : ""}" data-monster-row="${id}"><th scope="row"><button class="monster-name" data-action="select-monster" data-id="${id}"><canvas class="monster-thumb" data-monster-art="${id}" width="48" height="48" aria-hidden="true"></canvas><span>${name}<small>${id}</small></span></button></th><td>${value.campaignMaxHp ?? value.maxHp}</td><td>${speeds[id]}</td><td>${value.actionPower}</td><td>${value.actionInterval}s</td><td>${value.coinDrop}</td></tr>`; }).join("")}</tbody></table></div>`;
   const monster = data.monsters[state.monster];
   $("#inspector").innerHTML = `<p class="eyebrow">MONSTER / ${escapeHtml(state.monster)}</p><h2>${monsterNames[state.monster]}</h2><div class="monster-portrait-stage"><canvas data-monster-art="${state.monster}" data-detail="true" width="256" height="180" role="img" aria-label="${monsterNames[state.monster]}怪物外形"></canvas></div><div class="stack">
-    <h3>战斗与掉落</h3><div class="field-grid">${monsterField("monster", "maxHp", "基础生命", monster.maxHp, 1, 999)}${monsterField("monster", "coinDrop", "击杀金币", monster.coinDrop, 1, 100, 1)}${monsterField("monster", "actionPower", "行动强度", monster.actionPower, 0, 999, 1)}${monsterField("monster", "actionInterval", "行动间隔 · 秒", monster.actionInterval, 0.05, 60)}</div>
+    <h3>战斗与掉落</h3><div class="field-grid">${monsterField("monster", "maxHp", "基础生命（其他模式）", monster.maxHp, 1, 999)}${monsterField("monster", "campaignMaxHp", "闯关默认实际生命", monster.campaignMaxHp ?? "", 1, 99999)}${monsterField("monster", "coinDrop", "击杀金币", monster.coinDrop, 1, 100, 1)}${monsterField("monster", "actionPower", "行动强度", monster.actionPower, 0, 999, 1)}${monsterField("monster", "actionInterval", "行动间隔 · 秒", monster.actionInterval, 0.05, 60)}</div>
     ${renderAbilities(monster, false)}
     <div class="divider"></div><h3>移动与体型</h3><div class="field-grid">${monsterField("monster", "speedMultiplier", "移速倍率", monster.speedMultiplier, 0.1, 10)}${monsterField("monster", "bodyScale", "体型倍率", monster.bodyScale, 0.25, 5)}</div><div class="speed-reference"><span>当前基准移速</span><div><strong>${speeds[state.monster]} 像素/秒</strong></div></div>
     <div class="divider"></div><h3>行为</h3><div class="field-grid">${monsterField("monster", "stopRatioMin", "驻足位置下限", monster.stopRatioMin, 0, 0.95)}${monsterField("monster", "stopRatioMax", "驻足位置上限", monster.stopRatioMax, 0, 0.95)}${monsterField("monster", "knockbackFactor", "受击退倍率", monster.knockbackFactor, 0, 2)}</div>
@@ -563,7 +621,7 @@ function rebuildPreviewTimeline() {
   previewState.timeline = PreviewModel.buildWave(currentLevel().waves[previewState.wave], {
     randomize: previewState.randomize,
     baseSpeed: data.baseSpeed,
-    monsterSpeeds: monsterSpeeds(),
+    monsterSpeeds: monsterSpeeds(currentLevel()),
   });
 }
 function renderPreview() {
@@ -632,7 +690,24 @@ function previewTick(timestamp) {
 }
 function setCurrentField(input) {
   const scope = input.dataset.scope;
-  const target = scope === "level" ? currentLevel() : scope === "wave" ? currentWave() :
+  if (scope === "level-monster") {
+    const level = currentLevel();
+    const kind = input.dataset.id;
+    const key = input.dataset.field;
+    if (input.value.trim() === "") {
+      if (level.monsterOverrides?.[kind]) {
+        delete level.monsterOverrides[kind][key];
+        if (!Object.keys(level.monsterOverrides[kind]).length) delete level.monsterOverrides[kind];
+        if (!Object.keys(level.monsterOverrides).length) delete level.monsterOverrides;
+      }
+    } else {
+      level.monsterOverrides ??= {};
+      level.monsterOverrides[kind] ??= {};
+      level.monsterOverrides[kind][key] = Number(input.value);
+    }
+    markDirty(); render(); return;
+  }
+  const target = scope === "chapter" ? currentChapter() : scope === "level" ? currentLevel() : scope === "wave" ? currentWave() :
     scope === "group" ? currentGroup() : scope === "monster-global" ? documentData() :
       scope === "monster" ? documentData().monsters[state.monster] :
         scope === "base-upgrade" ? currentBaseUpgrade() : currentNode();
@@ -659,6 +734,10 @@ function setCurrentField(input) {
     autoIdNodes.delete(target);
     if (state.baseUpgrade === previousId) state.baseUpgrade = id;
     state.node = id;
+  }
+  if (scope === "monster" && input.dataset.field === "campaignMaxHp" && input.value.trim() === "") {
+    delete target.campaignMaxHp;
+    markDirty(); render(); return;
   }
   if (scope === "base-upgrade") target.effects[0].values[0] = value;
   else if (scope === "node" && input.dataset.field === "levelMode") UpgradeEditor.setLevelMode(target, value);
@@ -690,6 +769,28 @@ function swap(array, first, second) {
 function handleAction(button) {
   const action = button.dataset.action;
   const index = Number(button.dataset.index);
+  if (action === "select-chapter") { state.chapter = button.dataset.id; render(); return; }
+  if (action === "add-chapter") {
+    state.chapter = ChapterEditor.addChapter(documentData(), "chapter-" + crypto.randomUUID()).id;
+    markDirty(); render(); return;
+  }
+  if (action === "delete-chapter") {
+    if (!confirm("删除当前空章节？")) return;
+    if (!ChapterEditor.removeChapter(documentData(), state.chapter)) return;
+    state.chapter = documentData().chapters[0].id;
+    markDirty(); render(); return;
+  }
+  if (action === "chapter-level-up" || action === "chapter-level-down") {
+    const selectedId = currentLevel()?.id;
+    if (ChapterEditor.reorderLevel(documentData(), button.dataset.id, action.endsWith("up") ? -1 : 1)) {
+      state.level = documentData().levels.findIndex(level => level.id === selectedId);
+      markDirty();
+    }
+    render(); return;
+  }
+  if (action === "edit-chapter-level") {
+    state.level = index; state.wave = 0; state.group = 0; navigate("levels"); return;
+  }
   if (action === "open-preview") { openPreview(); return; }
   if (action === "close-preview") { closePreview(); return; }
   if (action === "preview-play" || action === "preview-restart") {
@@ -759,8 +860,8 @@ function handleAction(button) {
     if (currentNode().effects.length <= 1 && !currentNode().spell) return;
     currentNode().effects.splice(index, 1); markDirty();
   } else if (action === "add-level") {
-    const copy = clone(currentLevel()); copy.name = "新关卡";
-    state.documents.levels.data.levels.splice(++state.level, 0, copy);
+    ChapterEditor.copyLevel(state.documents.levels.data, state.level, "level-" + crypto.randomUUID());
+    state.level += 1;
     state.wave = 0; state.group = 0; markDirty();
   } else if (action === "delete-level") {
     if (state.documents.levels.data.levels.length <= 1 || !confirm("删除当前关卡？")) return;
@@ -834,6 +935,19 @@ document.addEventListener("change", (event) => {
     return;
   }
   if (input.id === "level-search") { state.search = input.value; renderSidebar(); return; }
+  if (input.dataset.action === "select-level-monster") {
+    state.levelMonsterById[currentLevel().id] = input.value;
+    render(); return;
+  }
+  if (input.dataset.action === "move-level-chapter") {
+    const data = state.documents.levels.data;
+    const selectedId = currentLevel()?.id;
+    if (ChapterEditor.moveLevel(data, input.dataset.id, input.value)) {
+      state.level = data.levels.findIndex(entry => entry.id === selectedId);
+      markDirty();
+    }
+    render(); return;
+  }
   if (input.dataset.action === "position-preset") { applyPositionPreset(input.value); return; }
   if (input.dataset.action?.startsWith("prerequisite-")) {
     const node = currentNode(), requirement = node.prerequisites[Number(input.dataset.index)];
@@ -893,7 +1007,7 @@ document.addEventListener("keydown", (event) => {
     saveFocused();
   }
 });
-for (const mode of ["home", "levels", "tree", "balance"])
+for (const mode of ["home", "chapters", "levels", "tree", "balance"])
   $(`#mode-${mode}`).addEventListener("click", () => navigate(mode));
 $("#save-button").addEventListener("click", saveCurrent);
 $("#open-game-button").addEventListener("click", openGame);

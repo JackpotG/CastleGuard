@@ -96,6 +96,34 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertIn("重新载入", conflict["error"])
         self.assertEqual(self.request("/api/levels")[1]["data"], changed)
 
+    def test_chapter_v2_roundtrip_and_bad_identity_preserve_revision(self):
+        data = json.loads((PROJECT_ROOT / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
+        loaded = self.request("/api/levels")[1]
+        data["chapters"].append({"id": "second", "name": "第二章"})
+        moved = data["levels"].pop(0)
+        moved["chapter"] = "second"
+        data["levels"].append(moved)
+        status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request("/api/levels")[1]["data"], data)
+        data["levels"][0]["id"] = moved["id"]
+        self.assertEqual(self.request("/api/levels", {"revision": saved["revision"], "data": data})[0], 400)
+        data["levels"][0]["id"] = "c1-02"
+        data["levels"][0]["chapter"] = "missing"
+        self.assertEqual(self.request("/api/levels", {"revision": saved["revision"], "data": data})[0], 400)
+        self.assertEqual(self.request("/api/levels")[1]["revision"], saved["revision"])
+
+    def test_level_monster_override_roundtrip_and_invalid_value(self):
+        data = json.loads((PROJECT_ROOT / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
+        loaded = self.request("/api/levels")[1]
+        data["levels"][24]["monsterOverrides"] = {"boss": {"maxHp": 880, "coinDrop": 30}}
+        status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request("/api/levels")[1]["data"]["levels"][24]["monsterOverrides"]["boss"]["maxHp"], 880)
+        data["levels"][24]["monsterOverrides"]["boss"]["coinDrop"] = 1.5
+        self.assertEqual(self.request("/api/levels", {"revision": saved["revision"], "data": data})[0], 400)
+        self.assertEqual(self.request("/api/levels")[1]["revision"], saved["revision"])
+
     def test_rejects_bad_documents_and_paths(self):
         loaded = self.request("/api/tree")[1]
         status, _ = self.request("/api/tree", {"revision": loaded["revision"], "data": {"skills": []}})

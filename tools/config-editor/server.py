@@ -8,6 +8,7 @@ import os
 import subprocess
 import signal
 from build_tree_router import runtime_path
+from campaign_schema import validate_campaign, MONSTER_TYPES
 from game_launcher import GameLauncher, GameLaunchError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,10 +23,6 @@ CONFIG_PATHS = {
     "monsters": Path("code/axmol/CastleGuard/Content/config/monsters.json"),
 }
 MONSTER_CONFIG_PATH = CONFIG_PATHS["monsters"]
-MONSTER_TYPES = frozenset((
-    "normal", "fast", "ranged", "shield", "bomber", "flyer", "healer",
-    "splitter", "rager", "ghost", "summoner", "aegis", "boss",
-))
 MONSTER_FIELD_LIMITS = {
     "maxHp": (1, 999, False),
     "speedMultiplier": (0.1, 10, False),
@@ -39,6 +36,7 @@ MONSTER_FIELD_LIMITS = {
 }
 STATIC_FILES = {
     "/planner": ("index.html", "text/html; charset=utf-8"),
+    "/chapter-editor.js": ("chapter-editor.js", "text/javascript; charset=utf-8"),
     "/planner-home.js": ("planner-home.js", "text/javascript; charset=utf-8"),
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -142,6 +140,8 @@ def validate_monsters(data, definitions):
         for field, limits in MONSTER_FIELD_LIMITS.items():
             if not valid_number(attributes.get(field), *limits):
                 raise ValueError(f"{monster_id} 的 {field} 超出游戏允许范围")
+        if "campaignMaxHp" in attributes and not valid_number(attributes["campaignMaxHp"], 1, 99999):
+            raise ValueError(f"{monster_id} 的闯关默认生命无效")
         validate_combat_abilities(attributes, definitions)
         if "abilities" in attributes and any(field in attributes for field in ("reflectionFlat", "reflectionRatio", "reflectionIncomingRatio")):
             raise ValueError("不能混用旧反伤字段和能力挂载")
@@ -284,8 +284,8 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 data = payload["data"]
                 if not isinstance(data, dict) or not isinstance(payload["revision"], str):
                     raise ValueError("Invalid document")
-                if self.path == "/api/levels" and not isinstance(data.get("levels"), list):
-                    raise ValueError("Missing levels")
+                if self.path == "/api/levels":
+                    validate_campaign(data)
                 if self.path == "/api/tree" and (
                     not isinstance(data.get("upgrades"), list) or not isinstance(data.get("skills"), list)
                 ):

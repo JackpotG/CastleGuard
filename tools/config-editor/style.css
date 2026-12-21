@@ -125,3 +125,16 @@ body[data-mode=home] .main-content{max-height:calc(100vh - 64px);padding:0;backg
 .icon-tile:disabled{opacity:1;cursor:default}.icon-tile.selected{border:2px solid #d2b575;background:#2e4030}
 .icon-tile>.progression-icon,.icon-preview{width:54px;height:54px;border-radius:50%;background:#0b1915;border:1px solid #6e6a4b;padding:4px}
 .icon-preview{display:inline-block;width:42px;height:42px}.icon-picker .icon-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Chapter editing shares the existing campaign document and visual language. */
+.chapter-level{display:grid;grid-template-columns:72px minmax(120px,1fr) minmax(180px,auto);align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px;border:1px solid #cedbd0;background:#fcfdf9}
+.chapter-level-order{display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:#476755}
+.chapter-level-order b{font-size:18px}
+.chapter-level-name{border:0;background:transparent;text-align:left;padding:3px 0;min-width:0;color:#32443b;overflow-wrap:anywhere}
+.chapter-level-name:hover strong{color:#26896f;text-decoration:underline}
+.chapter-level-name small{display:block;color:#698177;margin-top:5px}
+.chapter-level-controls{display:flex;align-items:center;gap:4px;min-width:0}
+.chapter-level-controls select{min-width:0;max-width:180px;width:100%}
+input[readonly]{color:#698177;background:#e9efea}
+@media(max-width:1150px){.mode-button{padding:0 9px}.chapter-level{grid-template-columns:60px minmax(0,1fr)}.chapter-level-controls{grid-column:2}}
+@media(max-width:520px){.mode-switch{height:auto;flex-wrap:wrap}.mode-button{min-height:28px}.chapter-level{grid-template-columns:54px minmax(0,1fr)}}
