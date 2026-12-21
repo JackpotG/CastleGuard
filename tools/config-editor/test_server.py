@@ -285,6 +285,60 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(self.request("/api/monsters", {"revision": loaded["revision"], "data": data})[0], 400)
         self.assertEqual(self.request("/api/monsters")[1], loaded)
 
+    def use_real_campaign(self):
+        for kind, name in (("tree", "upgrades.json"), ("levels", "waves.json")):
+            real = PROJECT_ROOT / CONFIG_PATHS[kind]
+            (self.root / CONFIG_PATHS[kind]).write_bytes(real.read_bytes())
+        data = json.loads((self.root / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
+        data["chapters"] = [c for c in data["chapters"] if "generator" not in c]
+        data["levels"] = [level for level in data["levels"] if "generated" not in level]
+        data["chapters"].append({"id": "g1", "name": "测试章", "generator": {"seed": 7, "levelCount": 10}})
+        return data
+
+    def test_campaign_generation_previews_without_writing_the_file(self):
+        data = self.use_real_campaign()
+        path = self.root / CONFIG_PATHS["levels"]
+        before = path.read_bytes()
+        status, result = self.request("/api/campaign/generate", {"data": data, "chapterId": "g1"},
+                                      method="POST", origin=self.url)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(result["data"]["levels"]), len(data["levels"]) + 10)
+        self.assertEqual(len(result["rows"]), 10)
+        self.assertEqual(result["report"]["firstStage"], len(data["levels"]) + 1)
+        self.assertEqual(path.read_bytes(), before)
+        status, edited = self.request("/api/campaign/generate", {
+            "data": data, "chapterId": "g1", "generator": {"seed": 7, "levelCount": 15}, "route": "balanced"}, method="POST")
+        self.assertEqual((status, len(edited["rows"])), (200, 15))
+        status, audit = self.request("/api/campaign/audit", {"data": result["data"], "chapterId": "g1"}, method="POST")
+        self.assertEqual((status, audit["rows"], audit["samples"]), (200, result["rows"], result["samples"]))
+
+    def test_generator_description_exposes_defaults_limits_and_themes(self):
+        status, info = self.request("/api/campaign/generator")
+        self.assertEqual(status, 200)
+        self.assertEqual(info["defaults"]["monsterHp"]["anchorStage"], 100)
+        self.assertEqual(info["limits"]["waveSize"]["cap"], {"min": 3, "max": 12, "integer": True})
+        self.assertEqual(len(info["themes"]), 9)
+        self.assertTrue(all(set(group) == set(info["limits"][name]) for name, group in info["defaults"].items()))
+
+    def test_campaign_generation_rejects_bad_requests(self):
+        data = self.use_real_campaign()
+        post = lambda body, **kw: self.request("/api/campaign/generate", body, method="POST", **kw)
+        self.assertEqual(post({"data": data, "chapterId": "g1"}, origin="http://other-site.invalid")[0], 403)
+        self.assertEqual(post({"data": data, "chapterId": "g1"}, content_type="text/plain")[0], 400)
+        self.assertEqual(post({"data": data})[0], 400)
+        self.assertEqual(post({"data": data, "chapterId": "missing"})[0], 400)
+        self.assertEqual(post({"data": data, "chapterId": "g1", "generator": {"seed": 1, "levelCount": 0}})[0], 400)
+        self.assertEqual(post({"data": data, "chapterId": "g1", "route": "reckless"})[0], 400)
+        self.assertEqual(post({"data": {"version": 2}, "chapterId": "g1"})[0], 400)
+
+    def test_saving_rejects_invalid_generator_parameters(self):
+        data = self.use_real_campaign()
+        loaded = self.request("/api/levels")[1]
+        data["chapters"][-1]["generator"]["levelCount"] = 999
+        self.assertEqual(self.request("/api/levels", {"revision": loaded["revision"], "data": data})[0], 400)
+        data["chapters"][-1]["generator"]["levelCount"] = 10
+        self.assertEqual(self.request("/api/levels", {"revision": loaded["revision"], "data": data})[0], 200)
+
 
 if __name__ == "__main__":
     unittest.main()

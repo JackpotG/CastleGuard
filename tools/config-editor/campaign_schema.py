@@ -3,6 +3,8 @@
 import re
 import math
 
+from campaign_generator import normalize_generator
+
 MONSTER_TYPES = frozenset(("normal", "fast", "ranged", "shield", "bomber", "flyer", "healer",
                            "splitter", "rager", "ghost", "summoner", "aegis", "boss"))
 OVERRIDE_LIMITS = {
@@ -42,6 +44,8 @@ def validate_campaign(data):
     chapter_ids = set()
     for chapter in chapters:
         check_id(chapter, chapter_ids, "章节")
+        if "generator" in chapter:
+            normalize_generator(chapter["generator"])
     level_ids = set()
     for level in levels:
         check_id(level, level_ids, "关卡")
@@ -49,6 +53,12 @@ def validate_campaign(data):
             raise ValueError("关卡所属章节不存在")
         if "locked" in level and type(level["locked"]) is not bool:
             raise ValueError("关卡锁定状态必须为布尔值")
+        if "generated" in level:
+            generated = level["generated"]
+            if (not isinstance(generated, dict) or set(generated) != {"seed", "recipe", "stage"}
+                    or type(generated["seed"]) is not int or not isinstance(generated["recipe"], str)
+                    or type(generated["stage"]) is not int or generated["stage"] < 1):
+                raise ValueError("关卡生成记录必须包含整数种子、配方名和关数")
         overrides = level.get("monsterOverrides", {})
         if not isinstance(overrides, dict):
             raise ValueError("关卡怪物独立配置必须为对象")

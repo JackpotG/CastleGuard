@@ -8,21 +8,21 @@
 
 TEST_SUITE("CampaignConfig")
 {
-    TEST_CASE("campaign keeps one hundred stable stages with relief and challenge waves")
+    TEST_CASE("campaign keeps one hundred stable hand-made stages with relief and challenge waves")
     {
         CampaignConfig campaign;
         std::string error;
         const auto json = ax::FileUtils::getInstance()->getStringFromFile("config/waves.json");
         REQUIRE(campaign.loadFromJson(json, &error));
-        REQUIRE_EQ(campaign.levels().size(), 100);
-        REQUIRE_EQ(campaign.chapters().size(), 2);
+        REQUIRE_GE(campaign.levels().size(), 100);
+        REQUIRE_GE(campaign.chapters().size(), 2);
         CHECK_EQ(campaign.chapters()[0].id, "c1");
         CHECK_EQ(campaign.chapters()[1].id, "c2");
         MonsterBalance balance;
         REQUIRE(balance.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/monsters.json")));
         const std::array<int, 10> earlyCounts = {10, 9, 10, 9, 28, 7, 10, 13, 9, 32};
         float previousHealth = 0;
-        for (size_t i = 0; i < campaign.levels().size(); ++i)
+        for (size_t i = 0; i < 100; ++i)
         {
             const auto& level = campaign.levels()[i];
             const int stage = static_cast<int>(i) + 1;
@@ -64,6 +64,55 @@ TEST_SUITE("CampaignConfig")
             previousHealth = totalHealth;
         }
         CHECK_EQ(balance.parametersForLevel(MonsterType::Normal, &campaign.levels().front(), 20).maxHp, 17);
+    }
+
+    TEST_CASE("generated chapters extend the campaign to the full schedule and stay loadable")
+    {
+        CampaignConfig campaign;
+        std::string error;
+        REQUIRE(campaign.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/waves.json"), &error));
+        MonsterBalance balance;
+        REQUIRE(balance.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/monsters.json")));
+        // 第 101 关起由 tools/config-editor 的生成器烘焙：每章 50 关，第 101 关起每十关一个 Boss。
+        REQUIRE_EQ(campaign.levels().size(), 500);
+        REQUIRE_EQ(campaign.chapters().size(), 10);
+        const float defaultBossHealth = balance.parametersForLevel(MonsterType::Boss, &campaign.levels().front(), 20).maxHp;
+        float firstBossHealth = 0.0f, lastBossHealth = 0.0f;
+        for (size_t i = 100; i < campaign.levels().size(); ++i)
+        {
+            const auto& level = campaign.levels()[i];
+            const int stage = static_cast<int>(i) + 1;
+            const int chapter = 3 + (stage - 101) / 50;
+            const int slot = (stage - 101) % 50 + 1;
+            INFO(stage);
+            CHECK_EQ(level.chapterId, "c" + std::to_string(chapter));
+            CHECK_EQ(level.id, "c" + std::to_string(chapter) + "-" + (slot < 10 ? "00" : "0") + std::to_string(slot));
+            const bool bossStage = stage % 10 == 0;
+            const bool resourceHorde = stage % 5 == 0 && !bossStage;
+            bool hasBoss = false;
+            for (const auto& wave : level.waves)
+                for (const auto& group : wave.groups)
+                {
+                    if (group.pattern == SpawnPattern::Row) CHECK_LE(group.count, FORMATION_LANE_COUNT);
+                    for (int spawnIndex = 0; spawnIndex < group.count; ++spawnIndex)
+                    {
+                        const auto type = group.monsterTypeAt(static_cast<size_t>(spawnIndex));
+                        hasBoss |= type == MonsterType::Boss;
+                        if (resourceHorde) CHECK((type == MonsterType::Normal || type == MonsterType::Fast));
+                        const float health = balance.parametersForLevel(type, &level, 20).maxHp;
+                        CHECK_GE(health, 1.0f);
+                        CHECK_LE(health, 99999.0f);
+                        if (type == MonsterType::Boss && firstBossHealth == 0.0f) firstBossHealth = health;
+                        if (type == MonsterType::Boss) lastBossHealth = health;
+                    }
+                }
+            CHECK_EQ(hasBoss, bossStage);
+            CHECK_EQ(level.waves.size(), resourceHorde ? 4u : bossStage ? 3u : level.waves.size());
+            CHECK_EQ(level.clearCrystals, bossStage ? 5 : resourceHorde ? 4 : 3);
+        }
+        // Boss 生命随关数缓慢上升，且高于闯关默认值。
+        CHECK_GT(firstBossHealth, defaultBossHealth);
+        CHECK_GT(lastBossHealth, firstBossHealth);
     }
 
     TEST_CASE("v2 validates chapter references and unique stable ids atomically")

@@ -7,6 +7,7 @@ const state = {
   mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false},
   level: 0, wave: 0, group: 0, chapter: "", track: "bow", node: "arrow_damage", monster: "normal", levelMonsterById: {},
   balanceCategory: "monsters", baseUpgrade: "arrow_damage", search: "", routerReady: false,
+  generatorInfo: null, generation: null, route: "defensive", generating: false,
 };
 const previewState = {open: false, wave: 0, time: 0, speed: 1, randomize: false, playing: false, frame: 0, lastFrame: 0, timeline: null};
 const trackNames = {bow: "军械所", magic: "研究院", defense: "城防营", spells: "法术研习"};
@@ -68,6 +69,7 @@ function showToast(message, error = false) {
 }
 function markDirty() {
   state.dirty[activeDocumentKind()] = true;
+  if (activeDocumentKind() === "levels") state.generation = null;  // a preview describes the draft it was made from
   const dirty = Object.values(state.dirty).some(Boolean);
   $("#save-state").textContent = dirty ? "有未保存修改" : "已同步";
   $("#save-state").classList.toggle("dirty", dirty);
@@ -87,6 +89,9 @@ async function loadAll() {
   ChapterEditor.normalize(levels.data);
   const chapterError = ChapterEditor.validate(levels.data);
   if (chapterError) throw new Error(chapterError);
+  const generatorResponse = await fetch("/api/campaign/generator");
+  if (!generatorResponse.ok) throw new Error("关卡生成器说明加载失败");
+  state.generatorInfo = await generatorResponse.json();
   UpgradeEditor.normalize(tree.data, attributes.data.abilities);
   for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
   state.abilityDefinitions = attributes.data.abilities;
@@ -322,6 +327,7 @@ function renderChapters() {
   $("#main-content").innerHTML = `
     <div class="page-head"><div><p class="eyebrow">CAMPAIGN / ${escapeHtml(chapter.id)}</p><h1>${escapeHtml(chapter.name)}</h1><div class="meta-row"><span><strong>${entries.length}</strong> 关卡</span><span><strong>${total}</strong> 波次</span></div></div><button class="secondary-button danger-button" data-action="delete-chapter" ${entries.length || data.chapters.length <= 1 ? "disabled" : ""}>删除空章节</button></div>
     <div class="field-grid">${field("chapter", "name", "章节名称", chapter.name)}<label class="field"><span>稳定章节 ID</span><input value="${escapeHtml(chapter.id)}" readonly></label></div>
+    ${renderGenerator(chapter, data)}
     <h2 class="section-title">关卡顺序与节奏</h2>
     ${entries.length ? entries.map(({level, index}, ordinal) => `
       <article class="chapter-level">
@@ -333,6 +339,94 @@ function renderChapters() {
       </article>`).join("") : '<p class="muted">暂无关卡。可从其他章节移动关卡到这里。</p>'}
   `;
   $("#inspector").innerHTML = `<h2>章节编排</h2><div class="stack"><p class="muted">每五关有轻松、常规、挑战、轻松变体和阶段挑战的压力起伏。前 100 关在第 25、50、75、100 关安排 Boss，其他五关阶段关为资源怪潮。第 101 关起每十关安排 Boss。关卡顺序用于实际出征，稳定 ID 用于记录通关和首通奖励。</p>${Array.from({length: 5}, (_, index) => ChapterEditor.rhythm(index)).map((label, index) => `<div class="line"><span class="badge">${index + 1}</span><strong>${label}</strong></div>`).join("")}</div>`;
+}
+function generatorInput(generator, group, key, label, limit, fallback) {
+  const explicit = group ? generator[group]?.[key] : generator[key];
+  const attributes = `data-action="generator-param" data-group="${group || ""}" data-key="${key}"`;
+  const step = limit.integer ? 1 : limit.max <= 1 ? 0.001 : "any";
+  return `<div class="field"><label>${label}</label><input type="number" ${attributes} min="${limit.min}" max="${limit.max}" step="${step}" value="${escapeHtml(explicit ?? "")}" ${fallback === undefined ? "" : `placeholder="${escapeHtml(fallback)}"`}></div>`;
+}
+function renderGenerator(chapter, data) {
+  const info = state.generatorInfo;
+  const head = '<h2 class="section-title">批量生成</h2>';
+  if (!chapter.generator)
+    return `${head}<p class="muted">给章节添加生成器后，可按参数批量生成关卡。生成结果和手工关卡格式相同，锁定的关卡不会被覆盖。</p>
+      <div class="toolbar"><button class="secondary-button" data-action="enable-generator">添加生成器</button></div>`;
+  const generator = chapter.generator;
+  const themes = new Set(GeneratorPanel.activeThemes(generator, info));
+  const entries = ChapterEditor.members(data, chapter.id);
+  const generated = entries.filter(({level}) => level.generated).length;
+  const locked = entries.filter(({level}) => level.locked).length;
+  return `${head}
+    <p class="muted">本章现有 ${entries.length} 关，其中生成 ${generated} 关、锁定 ${locked} 关。重新生成只替换未锁定的生成关卡，锁定关和手工关保持原样。同一种子和参数得到完全相同的结果，配方 ${escapeHtml(info.recipe)}。</p>
+    <div class="field-grid three">
+      ${generatorInput(generator, "", "seed", "随机种子", info.seed)}
+      ${generatorInput(generator, "", "levelCount", "生成关数", info.levelCount)}
+      <div class="field"><label>养成路线（用于审计）</label><select data-action="generator-route">${options(["defensive", "balanced"], state.route, {defensive: "偏城防（较保守）", balanced: "均衡"})}</select></div>
+    </div>
+    <div class="theme-list">${info.themes.map(theme => `<label class="theme-chip"><input type="checkbox" data-action="generator-theme" data-id="${theme.id}" ${themes.has(theme.id) ? "checked" : ""}> ${escapeHtml(theme.name)}<small>${theme.specials.map(kind => monsterNames[kind]).join("、")}</small></label>`).join("")}</div>
+    <div class="generator-groups">${GeneratorPanel.sections.map(section => `
+      <fieldset><legend>${section.title}</legend>
+        ${section.fields.map(([key, label]) => generatorInput(generator, section.group, key, label, info.limits[section.group][key], info.defaults[section.group][key])).join("")}
+      </fieldset>`).join("")}</div>
+    <div class="toolbar">
+      <button class="primary-button" data-action="generator-preview" ${state.generating ? "disabled" : ""}>预览生成</button>
+      <button class="secondary-button" data-action="generator-audit" ${state.generating || !generated && !locked ? "disabled" : ""}>检查本章现有关卡</button>
+      <span class="spacer"></span>
+      <button class="secondary-button danger-button" data-action="disable-generator">移除生成器</button>
+    </div>
+    ${renderGeneration(chapter)}`;
+}
+function renderGeneration(chapter) {
+  const result = state.generation;
+  if (!result || result.chapterId !== chapter.id) return "";
+  const levels = state.documents.levels.data.levels;
+  const chart = GeneratorPanel.chartModel(result.rows);
+  const bars = chart.bars.map(bar => `<rect class="bar ${bar.encounter}${bar.flagged ? " flagged" : ""}" x="${bar.x}" y="${bar.y}" width="${bar.width}" height="${bar.height}"><title>${escapeHtml(bar.title)}</title></rect>`).join("");
+  const open = (id) => levels.some(level => level.id === id) ? `<button class="small-button" data-action="open-generated-level" data-id="${escapeHtml(id)}">打开</button>` : "";
+  const flagged = result.rows.filter(row => row.flags.length);
+  const banner = result.kind === "generate" ? "预览：尚未写入草稿" : result.kind === "applied" ? "已写入草稿，保存后生效" : "对当前草稿的检查";
+  return `<div class="generation">
+    <p class="generation-banner"><strong>${banner}</strong>${result.report ? `<span>${escapeHtml(GeneratorPanel.reportLine(result.report))}</span>` : ""}</p>
+    <p class="muted">${escapeHtml(GeneratorPanel.summaryLine(result.summary))}</p>
+    <svg class="gen-chart" viewBox="0 0 ${chart.width} ${chart.height}" preserveAspectRatio="none" role="img" aria-label="每关峰值积压秒数">${bars}</svg>
+    <p class="chart-legend"><span class="normal">普通</span><span class="resource_horde">资源怪潮</span><span class="boss">Boss</span><span class="flagged">有标记</span><em>纵轴：同屏积压清怪秒数，最高 ${chart.ceiling} 秒</em></p>
+    <h3>抽检关卡</h3>
+    ${result.samples.length ? result.samples.map(sample => `<div class="line"><span class="badge">${GeneratorPanel.reasonLabels[sample.reason]}</span><span class="grow">${escapeHtml(sample.name)}</span>${open(sample.id)}</div>`).join("") : '<p class="muted">没有可抽检的生成关卡。</p>'}
+    <h3>需要查看的关卡（${flagged.length}）</h3>
+    ${flagged.length ? flagged.map(row => `<div class="line"><span class="badge">${GeneratorPanel.encounterLabels[row.encounter]}</span><span class="grow">${escapeHtml(row.name)}<small class="flag-text">${row.flags.map(flag => GeneratorPanel.flagLabels[flag] ?? flag).join("、")}</small></span>${open(row.id)}</div>`).join("") : '<p class="muted">没有标记。</p>'}
+    ${result.kind === "generate" ? '<div class="toolbar"><button class="primary-button" data-action="generator-apply">应用到草稿</button></div>' : ""}
+  </div>`;
+}
+async function requestGeneration(kind) {
+  const chapter = currentChapter();
+  state.generating = true; render();
+  try {
+    const response = await fetch(`/api/campaign/${kind}`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({data: state.documents.levels.data, chapterId: chapter.id, route: state.route}),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || "生成失败");
+    state.generation = {chapterId: chapter.id, kind: kind === "audit" ? "audit" : "generate", ...body};
+  } catch (error) {
+    state.generation = null;
+    showToast(error.message, true);
+  } finally {
+    state.generating = false; render();
+  }
+}
+function applyGeneration() {
+  const result = state.generation;
+  if (result?.kind !== "generate") return;
+  const selectedId = currentLevel()?.id;
+  const {data, ...rest} = result;
+  state.documents.levels.data = data;
+  state.level = Math.max(0, data.levels.findIndex(level => level.id === selectedId));
+  state.wave = 0; state.group = 0;
+  markDirty();
+  state.generation = {...rest, kind: "applied"};
+  render();
 }
 function renderLevelMonsterOverrides(level) {
   const defaults = state.documents.monsters.data.monsters;
@@ -788,6 +882,23 @@ function handleAction(button) {
     }
     render(); return;
   }
+  if (action === "enable-generator") {
+    currentChapter().generator = GeneratorPanel.newGenerator(Math.floor(Math.random() * 1000000000));
+    markDirty(); render(); return;
+  }
+  if (action === "disable-generator") {
+    if (!confirm("移除生成器参数？已有的关卡不会被删除。")) return;
+    delete currentChapter().generator;
+    markDirty(); render(); return;
+  }
+  if (action === "generator-preview") { requestGeneration("generate"); return; }
+  if (action === "generator-audit") { requestGeneration("audit"); return; }
+  if (action === "generator-apply") { applyGeneration(); return; }
+  if (action === "open-generated-level") {
+    const found = documentData().levels.findIndex(level => level.id === button.dataset.id);
+    if (found >= 0) { state.level = found; state.wave = 0; state.group = 0; navigate("levels"); }
+    return;
+  }
   if (action === "edit-chapter-level") {
     state.level = index; state.wave = 0; state.group = 0; navigate("levels"); return;
   }
@@ -948,6 +1059,18 @@ document.addEventListener("change", (event) => {
     }
     render(); return;
   }
+  if (input.dataset.action === "generator-param") {
+    const problem = GeneratorPanel.setParameter(currentChapter().generator,
+      {group: input.dataset.group || undefined, key: input.dataset.key}, input.value, state.generatorInfo);
+    if (problem) showToast(problem, true); else markDirty();
+    render(); return;
+  }
+  if (input.dataset.action === "generator-theme") {
+    const problem = GeneratorPanel.toggleTheme(currentChapter().generator, input.dataset.id, state.generatorInfo);
+    if (problem) showToast(problem, true); else markDirty();
+    render(); return;
+  }
+  if (input.dataset.action === "generator-route") { state.route = input.value; state.generation = null; render(); return; }
   if (input.dataset.action === "position-preset") { applyPositionPreset(input.value); return; }
   if (input.dataset.action?.startsWith("prerequisite-")) {
     const node = currentNode(), requirement = node.prerequisites[Number(input.dataset.index)];

@@ -82,3 +82,23 @@ node --test tools/config-editor/test_*.cjs
 ## 关卡养成与压力估算
 
 仓库根目录运行 `python3 tools/config-editor/campaign_balance.py --route defensive` 或 `--route balanced`，输出逐关的预计力量、敏捷、城墙、火球、金币和清怪负荷 CSV。模型假定顺序首通，按实际配表价格购买，见 `docs/12` 第九节。
+
+## 批量生成关卡
+
+「章节配置」页给章节点「添加生成器」后，可编辑随机种子、生成关数、主题和四组数值（普通关每波敌人数、资源怪潮每波敌人数、出怪间隔、怪物生命），留空即用默认值。默认值、取值范围和主题表由服务端 `GET /api/campaign/generator` 提供，页面不保存副本。
+
+- 「预览生成」：用当前草稿重新生成本章，显示每关峰值积压柱状图、抽检关卡和带标记的关卡，不写入草稿。
+- 「应用到草稿」：把预览结果写入草稿，仍需用保存按钮落盘。
+- 「检查本章现有关卡」：只做审计，不生成。
+- 同一种子和参数得到逐字节相同的结果。已锁定的关卡和没有生成记录的手工关不会被覆盖或删除；手工调过的生成关请先设为锁定。
+
+命令行（仓库根目录）：
+
+```bash
+python3 tools/config-editor/campaign_service.py           # 预览各章汇总
+python3 tools/config-editor/campaign_service.py --write   # 写回 waves.json
+python3 tools/config-editor/campaign_service.py --check   # 与生成器不一致时返回 1
+python3 tools/config-editor/campaign_audit.py --flagged   # 只列有标记的关卡
+```
+
+接口 `POST /api/campaign/generate` 与 `/api/campaign/audit` 只预览或审计，不写文件。方案、参数含义、标记说明和校准记录见 `docs/12` 第十三节。

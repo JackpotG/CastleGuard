@@ -13,6 +13,7 @@ class CampaignBalanceTest(unittest.TestCase):
 
     def test_relief_stages_reduce_pressure_for_both_growth_routes(self):
         waves, monsters, upgrades = read_tables()
+        waves = {**waves, "levels": waves["levels"][:100]}  # the hand-made anchors; generated chapters have their own audit
         for route, fraction in BOW_BUDGET_FRACTIONS.items():
             with self.subTest(route=route):
                 rows = estimate_campaign(waves, monsters, upgrades, fraction)

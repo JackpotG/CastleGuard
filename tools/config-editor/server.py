@@ -9,6 +9,8 @@ import subprocess
 import signal
 from build_tree_router import runtime_path
 from campaign_schema import validate_campaign, MONSTER_TYPES
+from campaign_generator import describe
+from campaign_service import preview, review
 from game_launcher import GameLauncher, GameLaunchError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -37,6 +39,7 @@ MONSTER_FIELD_LIMITS = {
 STATIC_FILES = {
     "/planner": ("index.html", "text/html; charset=utf-8"),
     "/chapter-editor.js": ("chapter-editor.js", "text/javascript; charset=utf-8"),
+    "/generator-panel.js": ("generator-panel.js", "text/javascript; charset=utf-8"),
     "/planner-home.js": ("planner-home.js", "text/javascript; charset=utf-8"),
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -186,7 +189,40 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
             name = self.path.removeprefix("/api/")
             return project_root / CONFIG_PATHS[name] if name in CONFIG_PATHS else None
 
+        def campaign_request(self):
+            """Preview a chapter's generation, or audit it as it stands. Nothing is written to disk."""
+            origin = self.headers.get("Origin")
+            if origin and origin != f"http://{self.headers.get('Host')}":
+                self.send_json(403, {"error": "只允许从当前配置工具生成关卡"})
+                return
+            try:
+                if self.headers.get("Content-Type", "").split(";", 1)[0] != "application/json":
+                    raise ValueError("请求格式不正确")
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= MAX_BODY_BYTES:
+                    raise ValueError("请求大小不正确")
+                payload = json.loads(self.rfile.read(size))
+                data, chapter_id = payload["data"], payload["chapterId"]
+                if not isinstance(data, dict) or not isinstance(chapter_id, str):
+                    raise ValueError("请求内容无效")
+                monster_data = json.loads((project_root / CONFIG_PATHS["monsters"]).read_text(encoding="utf-8"))
+                upgrades = json.loads((project_root / CONFIG_PATHS["tree"]).read_text(encoding="utf-8"))
+                route = payload.get("route", "defensive")
+                if self.path.endswith("/audit"):
+                    validate_campaign(data)
+                    result = review(data, chapter_id, monster_data, upgrades, route)
+                else:
+                    result = preview(data, chapter_id, monster_data, upgrades, payload.get("generator"), route)
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
+                message = str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else "请求内容无效"
+                self.send_json(400, {"error": message})
+                return
+            self.send_json(200, result)
+
         def do_POST(self):
+            if self.path in ("/api/campaign/generate", "/api/campaign/audit"):
+                self.campaign_request()
+                return
             if self.path != "/api/game/launch":
                 self.send_json(404, {"error": "Unknown action"})
                 return
@@ -225,6 +261,9 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
+                return
+            if self.path == "/api/campaign/generator":
+                self.send_json(200, describe())
                 return
             if self.path == "/api/attributes":
                 path = project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json"
