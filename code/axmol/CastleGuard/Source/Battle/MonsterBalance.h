@@ -18,6 +18,7 @@ struct MonsterParameters
     float knockbackFactor    = 1.0f;
     int coinDrop             = 1;
     CombatAbilities abilities;
+    std::optional<float> campaignMaxHp;
 };
 
 // 游戏从 monsters.json 加载默认值；开发者工具只修改当前进程，重置恢复配表值。
@@ -35,7 +36,8 @@ public:
 
     const MonsterParameters& parameters(MonsterType type) const;
     void setParameters(MonsterType type, const MonsterParameters& value);
-    float healthAtStage(MonsterType type, int stage) const;
+    MonsterParameters parametersForLevel(MonsterType type, const LevelConfig* level, float researchScale = 1.0f) const;
+    float spawnSpeed(const MonsterParameters& parameters, float random01, float configuredSpeed = 0.0f) const;
     float spawnSpeed(MonsterType type, float random01, float configuredSpeed = 0.0f) const;
     float resolveKnockbackDistance(MonsterType type, float sourceDistance) const;
 

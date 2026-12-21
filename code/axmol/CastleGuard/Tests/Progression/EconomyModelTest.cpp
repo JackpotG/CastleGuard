@@ -1,3 +1,4 @@
+#include "Campaign/CampaignConfig.h"
 #include "Progression/GameData.h"
 
 #include "doctest/doctest.h"
@@ -244,26 +245,26 @@ TEST_SUITE("CampaignProgressionModel")
 {
     TEST_CASE("progress advances sequentially and final stage remains replayable")
     {
-        CampaignProgressionModel campaign;
+        CampaignProgressionModel campaign({"c1-01", "c1-02", "c1-03", "c1-04", "c1-05"});
 
-        CHECK_EQ(campaign.nextStage(5), 1);
-        CHECK_FALSE(campaign.completeStage(3, 5));
+        CHECK_EQ(campaign.nextStage(), 1);
+        CHECK_FALSE(campaign.completeStage(3));
         CHECK_EQ(campaign.highestClearedStage(), 0);
 
-        CHECK(campaign.completeStage(1, 5));
-        CHECK_EQ(campaign.nextStage(5), 2);
-        CHECK_FALSE(campaign.completeStage(1, 5));
-        CHECK(campaign.completeStage(2, 5));
-        CHECK(campaign.completeStage(3, 5));
-        CHECK(campaign.completeStage(4, 5));
-        CHECK(campaign.completeStage(5, 5));
-        CHECK_EQ(campaign.nextStage(5), 5);
-        CHECK_FALSE(campaign.completeStage(5, 5));
+        CHECK(campaign.completeStage(1));
+        CHECK_EQ(campaign.nextStage(), 2);
+        CHECK_FALSE(campaign.completeStage(1));
+        CHECK(campaign.completeStage(2));
+        CHECK(campaign.completeStage(3));
+        CHECK(campaign.completeStage(4));
+        CHECK(campaign.completeStage(5));
+        CHECK_EQ(campaign.nextStage(), 5);
+        CHECK_FALSE(campaign.completeStage(5));
     }
 
     TEST_CASE("first-clear rewards remain pending and can only be claimed in order")
     {
-        CampaignProgressionModel campaign(3, 1);
+        CampaignProgressionModel campaign({"c1-01", "c1-02", "c1-03"}, CampaignProgressionModel::migrateLegacy(3, 1, 3));
         CHECK_EQ(campaign.pendingRewardStage(), 2);
         CHECK_FALSE(campaign.claimRewardStage(3));
         CHECK(campaign.claimRewardStage(2));
@@ -275,29 +276,49 @@ TEST_SUITE("CampaignProgressionModel")
 
     TEST_CASE("clears without loot stay resolved when loot is enabled again")
     {
-        CampaignProgressionModel campaign;
-        CHECK_FALSE(campaign.completeStage(2, 5, false));
-        REQUIRE(campaign.completeStage(1, 5, false));
+        CampaignProgressionModel campaign({"c1-01", "c1-02", "c1-03", "c1-04", "c1-05"});
+        CHECK_FALSE(campaign.completeStage(2, false));
+        REQUIRE(campaign.completeStage(1, false));
         CHECK_EQ(campaign.pendingRewardStage(), 0);
-        CHECK_EQ(campaign.nextStage(5), 2);
+        CHECK_EQ(campaign.nextStage(), 2);
 
-        CampaignProgressionModel reopened(campaign.highestClearedStage(), campaign.highestRewardedStage());
-        CHECK_FALSE(reopened.completeStage(1, 5));
+        CampaignProgressionModel reopened({"c1-01", "c1-02", "c1-03", "c1-04", "c1-05"}, campaign.state());
+        CHECK_FALSE(reopened.completeStage(1));
         CHECK_FALSE(reopened.claimRewardStage(1));
-        REQUIRE(reopened.completeStage(2, 5));
+        REQUIRE(reopened.completeStage(2));
         CHECK_EQ(reopened.pendingRewardStage(), 2);
         CHECK(reopened.claimRewardStage(2));
     }
 
+    TEST_CASE("insert, reorder and restore use stable identities and retain claimed rewards")
+    {
+        CampaignProgressionModel model({"c1-02", "new-level", "c1-01", "c1-03"},
+            CampaignProgressionModel::migrateLegacy(2, 1, 50));
+        CHECK_EQ(model.nextStage(), 2);
+        CHECK_EQ(model.state().currentLevelId, "new-level");
+        CHECK_EQ(model.pendingRewardStage(), 1);
+        REQUIRE(model.claimRewardStage(1));
+        REQUIRE(model.completeStage(2, false));
+        CHECK_EQ(model.nextStage(), 4);
+        CHECK_EQ(model.pendingRewardStage(), 0);
+        CampaignProgressionModel removed({"c1-03"}, model.state());
+        CampaignProgressionModel restored({"c1-01", "c1-02", "new-level", "c1-03"}, removed.state());
+        CHECK_EQ(restored.nextStage(), 4);
+        CHECK_EQ(restored.pendingRewardStage(), 0);
+        CHECK_FALSE(restored.completeStage(1));
+    }
+
     TEST_CASE("fiftieth stage remains replayable after a sequential clear")
     {
-        CampaignProgressionModel campaign(48, 48);
-        CHECK_EQ(campaign.nextStage(50), 49);
-        CHECK(campaign.completeStage(49, 50));
-        CHECK_EQ(campaign.nextStage(50), 50);
-        CHECK(campaign.completeStage(50, 50));
-        CHECK_EQ(campaign.nextStage(50), 50);
-        CHECK_FALSE(campaign.completeStage(50, 50));
+        std::vector<std::string> ids;
+        for (int stage = 1; stage <= 50; ++stage) ids.push_back(legacyLevelId(stage));
+        CampaignProgressionModel campaign(ids, CampaignProgressionModel::migrateLegacy(48, 48, 50));
+        CHECK_EQ(campaign.nextStage(), 49);
+        CHECK(campaign.completeStage(49));
+        CHECK_EQ(campaign.nextStage(), 50);
+        CHECK(campaign.completeStage(50));
+        CHECK_EQ(campaign.nextStage(), 50);
+        CHECK_FALSE(campaign.completeStage(50));
     }
 }
 

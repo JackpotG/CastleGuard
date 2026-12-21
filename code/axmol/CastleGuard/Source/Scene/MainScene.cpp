@@ -227,7 +227,6 @@ bool MainScene::init()
 
     /////////////////////////////
     // 5. 波次管理：JSON 数据驱动（改波次配置不用碰代码）
-    loadCampaign();
     /////////////////////////////
     // 5b. （技能栏已在第 2 步创建——buildBattlefield 会统一重排它的位置）
 
@@ -715,7 +714,19 @@ void MainScene::drawMonsterTuningTab()
     const auto type = static_cast<MonsterType>(_monsterTuningType);
     auto value      = _monsterBalance.parameters(type);
     bool changed    = false;
-    changed |= ImGui::SliderFloat("生命上限", &value.maxHp, 1.0f, 100.0f, "%.1f");
+    if (_mode->waveSource == WaveSource::CampaignLevel)
+    {
+        float campaignHp = value.campaignMaxHp.value_or(value.maxHp * GameData::getInstance().enemyHealthMultiplier());
+        if (ImGui::DragFloat("闯关默认生命", &campaignHp, 1.0f, 1.0f, 99999.0f, "%.1f"))
+        {
+            value.campaignMaxHp = campaignHp;
+            changed = true;
+        }
+    }
+    else
+    {
+        changed |= ImGui::SliderFloat("生命上限", &value.maxHp, 1.0f, 100.0f, "%.1f");
+    }
     changed |= ImGui::SliderInt("金币掉落", &value.coinDrop, 1, 20);
     changed |= ImGui::SliderFloat("速度倍率", &value.speedMultiplier, 0.1f, 4.0f, "%.2f 倍");
     changed |= ImGui::SliderFloat("体型倍率", &value.bodyScale, 0.4f, 3.0f, "%.2f 倍");
@@ -931,7 +942,7 @@ void MainScene::drawSandboxTab()
         _sandboxDraft.coins    = 999999;
         _sandboxDraft.crystals = 999999;
         _sandboxDraft.highestClearedStage =
-            std::max(0, static_cast<int>(_campaignCatalog.campaign().levels().size()) - 1);
+            std::max(0, static_cast<int>(CampaignCatalog::shared().campaign().levels().size()) - 1);
         _sandboxDraft.highestRewardedStage = _sandboxDraft.highestClearedStage;
         for (size_t i = 0; i < _sandboxDraft.upgradeLevels.size(); ++i)
         {
@@ -948,7 +959,7 @@ void MainScene::drawSandboxTab()
     {
         _sandboxDraft.highestClearedStage =
             std::clamp(_sandboxDraft.highestClearedStage, 0,
-                       static_cast<int>(_campaignCatalog.campaign().levels().size()));
+                       static_cast<int>(CampaignCatalog::shared().campaign().levels().size()));
         _sandboxDraft.highestRewardedStage =
             std::clamp(_sandboxDraft.highestRewardedStage, 0,
                        _sandboxDraft.highestClearedStage);
@@ -1098,7 +1109,7 @@ void MainScene::applyKnockback(Monster& m, float sourceDistance)
     {
         return;
     }
-    const float distance = _monsterBalance.resolveKnockbackDistance(m.type, sourceDistance);
+    const float distance = std::max(0.0f, sourceDistance) * m.knockbackFactor;
     Vec2 away = m.node->getPosition() - m.targetPos;
     if (distance <= 0.0f || away.lengthSquared() < 1.0f)
     {
@@ -1280,18 +1291,19 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     m.ghostTimer    = GHOST_SHOW_TIME;
     m.type          = type;
     // 出生时固化当前数值：开发者工具调参只影响之后生成的怪物，场上对象不会突变。
-    const auto& parameters = _monsterBalance.parameters(type);
+    const auto* level = _mode->waveSource == WaveSource::CampaignLevel ? &currentLevel() : nullptr;
+    const auto parameters = _monsterBalance.parametersForLevel(
+        type, level, _researchBattle ? GameData::getInstance().enemyHealthMultiplier() : 1.0f);
     const float r2 = static_cast<float>(rand()) / RAND_MAX;  // 个体速度随机源
     const float breathPhaseSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
     const float breathSpeedSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
-    m.hp          = _monsterBalance.healthAtStage(type, _mode->scalesEnemyHealthWithStage
-                                                           ? static_cast<int>(_levelIndex) + 1 : 1);
-    if (_researchBattle) m.hp *= GameData::getInstance().enemyHealthMultiplier();
+    m.hp          = parameters.maxHp;
+    m.knockbackFactor = parameters.knockbackFactor;
     m.maxHp       = m.hp;
     m.coinDrop    = parameters.coinDrop;
     m.actionPower = parameters.actionPower;
     m.abilities   = parameters.abilities;
-    m.speed       = _monsterBalance.spawnSpeed(type, r2, configuredSpeed);
+    m.speed       = _monsterBalance.spawnSpeed(parameters, r2, configuredSpeed);
     m.bodyR       = _monsterBalance.baseBodyRadius() * parameters.bodyScale;
     m.breathPhase = breathPhaseSeed * 6.2831853f;
     m.breathSpeed = MONSTER_BREATH_SPEED_MIN +
@@ -1339,7 +1351,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     m.node->setVisible(true);
     if (type == MonsterType::Boss)
     {
-        AXLOGI("[CombatCore] boss spawned: hp={}, knockbackFactor={}", m.maxHp,
+        AXLOGI("[Campaign][CombatCore] boss spawned: hp={}, knockbackFactor={}", m.maxHp,
                parameters.knockbackFactor);
     }
 }
@@ -1372,18 +1384,14 @@ void MainScene::spawnMonster(MonsterType type, int lane, const std::string& from
 // 闯关配置：CampaignConfig 负责结构与校验，场景只持有当前关的波次运行时。
 // 状态机：Idle → Spawning（按组出怪）→ Resting（清场休整）→ 下一波 → AllClear。
 // ---------------------------------------------------------------------------
-bool MainScene::loadCampaign()
-{
-    return _campaignCatalog.load();
-}
 const LevelConfig& MainScene::currentLevel() const
 {
-    return _campaignCatalog.campaign().levels()[_levelIndex];
+    return CampaignCatalog::shared().campaign().levels()[_levelIndex];
 }
 
 void MainScene::activateLevel(size_t index, bool announceUnlocks)
 {
-    _levelIndex = std::min(index, _campaignCatalog.campaign().levels().size() - 1);
+    _levelIndex = std::min(index, CampaignCatalog::shared().campaign().levels().size() - 1);
     refreshWallPlaque();
     _waveDirector.setWaves(currentLevel().waves);
 
@@ -1393,14 +1401,14 @@ void MainScene::activateLevel(size_t index, bool announceUnlocks)
     {
         showSkillUnlocks(unlocked);
     }
-    AXLOGI("[Campaign] level activated: stage={}, name={}, waves={}", _levelIndex + 1,
-           currentLevel().name, _waveDirector.waves().size());
+    AXLOGI("[Campaign] level activated: stage={}, id={}, name={}, waves={}", _levelIndex + 1,
+           currentLevel().id, currentLevel().name, _waveDirector.waves().size());
 }
 
 void MainScene::prepareEndlessWave(int waveNumber)
 {
     std::vector<const WaveConfig*> templates;
-    const auto& levels = _campaignCatalog.campaign().levels();
+    const auto& levels = CampaignCatalog::shared().campaign().levels();
     const size_t templateLevelCount = std::min<size_t>(5, levels.size());
     for (size_t i = 0; i < templateLevelCount; ++i)
     {
@@ -2030,7 +2038,7 @@ void MainScene::beginCampaignBattle()
 {
     if (_campaignTransitioning) return;
     AXLOGI("[CampaignCity] wall selected: stage={}",
-           GameData::getInstance().nextStage(static_cast<int>(_campaignCatalog.campaign().levels().size())));
+           GameData::getInstance().nextStage());
     _runBuffs.reset();
     refreshRunBuffHUD();
     const int pendingStage = GameData::getInstance().pendingCampaignRewardStage();
@@ -2056,8 +2064,7 @@ void MainScene::startRun()
 {
     if (_mode->waveSource == WaveSource::CampaignLevel)
     {
-        const int stage = GameData::getInstance().nextStage(
-            static_cast<int>(_campaignCatalog.campaign().levels().size()));
+        const int stage = GameData::getInstance().nextStage();
         _levelIndex = static_cast<size_t>(stage - 1);
     }
     launchRun();
@@ -2089,9 +2096,9 @@ void MainScene::configureWaves()
     case WaveSource::CoreBaseline:
     {
         std::vector<WaveConfig> coreWaves;
-        const auto& sourceLevels = _campaignCatalog.coreBattle().empty()
-                                       ? _campaignCatalog.campaign().levels()
-                                       : _campaignCatalog.coreBattle().levels();
+        const auto& sourceLevels = CampaignCatalog::shared().coreBattle().empty()
+                                       ? CampaignCatalog::shared().campaign().levels()
+                                       : CampaignCatalog::shared().coreBattle().levels();
         for (const auto& level : sourceLevels)
         {
             coreWaves.insert(coreWaves.end(), level.waves.begin(), level.waves.end());
@@ -2123,7 +2130,7 @@ void MainScene::refreshWallPlaque()
         return;
     }
     const int stage = _gameState == GameState::menu1
-        ? GameData::getInstance().nextStage(static_cast<int>(_campaignCatalog.campaign().levels().size()))
+        ? GameData::getInstance().nextStage()
         : static_cast<int>(_levelIndex) + 1;
     _castleWall->setPlaque(StringUtils::format("%d", stage));
 }
@@ -2184,7 +2191,7 @@ void MainScene::sandboxGotoLevel(int offset)
 {
     _mode = &profileFor(GameMode::Campaign);
     const int next = std::clamp(static_cast<int>(_levelIndex) + offset, 0,
-                                static_cast<int>(_campaignCatalog.campaign().levels().size()) - 1);
+                                static_cast<int>(CampaignCatalog::shared().campaign().levels().size()) - 1);
     _levelIndex = static_cast<size_t>(next);
     restartRun();
     AXLOGI("[Campaign] sandbox level jump: stage={}", next + 1);
@@ -2507,8 +2514,7 @@ void MainScene::showSettlement(bool victory)
         return;
     }
     clearCoinPickups();
-    const int stage      = static_cast<int>(_levelIndex) + 1;
-    const int stageCount = static_cast<int>(_campaignCatalog.campaign().levels().size());
+    const int stage = static_cast<int>(_levelIndex) + 1;
     SettlementSummary result;
     switch (_mode->settlement)
     {
@@ -2519,7 +2525,7 @@ void MainScene::showSettlement(bool victory)
         result = GameData::getInstance().settlePracticeRun(victory);
         break;
     case SettlementKind::Campaign:
-        result = GameData::getInstance().settleRun(victory, stage, stageCount,
+        result = GameData::getInstance().settleRun(victory, stage,
                                                     currentLevel().clearCrystals);
         break;
     }
@@ -2557,7 +2563,7 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     case SettlementKind::Campaign: presentation.mode = SettlementView::Mode::Campaign; break;
     }
     presentation.victory = victory;
-    presentation.hasNextStage = _levelIndex + 1 < _campaignCatalog.campaign().levels().size();
+    presentation.hasNextStage = GameData::getInstance().hasUnclearedStages();
     presentation.completedWaves = _endlessCompletedWaves;
     presentation.totalCoins = economy.totalCoins();
     presentation.totalCrystals = economy.totalCrystals();

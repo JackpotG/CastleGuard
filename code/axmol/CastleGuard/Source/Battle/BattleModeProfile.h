@@ -64,7 +64,6 @@ struct BattleModeProfile
     HomeKind home;
     FireRateSource fireRate;
 
-    bool scalesEnemyHealthWithStage; // 怪物血量随关卡递增（否则按第 1 关）
     bool consumesCampaignSupplies;   // 开局消耗主城里备好的补给
     bool appliesRunBuffs;            // 本局增益三选一生效，并显示增益条
     bool usesResearchTree;           // 允许使用研究树战斗（核心基线固定不用）

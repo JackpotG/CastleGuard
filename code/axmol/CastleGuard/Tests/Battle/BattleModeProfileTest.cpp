@@ -23,7 +23,6 @@ TEST_SUITE("BattleModeProfile")
     TEST_CASE("campaign is the baseline: stage scaling, supplies, research tree and rewards")
     {
         const auto& campaign = profileFor(GameMode::Campaign);
-        CHECK(campaign.scalesEnemyHealthWithStage);
         CHECK(campaign.consumesCampaignSupplies);
         CHECK(campaign.usesResearchTree);
         CHECK(campaign.offersCampaignRewards);
@@ -40,7 +39,6 @@ TEST_SUITE("BattleModeProfile")
         CHECK(core.settlement == SettlementKind::Practice);
         CHECK_FALSE(core.usesResearchTree);
         CHECK(core.opensBaselineSkills);
-        CHECK_FALSE(core.scalesEnemyHealthWithStage);
         CHECK_FALSE(core.consumesCampaignSupplies);
         CHECK(core.fireRate == FireRateSource::Fast);
     }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -63,14 +64,40 @@ struct WaveConfig
     std::vector<SpawnGroupConfig> groups;
 };
 
+// Optional absolute values. Missing fields inherit the monster catalog.
+struct MonsterStatOverride
+{
+    std::optional<float> maxHp;
+    std::optional<float> speedMultiplier;
+    std::optional<float> bodyScale;
+    std::optional<int> actionPower;
+    std::optional<float> actionInterval;
+    std::optional<float> knockbackFactor;
+    std::optional<int> coinDrop;
+};
+
 struct LevelConfig
 {
     std::string name;
     int clearCrystals = 0;
     std::vector<WaveConfig> waves;
+    std::string id;
+    std::string chapterId;
+    bool locked = false;
+    std::map<MonsterType, MonsterStatOverride> monsterOverrides;
 
     int configuredEnemyCount() const;
 };
+
+struct ChapterConfig
+{
+    std::string id;
+    std::string name;
+};
+
+// v1 levels used their original ordinal. This mapping is also used by save migration.
+std::string legacyLevelId(int stage);
+bool validCampaignId(std::string_view id);
 
 // 关卡配置的唯一解析入口。场景和自动测试都消费这里的结构，避免两套规则漂移。
 class CampaignConfig
@@ -80,8 +107,11 @@ public:
     void useFallback();
 
     const std::vector<LevelConfig>& levels() const { return _levels; }
+    const std::vector<ChapterConfig>& chapters() const { return _chapters; }
+    std::vector<std::string> levelIds() const;
     bool empty() const { return _levels.empty(); }
 
 private:
     std::vector<LevelConfig> _levels;
+    std::vector<ChapterConfig> _chapters;
 };

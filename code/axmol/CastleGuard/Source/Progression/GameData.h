@@ -51,11 +51,12 @@ public:
     bool recordKill(int coins = EconomyModel::COINS_PER_KILL);
     void checkpointRun();
     void rewindToCheckpoint();
-    SettlementSummary settleRun(bool victory, int stage, int stageCount, int clearCrystalReward);
+    SettlementSummary settleRun(bool victory, int stage, int clearCrystalReward);
     SettlementSummary settleEndlessRun();
     SettlementSummary settlePracticeRun(bool victory);
     std::vector<SkillId> beginStage(int stage);
-    int nextStage(int stageCount) const { return _campaign.nextStage(stageCount); }
+    int nextStage() const { return _campaign.nextStage(); }
+    bool hasUnclearedStages() const { return _campaign.hasUnclearedStages(); }
     int highestClearedStage() const { return _campaign.highestClearedStage(); }
     int pendingCampaignRewardStage() const { return _campaign.pendingRewardStage(); }
     CampaignRewardContext campaignRewardContext(int stage) const;

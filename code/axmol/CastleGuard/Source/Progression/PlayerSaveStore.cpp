@@ -2,8 +2,13 @@
 
 #include "axmol.h"
 #include "Progression/SaturatingInt.h"
+#include "Campaign/CampaignConfig.h"
+#include "rapidjson/document.h"
+#include "rapidjson/stringbuffer.h"
+#include "rapidjson/writer.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 #if AX_TARGET_PLATFORM == AX_PLATFORM_WASM
 #    include <emscripten/emscripten.h>
@@ -11,7 +16,7 @@
 
 namespace
 {
-constexpr int SAVE_VERSION = 6;
+constexpr int SAVE_VERSION = 7;
 constexpr const char* KEY_SAVE_VERSION = "cg.save.version";
 constexpr const char* KEY_COINS = "cg.save.coins";
 constexpr const char* KEY_CRYSTALS = "cg.save.crystals";
@@ -19,6 +24,41 @@ constexpr const char* KEY_HIGHEST_CLEARED_STAGE = "cg.save.campaign.highestClear
 constexpr const char* KEY_HIGHEST_REWARDED_STAGE = "cg.save.campaign.highestRewardedStage";
 constexpr const char* KEY_WALL_KIT_STOCK = "cg.save.campaign.wallKitStock";
 constexpr const char* KEY_MANA_CHARM_STOCK = "cg.save.campaign.manaCharmStock";
+constexpr const char* KEY_CAMPAIGN_PROGRESS = "cg.save.campaign.progress";
+
+std::string encodeCampaign(const CampaignProgressionState& state)
+{
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+    writer.StartObject();
+    writer.Key("cleared"); writer.StartArray();
+    for (const auto& id : state.cleared) writer.String(id.c_str());
+    writer.EndArray();
+    writer.Key("rewarded"); writer.StartArray();
+    for (const auto& id : state.rewarded) writer.String(id.c_str());
+    writer.EndArray();
+    writer.Key("currentLevelId"); writer.String(state.currentLevelId.c_str());
+    writer.EndObject();
+    return buffer.GetString();
+}
+
+CampaignProgressionState decodeCampaign(const std::string& text)
+{
+    rapidjson::Document doc;
+    doc.Parse(text.c_str());
+    CampaignProgressionState state;
+    if (doc.HasParseError() || !doc.IsObject()) return state;
+    const auto readIds = [&doc](const char* key, std::set<std::string>& ids) {
+        if (!doc.HasMember(key) || !doc[key].IsArray()) return;
+        for (const auto& id : doc[key].GetArray())
+            if (id.IsString() && validCampaignId(id.GetString())) ids.insert(id.GetString());
+    };
+    readIds("cleared", state.cleared);
+    readIds("rewarded", state.rewarded);
+    if (doc.HasMember("currentLevelId") && doc["currentLevelId"].IsString())
+        state.currentLevelId = doc["currentLevelId"].GetString();
+    return state;
+}
 
 std::string upgradeStorageKey(const std::string& key)
 {
@@ -80,6 +120,51 @@ public:
 #endif
     }
 
+    std::string readText(const char* key) const override
+    {
+#if AX_TARGET_PLATFORM == AX_PLATFORM_WASM
+        auto* value = reinterpret_cast<char*>(EM_ASM_PTR({
+            const key = UTF8ToString($0);
+            try {
+                const value = typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function'
+                    ? wx.getStorageSync(key) : (typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null);
+                if (value === null || value === undefined) return 0;
+                const text = String(value);
+                const size = lengthBytesUTF8(text) + 1;
+                const ptr = _malloc(size);
+                if (ptr) stringToUTF8(text, ptr, size);
+                return ptr;
+            } catch (e) {
+                console.warn('[Campaign][Save] read storage failed: ' + key, e);
+                return 0;
+            }
+        }, key));
+        std::string result = value ? value : "";
+        std::free(value);
+        return result;
+#else
+        return std::string(ax::UserDefault::getInstance()->getStringForKey(key, ""));
+#endif
+    }
+
+    void writeText(const char* key, const std::string& value) override
+    {
+#if AX_TARGET_PLATFORM == AX_PLATFORM_WASM
+        EM_ASM({
+            const key = UTF8ToString($0);
+            const value = UTF8ToString($1);
+            try {
+                if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') wx.setStorageSync(key, value);
+                else if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+            } catch (e) {
+                console.warn('[Campaign][Save] write storage failed: ' + key, e);
+            }
+        }, key, value.c_str());
+#else
+        ax::UserDefault::getInstance()->setStringForKey(key, value);
+#endif
+    }
+
     void flush() override
     {
 #if AX_TARGET_PLATFORM != AX_PLATFORM_WASM
@@ -97,7 +182,8 @@ PlayerSaveStorage& platformPlayerSaveStorage()
 
 PlayerSaveSnapshot PlayerSaveStore::load(
     const std::vector<UpgradeDefinition>& upgrades,
-    const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills) const
+    const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills,
+    int legacyStageCount) const
 {
     PlayerSaveSnapshot snapshot;
     snapshot.version = _storage.read(KEY_SAVE_VERSION, 0);
@@ -108,6 +194,9 @@ PlayerSaveSnapshot PlayerSaveStore::load(
     // v4 之前通关的玩家已经拿过旧版固定奖励，迁移时不补发三选一。
     snapshot.highestRewardedStage = version >= 4 ? _storage.read(KEY_HIGHEST_REWARDED_STAGE, 0)
                                                  : snapshot.highestClearedStage;
+    snapshot.campaign = version >= 7 ? decodeCampaign(_storage.readText(KEY_CAMPAIGN_PROGRESS))
+        : CampaignProgressionModel::migrateLegacy(snapshot.highestClearedStage, snapshot.highestRewardedStage,
+                                                  legacyStageCount);
     snapshot.wallKitStock = version >= 5 ? std::max(0, _storage.read(KEY_WALL_KIT_STOCK, 0)) : 0;
     snapshot.manaCharmStock = version >= 5 ? std::max(0, _storage.read(KEY_MANA_CHARM_STOCK, 0)) : 0;
     snapshot.experience = version >= 6 ? std::max(0, _storage.read("cg.save.experience", 0)) : 0;
@@ -158,7 +247,7 @@ void PlayerSaveStore::save(
     const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
     const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills)
 {
-    _storage.write(KEY_SAVE_VERSION, SAVE_VERSION);
+    _storage.writeText(KEY_CAMPAIGN_PROGRESS, encodeCampaign(snapshot.campaign));
     _storage.write("cg.save.experience", snapshot.experience);
     for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
     {
@@ -181,5 +270,6 @@ void PlayerSaveStore::save(
         const auto key = skillStorageKey(definition.key);
         _storage.write(key.c_str(), snapshot.skillUnlocked[static_cast<size_t>(definition.id)] ? 1 : 0);
     }
+    _storage.write(KEY_SAVE_VERSION, SAVE_VERSION);
     _storage.flush();
 }

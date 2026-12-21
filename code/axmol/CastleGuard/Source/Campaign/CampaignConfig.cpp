@@ -4,7 +4,9 @@
 
 #include <array>
 #include <cmath>
+#include <set>
 #include <utility>
+#include <type_traits>
 
 namespace
 {
@@ -42,6 +44,30 @@ std::string_view monsterTypeId(MonsterType type)
     return index < MONSTER_IDS.size() ? MONSTER_IDS[index] : std::string_view{};
 }
 
+std::string legacyLevelId(int stage)
+{
+    return std::string(stage < 10 ? "c1-0" : "c1-") + std::to_string(stage);
+}
+
+bool validCampaignId(std::string_view id)
+{
+    if (id.empty() || id.size() > 64) return false;
+    for (const char c : id)
+    {
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '-' || c == '_')) return false;
+    }
+    return true;
+}
+
+std::vector<std::string> CampaignConfig::levelIds() const
+{
+    std::vector<std::string> ids;
+    ids.reserve(_levels.size());
+    for (const auto& level : _levels) ids.push_back(level.id);
+    return ids;
+}
+
 int LevelConfig::configuredEnemyCount() const
 {
     int result = 0;
@@ -65,7 +91,38 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
         return fail(error, "root.levels must be an array");
     }
 
+    int version = 1;
+    if (document.HasMember("version"))
+    {
+        if (!document["version"].IsInt() || (document["version"].GetInt() != 1 && document["version"].GetInt() != 2))
+            return fail(error, "campaign version must be 1 or 2");
+        version = document["version"].GetInt();
+    }
+    std::vector<ChapterConfig> parsedChapters;
+    std::set<std::string> chapterIds;
+    if (version == 2)
+    {
+        if (!document.HasMember("chapters") || !document["chapters"].IsArray() || document["chapters"].Empty())
+            return fail(error, "v2 campaign requires non-empty chapters");
+        for (const auto& chapter : document["chapters"].GetArray())
+        {
+            if (!chapter.IsObject() || !chapter.HasMember("id") || !chapter["id"].IsString() ||
+                !validCampaignId(chapter["id"].GetString()) || !chapter.HasMember("name") ||
+                !chapter["name"].IsString() || chapter["name"].GetStringLength() == 0)
+                return fail(error, "chapter requires a valid id and name");
+            const std::string id = chapter["id"].GetString();
+            if (!chapterIds.insert(id).second) return fail(error, "duplicate chapter id: " + id);
+            parsedChapters.push_back({id, chapter["name"].GetString()});
+        }
+    }
+    else
+    {
+        parsedChapters.push_back({"c1", "第一章 · 城下试炼"});
+        chapterIds.insert("c1");
+    }
+
     std::vector<LevelConfig> parsedLevels;
+    std::set<std::string> levelIds;
     for (const auto& levelValue : document["levels"].GetArray())
     {
         if (!levelValue.IsObject() || !levelValue.HasMember("name") || !levelValue["name"].IsString() ||
@@ -79,6 +136,68 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
         LevelConfig level;
         level.name          = levelValue["name"].GetString();
         level.clearCrystals = levelValue["clearCrystals"].GetInt();
+        if (version == 2)
+        {
+            if (!levelValue.HasMember("id") || !levelValue["id"].IsString() ||
+                !validCampaignId(levelValue["id"].GetString()) || !levelValue.HasMember("chapter") ||
+                !levelValue["chapter"].IsString() || !chapterIds.count(levelValue["chapter"].GetString()))
+                return fail(error, "level requires a valid id and existing chapter");
+            level.id = levelValue["id"].GetString();
+            level.chapterId = levelValue["chapter"].GetString();
+            if (!levelIds.insert(level.id).second) return fail(error, "duplicate level id: " + level.id);
+            if (levelValue.HasMember("locked") && !levelValue["locked"].IsBool())
+                return fail(error, "level locked must be boolean");
+            level.locked = levelValue.HasMember("locked") && levelValue["locked"].GetBool();
+        }
+        else
+        {
+            level.id = legacyLevelId(static_cast<int>(parsedLevels.size()) + 1);
+            level.chapterId = "c1";
+            level.locked = true;
+        }
+        // Legacy healthMultiplier/bossHealthMultiplier no longer influence combat.
+        if (levelValue.HasMember("monsterOverrides"))
+        {
+            const auto& overrides = levelValue["monsterOverrides"];
+            if (!overrides.IsObject()) return fail(error, "monsterOverrides must be an object");
+            for (auto it = overrides.MemberBegin(); it != overrides.MemberEnd(); ++it)
+            {
+                const auto type = monsterTypeFromString(it->name.GetString());
+                if (!type || !it->value.IsObject())
+                    return fail(error, "invalid monster override type");
+                MonsterStatOverride stats;
+                const auto& fields = it->value;
+                for (auto field = fields.MemberBegin(); field != fields.MemberEnd(); ++field)
+                {
+                    const std::string_view key(field->name.GetString(), field->name.GetStringLength());
+                    if (key != "maxHp" && key != "speedMultiplier" && key != "bodyScale" &&
+                        key != "actionPower" && key != "actionInterval" &&
+                        key != "knockbackFactor" && key != "coinDrop")
+                        return fail(error, "unsupported monster override field");
+                }
+                const auto read = [&fields](const char* key, double min, double max, auto& target) {
+                    if (!fields.HasMember(key)) return true;
+                    const auto& value = fields[key];
+                    using ValueType = typename std::decay_t<decltype(target)>::value_type;
+                    if (!value.IsNumber() || !std::isfinite(value.GetDouble()) ||
+                        value.GetDouble() < min || value.GetDouble() > max) return false;
+                    if constexpr (std::is_same_v<ValueType, int>)
+                        if (!value.IsInt()) return false;
+                    target = static_cast<ValueType>(value.GetDouble());
+                    return true;
+                };
+                if (!read("maxHp", 1, 99999, stats.maxHp) ||
+                    !read("speedMultiplier", .1, 10, stats.speedMultiplier) ||
+                    !read("bodyScale", .25, 5, stats.bodyScale) ||
+                    !read("actionPower", 0, 999, stats.actionPower) ||
+                    !read("actionInterval", .05, 60, stats.actionInterval) ||
+                    !read("knockbackFactor", 0, 2, stats.knockbackFactor) ||
+                    !read("coinDrop", 1, 100, stats.coinDrop))
+                    return fail(error, "invalid monster override value");
+                if (!level.monsterOverrides.emplace(*type, stats).second)
+                    return fail(error, "duplicate monster override");
+            }
+        }
         for (const auto& waveValue : levelValue["waves"].GetArray())
         {
             if (!waveValue.IsObject() || !waveValue.HasMember("name") || !waveValue["name"].IsString() ||
@@ -224,6 +343,7 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
         return fail(error, "campaign must contain at least one level");
     }
     _levels = std::move(parsedLevels);
+    _chapters = std::move(parsedChapters);
     if (error)
     {
         error->clear();
@@ -235,10 +355,13 @@ void CampaignConfig::useFallback()
 {
     LevelConfig level;
     level.name          = "训练关";
+    level.id            = "fallback-training";
+    level.chapterId     = "fallback";
     level.clearCrystals = 1;
     WaveConfig wave;
     wave.name = "训练波";
     wave.groups.push_back(SpawnGroupConfig{MonsterType::Normal, 6, 0.9f, 0.0f, -1, "spawn"});
     level.waves.push_back(std::move(wave));
     _levels = {std::move(level)};
+    _chapters = {{"fallback", "训练"}};
 }

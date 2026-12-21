@@ -1,4 +1,5 @@
 #include "Campaign/CampaignConfig.h"
+#include "Battle/MonsterBalance.h"
 
 #include "axmol.h"
 #include "doctest/doctest.h"
@@ -7,47 +8,88 @@
 
 TEST_SUITE("CampaignConfig")
 {
-    TEST_CASE("campaign keeps the five tuned stages and loads fifty levels")
+    TEST_CASE("campaign keeps one hundred stable stages with relief and challenge waves")
     {
         CampaignConfig campaign;
         std::string error;
         const auto json = ax::FileUtils::getInstance()->getStringFromFile("config/waves.json");
-
         REQUIRE(campaign.loadFromJson(json, &error));
-        REQUIRE_EQ(campaign.levels().size(), 50);
-
-        const std::array<int, 5> expectedEnemies = {10, 15, 29, 40, 51};
-        const std::array<int, 5> expectedCrystals = {1, 1, 2, 2, 4};
+        REQUIRE_EQ(campaign.levels().size(), 100);
+        REQUIRE_EQ(campaign.chapters().size(), 2);
+        CHECK_EQ(campaign.chapters()[0].id, "c1");
+        CHECK_EQ(campaign.chapters()[1].id, "c2");
+        MonsterBalance balance;
+        REQUIRE(balance.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/monsters.json")));
+        const std::array<int, 10> earlyCounts = {10, 9, 10, 9, 28, 7, 10, 13, 9, 32};
+        float previousHealth = 0;
         for (size_t i = 0; i < campaign.levels().size(); ++i)
         {
             const auto& level = campaign.levels()[i];
-            CHECK_FALSE(level.waves.empty());
-            if (i < expectedEnemies.size())
+            const int stage = static_cast<int>(i) + 1;
+            INFO(stage);
+            const int originalStage = static_cast<int>(i / 10 * 5 + i % 5) + 1;
+            const auto originalId = legacyLevelId(originalStage);
+            CHECK_EQ(level.id, i % 10 < 5 ? originalId : "stretch-" + originalId);
+            CHECK_EQ(level.chapterId, i < 50 ? "c1" : "c2");
+            CHECK(level.locked);
+            CHECK(level.monsterOverrides.empty());
+            const bool bossStage = stage % 25 == 0;
+            const bool resourceHorde = stage % 5 == 0 && !bossStage;
+            if (resourceHorde)
             {
-                CHECK_EQ(level.configuredEnemyCount(), expectedEnemies[i]);
-                CHECK_EQ(level.clearCrystals, expectedCrystals[i]);
-                if (i > 0)
-                    CHECK_GT(level.configuredEnemyCount(), campaign.levels()[i - 1].configuredEnemyCount());
+                const int expected = stage <= 20 ? 24 + 4 * (stage / 5) :
+                    stage <= 50 ? 40 : stage <= 75 ? 44 : 48;
+                CHECK_EQ(level.configuredEnemyCount(), expected);
             }
             else
-            {
-                CHECK_GE(level.configuredEnemyCount(), 20);
-                CHECK_LE(level.configuredEnemyCount(), 55);
-                CHECK_EQ(level.waves.size(), (i + 1) % 5 == 0 ? 4 : 3);
-                if (i > 5 && i % 5 != 0)
-                    CHECK_GT(level.configuredEnemyCount(), campaign.levels()[i - 1].configuredEnemyCount());
-            }
+                CHECK_LE(level.configuredEnemyCount(), 20);
+            if (i < earlyCounts.size())
+                CHECK_EQ(level.configuredEnemyCount(), earlyCounts[i]);
+
             bool hasBoss = false;
+            float totalHealth = 0;
             for (const auto& wave : level.waves)
-            {
                 for (const auto& group : wave.groups)
-                {
                     for (int spawnIndex = 0; spawnIndex < group.count; ++spawnIndex)
-                        hasBoss |= group.monsterTypeAt(static_cast<size_t>(spawnIndex)) == MonsterType::Boss;
-                }
-            }
-            CHECK_EQ(hasBoss, (i + 1) % 5 == 0);
+                    {
+                        const auto type = group.monsterTypeAt(static_cast<size_t>(spawnIndex));
+                        hasBoss |= type == MonsterType::Boss;
+                        if (resourceHorde)
+                            CHECK((type == MonsterType::Normal || type == MonsterType::Fast));
+                        totalHealth += balance.parametersForLevel(type, &level, 20).maxHp;
+                    }
+            CHECK_EQ(hasBoss, bossStage);
+            if (i > 0 && (stage % 5 == 1 || stage % 5 == 4))
+                CHECK_LT(totalHealth, previousHealth);
+            previousHealth = totalHealth;
         }
+        CHECK_EQ(balance.parametersForLevel(MonsterType::Normal, &campaign.levels().front(), 20).maxHp, 17);
+    }
+
+    TEST_CASE("v2 validates chapter references and unique stable ids atomically")
+    {
+        const std::string wave = R"("name":"测试","clearCrystals":1,"waves":[{"name":"波","groups":[{"type":"normal","count":1}]}])";
+        const auto level = [&](const std::string& id, const std::string& chapter) {
+            return "{\"id\":\"" + id + "\",\"chapter\":\"" + chapter + "\"," + wave + "}";
+        };
+        const auto document = [&](const std::string& levels) {
+            return R"({"version":2,"chapters":[{"id":"a","name":"一"},{"id":"b","name":"二"}],"levels":[)" + levels + "]}";
+        };
+        CampaignConfig campaign;
+        std::string error;
+        REQUIRE(campaign.loadFromJson(document(level("second", "b") + "," + level("first", "a")), &error));
+        CHECK(campaign.levelIds() == std::vector<std::string>{"second", "first"});
+        CHECK_FALSE(campaign.loadFromJson(document(level("same", "a") + "," + level("same", "b")), &error));
+        CHECK_FALSE(campaign.loadFromJson(document(level("unknown", "missing")), &error));
+        CHECK_FALSE(campaign.loadFromJson(document("{" + wave + "}"), &error));
+        CHECK_FALSE(campaign.loadFromJson(document(level("", "a")), &error));
+        CHECK_FALSE(campaign.loadFromJson(document(level("invalid id", "a")), &error));
+        CHECK(campaign.levelIds() == std::vector<std::string>{"second", "first"});
+        CHECK_FALSE(campaign.loadFromJson(R"({"version":2,"chapters":[{"id":"a","name":"一"},{"id":"a","name":"二"}],"levels":[]})", &error));
+        REQUIRE(campaign.loadFromJson("{\"levels\":[{" + wave + "}]}", &error));
+        CHECK_EQ(campaign.levels()[0].id, "c1-01");
+        CHECK_EQ(campaign.levels()[0].chapterId, "c1");
+        CHECK(campaign.levels()[0].locked);
     }
 
     TEST_CASE("campaign stages include continuous columns and simultaneous rows")
@@ -58,25 +100,20 @@ TEST_SUITE("CampaignConfig")
         REQUIRE(campaign.loadFromJson(json, &error));
         CHECK_EQ(campaign.levels()[0].waves[1].groups[0].pattern, SpawnPattern::Column);
         CHECK_EQ(campaign.levels()[1].waves[1].groups[1].pattern, SpawnPattern::Row);
-        CHECK_EQ(campaign.levels()[3].waves[1].groups[2].pattern, SpawnPattern::Column);
+        CHECK_EQ(campaign.levels()[3].waves[1].groups[0].pattern, SpawnPattern::Row);
 
-        const auto& mixedColumn = campaign.levels()[5].waves[1].groups[0];
+        const auto& mixedColumn = campaign.levels()[10].waves[1].groups[0];
         CHECK_EQ(mixedColumn.pattern, SpawnPattern::Column);
-        CHECK_EQ(mixedColumn.count, 6);
+        REQUIRE_EQ(mixedColumn.count, 2);
         CHECK_EQ(mixedColumn.monsterTypeAt(0), MonsterType::Normal);
         CHECK_EQ(mixedColumn.monsterTypeAt(1), MonsterType::Fast);
-        CHECK_EQ(mixedColumn.monsterTypeAt(3), MonsterType::Shield);
-        CHECK_EQ(mixedColumn.monsterTypeAt(5), MonsterType::Fast);
-        CHECK_EQ(mixedColumn.monsterTypeAt(7), MonsterType::Fast);
+        CHECK_EQ(mixedColumn.monsterTypeAt(3), MonsterType::Fast);
 
-        const auto& mixedRow = campaign.levels()[6].waves[1].groups[1];
+        const auto& mixedRow = campaign.levels()[11].waves[1].groups[1];
         CHECK_EQ(mixedRow.pattern, SpawnPattern::Row);
-        CHECK_EQ(mixedRow.count, 7);
-        CHECK_EQ(mixedRow.monsterTypeAt(0), MonsterType::Normal);
-        CHECK_EQ(mixedRow.monsterTypeAt(1), MonsterType::Fast);
-        CHECK_EQ(mixedRow.monsterTypeAt(3), MonsterType::Ranged);
-        CHECK_EQ(mixedRow.monsterTypeAt(5), MonsterType::Shield);
-        CHECK_EQ(mixedRow.monsterTypeAt(6), MonsterType::Normal);
+        REQUIRE_EQ(mixedRow.count, 2);
+        CHECK_EQ(mixedRow.monsterTypeAt(0), MonsterType::Fast);
+        CHECK_EQ(mixedRow.monsterTypeAt(1), MonsterType::Ranged);
         CHECK(mixedRow.useConfiguredSpeed);
         CHECK_EQ(mixedRow.configuredSpeed, doctest::Approx(70.0f));
         CHECK_FALSE(campaign.levels()[0].waves[0].groups[0].useConfiguredSpeed);
@@ -99,8 +136,8 @@ TEST_SUITE("CampaignConfig")
         CHECK_EQ(groups[1].count, 1);
         CHECK_EQ(groups[1].delay, doctest::Approx(4.5f));
         CHECK_EQ(groups[2].type, MonsterType::Normal);
-        CHECK_EQ(groups[2].count, 4);
-        CHECK_EQ(groups[2].delay, doctest::Approx(2.5f));
+        CHECK_EQ(groups[2].count, 3);
+        CHECK_EQ(groups[2].delay, doctest::Approx(5.05f));
         CHECK_EQ(groups[2].interval, doctest::Approx(1.7f));
     }
 
@@ -115,6 +152,23 @@ TEST_SUITE("CampaignConfig")
         CHECK_EQ(core.levels().front().waves.size(), 12);
         CHECK_EQ(core.levels().front().configuredEnemyCount(), 163);
         CHECK_EQ(core.levels().front().clearCrystals, 0);
+    }
+
+    TEST_CASE("level monster overrides use absolute values and old scaling fields are ignored")
+    {
+        const std::string prefix = R"({"levels":[{"name":"test","clearCrystals":0,)";
+        const std::string suffix = R"("waves":[{"name":"wave","groups":[{"type":"normal","count":1}]}]}]})";
+        CampaignConfig campaign;
+        REQUIRE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"maxHp":800,"actionPower":9,"coinDrop":25,"speedMultiplier":1.2},"normal":{"maxHp":14}},)" + suffix));
+        const auto& level = campaign.levels().front();
+        CHECK_EQ(*level.monsterOverrides.at(MonsterType::Boss).maxHp, 800);
+        CHECK_EQ(*level.monsterOverrides.at(MonsterType::Boss).coinDrop, 25);
+        CHECK_EQ(*level.monsterOverrides.at(MonsterType::Normal).maxHp, 14);
+        CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"maxHp":0}},)" + suffix));
+        CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"unknown":{"maxHp":20}},)" + suffix));
+        CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"coinDrop":2.5}},)" + suffix));
+        REQUIRE(campaign.loadFromJson(prefix + R"("healthMultiplier":1.5,"bossHealthMultiplier":0.4,)" + suffix));
+        CHECK(campaign.levels().front().monsterOverrides.empty());
     }
 
     TEST_CASE("formation must be known and enter through the main spawn line")

@@ -1,21 +1,40 @@
 #pragma once
 
-// 纯关卡进度规则：只允许顺序通关，防止异常结算或调试跳关越级写坏存档。
+#include <set>
+#include <string>
+#include <vector>
+
+struct CampaignProgressionState
+{
+    std::set<std::string> cleared;
+    std::set<std::string> rewarded;
+    std::string currentLevelId;
+};
+
+// 进度以稳定 ID 持久化，关数只用于显示和顺序检查。
 class CampaignProgressionModel
 {
 public:
-    explicit CampaignProgressionModel(int highestClearedStage = 0, int highestRewardedStage = 0);
+    explicit CampaignProgressionModel(std::vector<std::string> levelIds = {},
+                                      CampaignProgressionState state = {});
 
-    int highestClearedStage() const { return _highestClearedStage; }
-    int highestRewardedStage() const { return _highestRewardedStage; }
+    static CampaignProgressionState migrateLegacy(int cleared, int rewarded, int legacyStageCount);
+
+    const CampaignProgressionState& state() const { return _state; }
+    int highestClearedStage() const;
+    int highestRewardedStage() const;
     int pendingRewardStage() const;
-    int nextStage(int stageCount) const;
-    bool completeStage(int stage, int stageCount, bool offerFirstClearLoot = true);
+    int nextStage() const;
+    bool hasUnclearedStages() const;
+    bool completeStage(int stage, bool offerFirstClearLoot = true);
     bool claimRewardStage(int stage);
     void setHighestClearedStage(int stage);
     void setHighestRewardedStage(int stage);
 
 private:
-    int _highestClearedStage = 0;
-    int _highestRewardedStage = 0;
+    int consecutiveCount(const std::set<std::string>& ids) const;
+    void refreshCurrentLevel();
+
+    std::vector<std::string> _levelIds;
+    CampaignProgressionState _state;
 };

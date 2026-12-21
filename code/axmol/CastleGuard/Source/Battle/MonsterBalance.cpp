@@ -69,6 +69,13 @@ bool MonsterBalance::loadFromJson(const std::string& json, std::string* error)
             !readFloat(value, "knockbackFactor", 0.0f, 2.0f, parameters.knockbackFactor) ||
             !readInt(value, "coinDrop", 1, 100, parameters.coinDrop))
             return fail(error, "invalid monster attributes: " + id);
+        if (value.HasMember("campaignMaxHp"))
+        {
+            float campaignHp = 0;
+            if (!readFloat(value, "campaignMaxHp", 1.0f, 99999.0f, campaignHp))
+                return fail(error, "invalid campaign max HP: " + id);
+            parameters.campaignMaxHp = campaignHp;
+        }
         const bool legacyReflection = value.HasMember("reflectionFlat") || value.HasMember("reflectionRatio") ||
                                       value.HasMember("reflectionIncomingRatio");
         if (value.HasMember("abilities"))
@@ -117,17 +124,35 @@ void MonsterBalance::setParameters(MonsterType type, const MonsterParameters& va
     _parameters[indexOf(type)] = sanitize(value);
 }
 
-float MonsterBalance::healthAtStage(MonsterType type, int stage) const
+MonsterParameters MonsterBalance::parametersForLevel(MonsterType type, const LevelConfig* level,
+                                                         float researchScale) const
 {
-    const int safeStage = std::clamp(stage, 1, 1000);
-    return std::min(99999.0f, parameters(type).maxHp * (1.0f + 0.20f * (safeStage - 1)));
+    auto result = parameters(type);
+    result.maxHp = level ? result.campaignMaxHp.value_or(result.maxHp * researchScale)
+                         : result.maxHp * researchScale;
+    if (!level) return result;
+    const auto found = level->monsterOverrides.find(type);
+    if (found == level->monsterOverrides.end()) return result;
+    const auto& stats = found->second;
+    result.maxHp = stats.maxHp.value_or(result.maxHp);
+    result.speedMultiplier = stats.speedMultiplier.value_or(result.speedMultiplier);
+    result.bodyScale = stats.bodyScale.value_or(result.bodyScale);
+    result.actionPower = stats.actionPower.value_or(result.actionPower);
+    result.actionInterval = stats.actionInterval.value_or(result.actionInterval);
+    result.knockbackFactor = stats.knockbackFactor.value_or(result.knockbackFactor);
+    result.coinDrop = stats.coinDrop.value_or(result.coinDrop);
+    return result;
+}
+
+float MonsterBalance::spawnSpeed(const MonsterParameters& parameters, float random01, float configuredSpeed) const
+{
+    if (configuredSpeed > 0.0f) return configuredSpeed;
+    return _baseSpeed * parameters.speedMultiplier * (0.85f + random01 * 0.3f);
 }
 
 float MonsterBalance::spawnSpeed(MonsterType type, float random01, float configuredSpeed) const
 {
-    if (configuredSpeed > 0.0f)
-        return configuredSpeed;
-    return _baseSpeed * parameters(type).speedMultiplier * (0.85f + random01 * 0.3f);
+    return spawnSpeed(parameters(type), random01, configuredSpeed);
 }
 
 float MonsterBalance::resolveKnockbackDistance(MonsterType type, float sourceDistance) const
@@ -163,6 +188,8 @@ MonsterParameters MonsterBalance::sanitize(const MonsterParameters& value)
     MonsterParameters result = value;
     result.maxHp             = std::clamp(std::isfinite(result.maxHp) ? result.maxHp : 1.0f,
                                           1.0f, 999.0f);
+    if (result.campaignMaxHp)
+        result.campaignMaxHp = std::clamp(std::isfinite(*result.campaignMaxHp) ? *result.campaignMaxHp : 1.0f, 1.0f, 99999.0f);
     result.coinDrop          = std::clamp(result.coinDrop, 1, 100);
     result.speedMultiplier   = std::clamp(result.speedMultiplier, 0.1f, 10.0f);
     result.bodyScale         = std::clamp(result.bodyScale, 0.25f, 5.0f);

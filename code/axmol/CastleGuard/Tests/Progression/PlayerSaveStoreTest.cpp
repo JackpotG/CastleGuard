@@ -16,7 +16,10 @@ public:
     }
 
     void write(const char* key, int value) override { values[key] = value; }
+    std::string readText(const char* key) const override { const auto it = texts.find(key); return it == texts.end() ? "" : it->second; }
+    void writeText(const char* key, const std::string& value) override { texts[key] = value; }
     void flush() override { ++flushCount; }
+    std::map<std::string, std::string> texts;
 
     std::map<std::string, int> values;
     int flushCount = 0;
@@ -78,6 +81,9 @@ TEST_SUITE("PlayerSaveStore")
         CHECK_EQ(snapshot.crystals, 6);
         CHECK_EQ(snapshot.highestClearedStage, 4);
         CHECK_EQ(snapshot.highestRewardedStage, 4);
+        CHECK_EQ(snapshot.campaign.cleared.size(), 4);
+        CHECK_EQ(snapshot.campaign.rewarded.size(), 4);
+        CHECK_EQ(snapshot.campaign.currentLevelId, "c1-05");
         CHECK_EQ(snapshot.upgradeLevels[0], 2);
         CHECK(snapshot.skillUnlocked[0]);
         CHECK(snapshot.skillUnlocked[1]);
@@ -97,6 +103,7 @@ TEST_SUITE("PlayerSaveStore")
         saved.crystals = 7;
         saved.highestClearedStage = 5;
         saved.highestRewardedStage = 4;
+        saved.campaign = CampaignProgressionModel::migrateLegacy(5, 4, 50);
         saved.wallKitStock = 2;
         saved.manaCharmStock = 1;
         saved.upgradeLevels = {1};
@@ -106,7 +113,10 @@ TEST_SUITE("PlayerSaveStore")
         store.save(saved, {upgrade}, skills);
         const auto loaded = store.load({upgrade}, skills);
 
-        CHECK_EQ(storage.values.at("cg.save.version"), 6);
+        CHECK_EQ(storage.values.at("cg.save.version"), 7);
+        CHECK(loaded.campaign.cleared == saved.campaign.cleared);
+        CHECK(loaded.campaign.rewarded == saved.campaign.rewarded);
+        CHECK_EQ(loaded.campaign.currentLevelId, "c1-06");
         CHECK_EQ(storage.values.at("cg.save.upgrade.arrow_damage"), 1);
         CHECK_EQ(storage.values.at("cg.save.skill.lightning"), 1);
         CHECK_EQ(storage.flushCount, 1);

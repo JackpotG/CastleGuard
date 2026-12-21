@@ -124,19 +124,23 @@ TEST_SUITE("MonsterBalance")
                  balance.parameters(MonsterType::Shield).coinDrop);
         CHECK_LT(balance.parameters(MonsterType::Shield).coinDrop,
                  balance.parameters(MonsterType::Boss).coinDrop);
-        CHECK_EQ(balance.healthAtStage(MonsterType::Normal, 1), doctest::Approx(2.0f));
-        CHECK_EQ(balance.healthAtStage(MonsterType::Normal, 2), doctest::Approx(2.4f));
-        CHECK_EQ(balance.healthAtStage(MonsterType::Normal, 5), doctest::Approx(3.6f));
-        for (const int stage : {6, 25, 50})
-        {
-            const float multiplier = 1.0f + 0.20f * (stage - 1);
-            for (size_t i = 0; i < MonsterBalance::TYPE_COUNT; ++i)
-            {
-                const auto type = static_cast<MonsterType>(i);
-                CHECK_EQ(balance.healthAtStage(type, stage),
-                         doctest::Approx(balance.parameters(type).maxHp * multiplier));
-            }
-        }
+        LevelConfig first, later;
+        CHECK_EQ(balance.parametersForLevel(MonsterType::Normal, &first, 20).maxHp, 17);
+        CHECK_EQ(balance.parametersForLevel(MonsterType::Normal, &later, 20).maxHp, 17);
+        CHECK_EQ(balance.parametersForLevel(MonsterType::Boss, &first, 20).maxHp, 441);
+        later.monsterOverrides[MonsterType::Boss].maxHp = 750;
+        later.monsterOverrides[MonsterType::Boss].actionPower = 17;
+        later.monsterOverrides[MonsterType::Boss].coinDrop = 32;
+        later.monsterOverrides[MonsterType::Boss].speedMultiplier = 1.2f;
+        later.monsterOverrides[MonsterType::Boss].knockbackFactor = 0.8f;
+        const auto overridden = balance.parametersForLevel(MonsterType::Boss, &later, 20);
+        CHECK_EQ(overridden.maxHp, 750);
+        CHECK_EQ(overridden.actionPower, 17);
+        CHECK_EQ(overridden.coinDrop, 32);
+        CHECK_EQ(overridden.knockbackFactor, doctest::Approx(.8f));
+        CHECK_EQ(balance.spawnSpeed(overridden, .5f), doctest::Approx(84.0f));
+        CHECK_EQ(balance.parametersForLevel(MonsterType::Boss, &first, 20).maxHp, 441);
+        CHECK_EQ(balance.parametersForLevel(MonsterType::Boss, nullptr, 20).maxHp, 600);
         CHECK_EQ(balance.parameters(MonsterType::Boss).knockbackFactor, doctest::Approx(0.20f));
         CHECK_EQ(balance.spawnSpeed(MonsterType::Normal, 0.5f), doctest::Approx(70.0f));
         CHECK_EQ(balance.spawnSpeed(MonsterType::Fast, 0.5f), doctest::Approx(126.0f));

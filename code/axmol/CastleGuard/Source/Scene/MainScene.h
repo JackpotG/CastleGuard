@@ -179,7 +179,8 @@ private:
         ax::Vec2 wanderTarget;          // 游荡航点（飞行怪专用：攻击期间持续飞往的下一个点）
         float wanderPhase    = 0.0f;    // 游荡摆动相位（正弦摆动的累加器，让轨迹带弧度）
         float windupTimer    = 0.0f;    // 攻击前摇剩余时间（飞行怪/Boss：>0 时悬停蓄力不能动）
-        float maxHp         = 1.0f;    // 血量上限（关卡倍率可产生小数）
+        float maxHp         = 1.0f;    // 出生时的实际血量上限
+        float knockbackFactor = 1.0f; // 出生时固化的受击退系数
         int coinDrop        = 1;       // 出生时固化的金币掉落
         int  shieldCharges   = 0;       // 一次性全能护盾层数（护符怪：挡任何伤害一次）
         float ghostTimer     = 0.0f;    // 幽灵怪隐身周期计时
@@ -353,7 +354,6 @@ private:
 
     // ---- 闯关模式（JSON 只读配置 + 独立运行时状态）----
     // 每组运行状态单独存：配置保持只读（同一波可以反复重打）
-    bool loadCampaign();                 // 读 config/waves.json 的关卡结构（失败用内置兜底）
     void activateLevel(size_t index, bool announceUnlocks);
     const LevelConfig& currentLevel() const;
     void showSkillUnlocks(const std::vector<SkillId>& skills);
@@ -361,7 +361,6 @@ private:
     void updateWaves(float delta);       // 每帧驱动波次状态机
     ax::Vec2 groupSpawnPos(const std::string& from, int lane) const;  // 按出生方向算出生点
 
-    CampaignCatalog _campaignCatalog;
     WaveDirector _waveDirector;
     size_t _levelIndex   = 0;
 

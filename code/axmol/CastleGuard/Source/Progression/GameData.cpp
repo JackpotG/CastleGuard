@@ -1,5 +1,6 @@
 #include "Progression/GameData.h"
 #include "Progression/PlayerSaveStore.h"
+#include "Campaign/CampaignCatalog.h"
 #include "Progression/SaturatingInt.h"
 
 #include "axmol.h"
@@ -102,9 +103,11 @@ void GameData::loadCatalog()
 
 void GameData::load()
 {
-    const auto snapshot = PlayerSaveStore(platformPlayerSaveStorage()).load(_upgrades, _skills);
+    const auto& catalog = CampaignCatalog::shared().campaign();
+    const auto snapshot = PlayerSaveStore(platformPlayerSaveStorage()).load(
+        _upgrades, _skills, std::max(50, static_cast<int>(catalog.levels().size())));
     _economy = EconomyModel(snapshot.coins, snapshot.crystals);
-    _campaign = CampaignProgressionModel(snapshot.highestClearedStage, snapshot.highestRewardedStage);
+    _campaign = CampaignProgressionModel(catalog.levelIds(), snapshot.campaign);
     _wallKitStock = snapshot.wallKitStock;
     _manaCharmStock = snapshot.manaCharmStock;
     _experience = ExperienceModel(snapshot.experience, _experienceRules);
@@ -117,6 +120,12 @@ void GameData::load()
     AXLOGI("[Progression][Save] loaded: version={}, highestClearedStage={}, highestRewardedStage={}, "
            "coins={}, crystals={}", snapshot.version, _campaign.highestClearedStage(),
            _campaign.highestRewardedStage(), _economy.totalCoins(), _economy.totalCrystals());
+    if (snapshot.version < 7)
+    {
+        AXLOGI("[Campaign][Save] migrated from v{}: current={}, clears={}", snapshot.version,
+               _campaign.state().currentLevelId, _campaign.state().cleared.size());
+        save();
+    }
     if (!FIRST_CLEAR_LOOT_ENABLED)
     {
         // Preserve rewards already owed by older builds without opening a choice panel.
@@ -134,6 +143,7 @@ void GameData::save() const
     snapshot.crystals = _economy.totalCrystals();
     snapshot.highestClearedStage = _campaign.highestClearedStage();
     snapshot.highestRewardedStage = _campaign.highestRewardedStage();
+    snapshot.campaign = _campaign.state();
     snapshot.wallKitStock = _wallKitStock;
     snapshot.manaCharmStock = _manaCharmStock;
     snapshot.upgradeLevels.reserve(_upgrades.size());
@@ -394,9 +404,10 @@ DebugPlayerData GameData::debugPlayerData() const
 void GameData::debugApplyPlayerData(const DebugPlayerData& data)
 {
     _economy.debugSetBalances(data.coins, data.crystals);
-    _campaign.setHighestClearedStage(data.highestClearedStage);
-    _campaign.setHighestRewardedStage(
-        FIRST_CLEAR_LOOT_ENABLED ? data.highestRewardedStage : data.highestClearedStage);
+    if (data.highestClearedStage != _campaign.highestClearedStage())
+        _campaign.setHighestClearedStage(data.highestClearedStage);
+    const int rewarded = FIRST_CLEAR_LOOT_ENABLED ? data.highestRewardedStage : data.highestClearedStage;
+    if (rewarded != _campaign.highestRewardedStage()) _campaign.setHighestRewardedStage(rewarded);
     _wallKitStock = std::max(0, data.wallKitStock);
     _manaCharmStock = std::max(0, data.manaCharmStock);
     for (size_t i = 0; i < std::min(data.upgradeLevels.size(), _upgrades.size()); ++i)
@@ -419,6 +430,7 @@ void GameData::debugApplyPlayerData(const DebugPlayerData& data)
 
 void GameData::debugResetPlayerData()
 {
+    _campaign = CampaignProgressionModel(CampaignCatalog::shared().campaign().levelIds());
     DebugPlayerData defaults;
     defaults.upgradeLevels.resize(_upgrades.size());
     for (size_t i = 0; i < _upgrades.size(); ++i) defaults.upgradeLevels[i] = _upgrades[i].initialLevel;
@@ -466,17 +478,17 @@ void GameData::rewindToCheckpoint()
     _economy.rewindToCheckpoint();
 }
 
-SettlementSummary GameData::settleRun(bool victory, int stage, int stageCount, int clearCrystalReward)
+SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalReward)
 {
     auto result = _economy.settle(victory, clearCrystalReward);
     if (result.committed)
     {
-        const bool advanced = victory && _campaign.completeStage(stage, stageCount, FIRST_CLEAR_LOOT_ENABLED);
+        const bool advanced = victory && _campaign.completeStage(stage, FIRST_CLEAR_LOOT_ENABLED);
         result.stageAdvanced = advanced;
         _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
         save();
-        AXLOGI("[Progression][Campaign][Economy] run settled: stage={}, victory={}, advanced={}, kills={}, "
-               "coinsEarned={}, crystalsEarned={}", stage, victory, advanced, result.kills,
+        AXLOGI("[Progression][Campaign][Economy] run settled: stage={}, current={}, victory={}, advanced={}, kills={}, "
+               "coinsEarned={}, crystalsEarned={}", stage, _campaign.state().currentLevelId, victory, advanced, result.kills,
                result.coinsEarned, result.crystalsEarned);
     }
     return result;

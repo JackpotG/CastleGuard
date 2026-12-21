@@ -18,6 +18,9 @@ struct ResearchStorage : PlayerSaveStorage {
     std::map<std::string,int> values;
     int read(const char* key,int fallback) const override { const auto it=values.find(key);return it==values.end()?fallback:it->second; }
     void write(const char* key,int value) override { values[key]=value; }
+    std::map<std::string, std::string> texts;
+    std::string readText(const char* key) const override { const auto it = texts.find(key); return it == texts.end() ? "" : it->second; }
+    void writeText(const char* key, const std::string& value) override { texts[key] = value; }
     void flush() override {}
 };
 }

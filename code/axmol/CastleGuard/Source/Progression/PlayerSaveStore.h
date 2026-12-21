@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Progression/ProgressionTypes.h"
+#include "Campaign/CampaignProgressionModel.h"
 
 struct PlayerSaveSnapshot
 {
@@ -11,19 +12,22 @@ struct PlayerSaveSnapshot
     int crystals = 0;
     int highestClearedStage = 0;
     int highestRewardedStage = 0;
+    CampaignProgressionState campaign;
     int wallKitStock = 0;
     int manaCharmStock = 0;
     std::vector<int> upgradeLevels;
     std::array<bool, static_cast<size_t>(SkillId::Count)> skillUnlocked{};
 };
 
-// 存档后端只处理整数键值；格式和旧版本迁移由 PlayerSaveStore 负责。
+// 存档后端处理整数和字符串键值；格式和版本迁移由 PlayerSaveStore 负责。
 class PlayerSaveStorage
 {
 public:
     virtual ~PlayerSaveStorage() = default;
     virtual int read(const char* key, int fallback) const = 0;
     virtual void write(const char* key, int value) = 0;
+    virtual std::string readText(const char* key) const = 0;
+    virtual void writeText(const char* key, const std::string& value) = 0;
     virtual void flush() = 0;
 };
 
@@ -35,7 +39,8 @@ public:
     explicit PlayerSaveStore(PlayerSaveStorage& storage) : _storage(storage) {}
 
     PlayerSaveSnapshot load(const std::vector<UpgradeDefinition>& upgrades,
-                            const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills) const;
+                            const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills,
+                            int legacyStageCount = 50) const;
     void save(const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
               const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills);
 

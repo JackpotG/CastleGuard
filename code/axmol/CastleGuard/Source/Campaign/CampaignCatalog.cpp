@@ -8,6 +8,16 @@ using namespace ax;
 #define CG_DEBUG_TOOLS 1
 #endif
 
+const CampaignCatalog& CampaignCatalog::shared()
+{
+    static const CampaignCatalog catalog = [] {
+        CampaignCatalog result;
+        result.load();
+        return result;
+    }();
+    return catalog;
+}
+
 bool CampaignCatalog::load()
 {
     const std::string text = FileUtils::getInstance()->getStringFromFile("config/waves.json");
@@ -22,8 +32,8 @@ bool CampaignCatalog::load()
     for (size_t i = 0; i < _campaign.levels().size(); ++i)
     {
         const auto& level = _campaign.levels()[i];
-        AXLOGI("[Campaign] level configured: stage={}, waves={}, enemies={}, crystals={}", i + 1,
-               level.waves.size(), level.configuredEnemyCount(), level.clearCrystals);
+        AXLOGI("[Campaign] level configured: stage={}, id={}, chapter={}, waves={}, enemies={}, crystals={}", i + 1,
+               level.id, level.chapterId, level.waves.size(), level.configuredEnemyCount(), level.clearCrystals);
     }
 
 #if CG_DEBUG_TOOLS
