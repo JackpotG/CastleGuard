@@ -51,11 +51,11 @@ private:
     struct TreeNodeView
     {
         int id          = 0;
-        float radius    = 25.0f;
         bool skill      = false;
         PanelArt* graphic  = nullptr;
-        PanelArt* icon     = nullptr;  // 圆形底与描边
+        PanelArt* icon     = nullptr;  // 圆形底
         IconView* glyph        = nullptr;  // 图标精灵，挂在 icon 上
+        IconView* rim          = nullptr;  // 圆框覆盖裁切后的图案
         IconView* status       = nullptr;  // 右上角锁定／完成／可升级角标，挂在 graphic 上
         ax::ui::Text* title    = nullptr;
         ax::ui::Text* level    = nullptr;

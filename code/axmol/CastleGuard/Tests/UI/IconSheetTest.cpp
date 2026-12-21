@@ -1,5 +1,7 @@
 #include "UI/IconFrames.h"
+#include "UI/HudArt.h"
 #include "UI/IconSheet.h"
+#include "UI/PanelArt.h"
 #include "UI/ProgressionIcons.h"
 #include "UI/UpgradeVisuals.h"
 #include "doctest/doctest.h"
@@ -7,6 +9,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <set>
 
 using namespace ax;
@@ -23,6 +26,33 @@ IntRect parseRect(const std::string& text)
     IntRect rect;
     REQUIRE_MESSAGE(std::sscanf(text.c_str(), "{{%d,%d},{%d,%d}}", &rect.x, &rect.y, &rect.w, &rect.h) == 4, text);
     return rect;
+}
+
+struct RadialBounds
+{
+    float inner = std::numeric_limits<float>::infinity();
+    float outer = 0.0f;
+};
+
+RadialBounds atlasRadialBounds(Image& image, const ValueMap& frames, const IconSheet::Entry& entry,
+                               float radius = 0.0f)
+{
+    const auto rect = parseRect(frames.at(entry.frame).asValueMap().at("textureRect").asString());
+    const auto bake = IconSheet::bakeScale(entry);
+    const float scale = (radius > 0.0f ? radius / entry.reference : 1.0f) / bake;
+    RadialBounds bounds;
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x)
+        {
+            const auto offset = (static_cast<size_t>(rect.y + y) * image.getWidth() + rect.x + x) * 4;
+            if (image.getData()[offset + 3] <= 4) continue;
+            const float distance = std::hypot(x + 0.5f - rect.w * 0.5f, y + 0.5f - rect.h * 0.5f);
+            const float pixelRadius = 0.707107f;
+            bounds.inner = std::min(bounds.inner, (distance - pixelRadius) * scale);
+            bounds.outer = std::max(bounds.outer, (distance + pixelRadius) * scale);
+        }
+    REQUIRE(bounds.outer > 0.0f);
+    return bounds;
 }
 
 // 图标目录里第一个带别名的图标，以及它的第一个别名。
@@ -73,6 +103,54 @@ TEST_SUITE("IconSheet")
         for (const int radius : UpgradeVisuals::CURRENCY_RADII)
             for (const auto currency : {Currency::Coins, Currency::Crystals})
                 CHECK(IconSheet::find(UpgradeVisuals::currencyFrame(currency, radius)) != nullptr);
+    }
+
+    TEST_CASE("the circular glyph masks meet the rings and preserve the original icon scale")
+    {
+        auto* files = FileUtils::getInstance();
+        Image game, panel;
+        REQUIRE(game.initWithImageFile(IconSheet::pngPath(IconSheet::PAGE_GAME)));
+        REQUIRE(panel.initWithImageFile(IconSheet::pngPath(IconSheet::PAGE_PANEL)));
+        REQUIRE(game.getDataLen() == static_cast<ssize_t>(game.getWidth()) * game.getHeight() * 4);
+        REQUIRE(panel.getDataLen() == static_cast<ssize_t>(panel.getWidth()) * panel.getHeight() * 4);
+        const auto gameFrames = files->getValueMapFromFile(IconSheet::plistPath(IconSheet::PAGE_GAME)).at("frames").asValueMap();
+        const auto panelFrames = files->getValueMapFromFile(IconSheet::plistPath(IconSheet::PAGE_PANEL)).at("frames").asValueMap();
+        const auto* treeRing = IconSheet::find(panel_art::ICON_RIM);
+        const auto* skillRing = IconSheet::find(HudFrames::SKILL_RING);
+        const auto* mask = IconSheet::find(HudFrames::DISC);
+        REQUIRE(treeRing != nullptr);
+        REQUIRE(skillRing != nullptr);
+        REQUIRE(mask != nullptr);
+        const auto treeRim = atlasRadialBounds(panel, panelFrames, *treeRing);
+        const auto skillRim = atlasRadialBounds(game, gameFrames, *skillRing);
+        const auto treeMask = atlasRadialBounds(game, gameFrames, *mask, panel_art::ICON_RADIUS);
+        const auto skillMask = atlasRadialBounds(game, gameFrames, *mask, HudArt::SKILL_INNER_RADIUS);
+        CHECK(treeMask.outer >= treeRim.inner);
+        CHECK(treeMask.outer <= treeRim.outer);
+        CHECK(skillMask.outer >= skillRim.inner);
+        CHECK(skillMask.outer <= skillRim.inner + 2.0f);
+        for (const auto& id : ProgressionIcons::ids())
+        {
+            INFO(id);
+            const auto* entry = IconSheet::find(IconFrames::progression(id));
+            REQUIRE(entry != nullptr);
+            const auto tree = atlasRadialBounds(game, gameFrames, *entry, panel_art::ICON_RADIUS);
+            const auto skill = atlasRadialBounds(game, gameFrames, *entry, HudArt::SKILL_GLYPH_RADIUS);
+            // 仅裁去贴边笔画，避免新图标设计超出圆框太多而被截掉主体。
+            CHECK(tree.outer <= treeMask.outer + 3.0f);
+            CHECK(skill.outer <= skillMask.outer + 2.0f);
+        }
+        const auto* badgeRing = IconSheet::find(panel_art::BADGE_RIM);
+        REQUIRE(badgeRing != nullptr);
+        const float badgeInner = atlasRadialBounds(panel, panelFrames, *badgeRing).inner;
+        for (const auto icon : {UpgradeVisuals::StatusIcon::Lock, UpgradeVisuals::StatusIcon::Check,
+                                UpgradeVisuals::StatusIcon::Up})
+        {
+            const auto* entry = IconSheet::find(UpgradeVisuals::statusFrame(icon, 6));
+            REQUIRE(entry != nullptr);
+            INFO(entry->frame);
+            CHECK(atlasRadialBounds(game, gameFrames, *entry).outer + 1.0f <= badgeInner);
+        }
     }
 
     TEST_CASE("icon resolution prefers the explicit id, then key aliases, then attribute aliases, then generic")

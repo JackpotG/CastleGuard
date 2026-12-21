@@ -250,8 +250,10 @@ UpgradePanel::TreeNodeView UpgradePanel::createTreeNode(int id, bool skill, cons
     node.icon = PanelArt::create();
     node.icon->setPosition(ICON_POSITION);
     node.graphic->addChild(node.icon);
-    node.glyph = IconView::create();
+    node.glyph = IconView::createCircular(panel_art::ICON_RADIUS);
     node.icon->addChild(node.glyph);
+    node.rim = IconView::create();
+    node.icon->addChild(node.rim, 1);
     node.status = IconView::create();
     node.status->setPosition(BADGE_POSITION);
     node.graphic->addChild(node.status);
@@ -560,8 +562,8 @@ void UpgradePanel::drawNode(TreeNodeView& node, NodeState state, bool affordable
     }
     node.icon->clear();
     node.icon->stamp(panel_art::ICON_BACK, Vec2::ZERO, Color4F(.08f, .13f, .11f, 1));
-    node.icon->stamp(panel_art::ICON_RIM, Vec2::ZERO, line);
-    node.glyph->show(UpgradeVisuals::iconFrame(node.id, node.skill), node.radius);
+    node.glyph->show(UpgradeVisuals::iconFrame(node.id, node.skill), panel_art::ICON_RADIUS);
+    node.rim->show(panel_art::ICON_RIM, 0.0f, line);
     node.title->setTextColor(text);
     const Vec2 badge = BADGE_POSITION;
     node.graphic->stamp(panel_art::BADGE_BACK, badge, Color4F(.08f, .12f, .10f, 1));

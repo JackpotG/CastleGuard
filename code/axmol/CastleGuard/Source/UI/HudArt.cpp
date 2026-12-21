@@ -22,7 +22,7 @@ void drawSkillRing(DrawNode* art, const Color4F& tint)
 {
     const float s = SKILL_BUTTON_SIZE;
     art->drawCircle(Vec2::ZERO, s * 0.44f, 0.0f, 28, false, tint, 2.5f);
-    art->drawCircle(Vec2::ZERO, s * 0.33f, 0.0f, 28, false, Color4F(tint.r, tint.g, tint.b, tint.a * 0.45f), 1.0f);
+    art->drawCircle(Vec2::ZERO, SKILL_INNER_RADIUS, 0.0f, 28, false, Color4F(tint.r, tint.g, tint.b, tint.a * 0.45f), 1.0f);
     for (int mark = 0; mark < 8; ++mark)
     {
         const float angle = mark * 0.785398f;

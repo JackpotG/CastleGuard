@@ -199,7 +199,7 @@ std::vector<IconSheet::Entry> sheetEntries()
             node->drawSolidRect(Vec2(-4, -4), Vec2(4, 4), tint);
         }),
         disc(STUD, 2, 8), disc(LINK_JOINT, 3.5f, 12),
-        disc(ICON_BACK, 25, 32), ring(ICON_RIM, 25, 32, 1.25f),
+        disc(ICON_BACK, ICON_RADIUS, 32), ring(ICON_RIM, ICON_RADIUS, 32, 1.25f),
         disc(BADGE_BACK, 10, 20), ring(BADGE_RIM, 10, 20, 1.0f),
         piece(COMPARE_ARROW, 14, true, [](DrawNode* node, const Color4F& tint) {
             node->drawLine(Vec2(-10, 0), Vec2(10, 0), tint, 2);

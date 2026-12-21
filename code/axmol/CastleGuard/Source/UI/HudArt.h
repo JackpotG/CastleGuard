@@ -14,6 +14,8 @@ namespace HudArt
 // 技能按钮的设计边长；阵纹环、刻度的几何都按它的比例确定。
 inline constexpr float SKILL_BUTTON_SIZE = 52.0f;
 inline constexpr float SKILL_RING_HALF = 26.0f;
+inline constexpr float SKILL_INNER_RADIUS = SKILL_BUTTON_SIZE * 0.33f;
+inline constexpr float SKILL_GLYPH_RADIUS = SKILL_BUTTON_SIZE * 0.32f;
 // 冷却刻度环绕按钮中心的半径（刻度中点），旋转中心落在按钮中心。
 inline constexpr float SKILL_TICK_ORBIT = SKILL_BUTTON_SIZE * 0.425f;
 

@@ -37,6 +37,7 @@ inline constexpr char STUD[] = "panel/stud";
 inline constexpr char LINK_JOINT[] = "panel/link-joint";
 inline constexpr char ICON_BACK[] = "panel/icon-back";
 inline constexpr char ICON_RIM[] = "panel/icon-rim";
+inline constexpr float ICON_RADIUS = 25.0f;
 inline constexpr char BADGE_BACK[] = "panel/badge-back";
 inline constexpr char BADGE_RIM[] = "panel/badge-rim";
 inline constexpr char COMPARE_ARROW[] = "panel/compare-arrow";

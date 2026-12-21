@@ -11,7 +11,6 @@ namespace
 {
 constexpr float DISC_RADIUS = SkillButtonView::SIZE * 0.45f;
 constexpr float SHADE_RADIUS = SkillButtonView::SIZE * 0.44f;
-constexpr float GLYPH_RADIUS = SkillButtonView::SIZE * 0.32f;
 const Color4F BASE_COLOR(0.13f, 0.19f, 0.21f, 0.86f);
 const Color4F LOCKED_SHADE(0.0f, 0.0f, 0.0f, 0.30f);
 const Color4F COOLDOWN_SHADE(0.0f, 0.0f, 0.0f, 0.60f);
@@ -45,12 +44,12 @@ bool SkillButtonView::init(const Color4F& runeColor)
     auto* ring = IconView::create();
     ring->setPosition(center);
     ring->show(HudFrames::SKILL_RING, 0.0f, runeColor);
-    addChild(ring, 0);
+    addChild(ring, 1);
 
-    _glyph = IconView::create();
+    _glyph = IconView::createCircular(HudArt::SKILL_INNER_RADIUS);
     _glyph->setPosition(center);
     _glyph->setVisible(false);
-    addChild(_glyph, 1);
+    addChild(_glyph, 0);
 
     _shade = IconView::create();
     _shade->setPosition(center);
@@ -90,7 +89,7 @@ void SkillButtonView::setGlyph(const std::string& frame)
         _glyphFrame.clear();
         return;
     }
-    _glyph->show(frame, GLYPH_RADIUS);
+    _glyph->show(frame, HudArt::SKILL_GLYPH_RADIUS);
     _glyphFrame = frame;
 }
 
