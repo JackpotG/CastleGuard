@@ -64,8 +64,8 @@ void MainScene::updateLevelModifiers(float delta)
     if (_rule == BattleRule::None && !_challenge.active()) return;
     if (_briefingHold > 0.0f)
         _briefingHold = std::max(0.0f, _briefingHold - delta);
-    else
-        _challenge.advance(delta);  // 挑战计时从开战起算，横幅停顿不算
+    else if (!_waveDirector.inFinalRest())
+        _challenge.advance(delta);  // 挑战计时从开战起算，横幅停顿和最后一波后的休整都不算
     _briefing.setStatus(challengeStatusLine(), challengeFailed());
 }
 
