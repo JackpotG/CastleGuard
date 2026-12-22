@@ -11,7 +11,8 @@ import math
 AFFIXES = ("giant", "swift", "regen", "command")
 RULES = ("flank", "manaSurge", "headwind", "reinforce")
 # Allowed challenge targets (minimum, maximum). commandFirst takes no target.
-CHALLENGE_LIMITS = {"spellLimit": (0, 20), "timeLimit": (30, 900), "commandFirst": (0, 0)}
+# There is deliberately no time-limit challenge: the main game has no time pressure.
+CHALLENGE_LIMITS = {"spellLimit": (0, 20), "commandFirst": (0, 0)}
 
 AFFIX_FIELDS = {
     "giant": ("hpScale", "bodyScale", "speedScale"),

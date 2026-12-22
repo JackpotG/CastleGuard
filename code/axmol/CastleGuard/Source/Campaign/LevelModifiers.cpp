@@ -9,7 +9,7 @@ constexpr std::array<std::string_view, ELITE_AFFIX_COUNT> AFFIX_IDS = {{"", "gia
 constexpr std::array<std::string_view, BATTLE_RULE_COUNT> RULE_IDS = {
     {"", "flank", "manaSurge", "headwind", "reinforce"}};
 constexpr std::array<std::string_view, CHALLENGE_KIND_COUNT> CHALLENGE_IDS = {
-    {"", "spellLimit", "timeLimit", "commandFirst"}};
+    {"", "spellLimit", "commandFirst"}};
 
 template <typename Enum, std::size_t N>
 std::optional<Enum> fromId(const std::array<std::string_view, N>& ids, std::string_view value)
@@ -58,7 +58,6 @@ ChallengeLimits challengeLimits(ChallengeKind kind)
     switch (kind)
     {
     case ChallengeKind::SpellLimit: return {0, 20};
-    case ChallengeKind::TimeLimit: return {30, 900};
     case ChallengeKind::CommandFirst: return {0, 0};
     default: return {0, 0};
     }

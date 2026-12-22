@@ -388,7 +388,8 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertTrue(refused(lambda lv: group(lv).update(elite={"affix": "giant", "count": 9})))
         self.assertTrue(refused(lambda lv: group(lv).update(elite={"affix": "tough", "count": 1})))
         self.assertTrue(refused(lambda lv: lv.update(rule="tornado")))
-        self.assertTrue(refused(lambda lv: lv.update(challenge={"kind": "timeLimit", "target": 5})))
+        self.assertTrue(refused(lambda lv: lv.update(challenge={"kind": "spellLimit", "target": 21})))
+        self.assertTrue(refused(lambda lv: lv.update(challenge={"kind": "timeLimit", "target": 120})))  # no time limits
         self.assertTrue(refused(lambda lv: group(lv).pop("elite")))  # commandFirst needs a command elite left
 
     def test_audit_weighs_elites_and_reinforcements_from_modifiers_json(self):

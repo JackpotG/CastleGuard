@@ -35,8 +35,7 @@ enum class ChallengeKind
 {
     None,
     SpellLimit,    // 法术施放次数不超过目标
-    TimeLimit,     // 目标秒数内通关
-    CommandFirst,  // 不让任何号令精英抵达城墙
+    CommandFirst,  // 不让任何号令精英抵达城墙（主游戏不设时间限制，所以没有限时挑战）
     Count,
 };
 

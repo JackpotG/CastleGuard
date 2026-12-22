@@ -31,8 +31,6 @@ public:
     const std::vector<WaveConfig>& waves() const { return _waves; }
     size_t index() const { return _waveIndex; }
     State state() const { return _state; }
-    // 最后一波已清场、正在等通关宣布。这段时间玩家无事可做，限时挑战不应计入。
-    bool inFinalRest() const { return _state == State::Resting && _waveIndex + 1 >= _waves.size(); }
 
 private:
     struct GroupRuntime

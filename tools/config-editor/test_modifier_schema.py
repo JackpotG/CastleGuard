@@ -81,7 +81,8 @@ class ModifiersFileTest(unittest.TestCase):
                 ("missing affix", lambda d: d["affixes"].pop("regen")),
                 ("extra affix", lambda d: d["affixes"].update(shiny=d["affixes"]["giant"])),
                 ("missing rule", lambda d: d["rules"].pop("flank")),
-                ("missing challenge", lambda d: d["challenges"].pop("timeLimit")),
+                ("missing challenge", lambda d: d["challenges"].pop("commandFirst")),
+                ("time limit is not a challenge", lambda d: d["challenges"].update(timeLimit=d["challenges"]["spellLimit"])),
                 ("extra field", lambda d: d["rules"]["flank"].update(surprise=1)),
                 ("missing field", lambda d: d["affixes"]["giant"].pop("hpScale")),
                 ("extra top level", lambda d: d.update(bonus={})),
@@ -144,13 +145,11 @@ class LevelFieldsTest(unittest.TestCase):
         for rule in schema.RULES:
             schema.validate_level_modifiers(self.level(rule=rule))
         for challenge in ({"kind": "spellLimit", "target": 0}, {"kind": "spellLimit", "target": 20},
-                          {"kind": "timeLimit", "target": 30}, {"kind": "timeLimit", "target": 900},
                           {"kind": "commandFirst"}, {"kind": "commandFirst", "target": 0}):
             with self.subTest(challenge=challenge):
                 schema.validate_level_modifiers(self.level(challenge=challenge))
         for bad in ({"kind": "spellLimit", "target": 21}, {"kind": "spellLimit", "target": -1},
-                    {"kind": "timeLimit", "target": 29}, {"kind": "timeLimit", "target": 901},
-                    {"kind": "timeLimit"}, {"kind": "spellLimit", "target": 1.5}, {"kind": "spellLimit", "target": True},
+                    {"kind": "timeLimit", "target": 120}, {"kind": "spellLimit"}, {"kind": "spellLimit", "target": 1.5}, {"kind": "spellLimit", "target": True},
                     {"kind": "commandFirst", "target": 1}, {"kind": "mystery", "target": 1}, {"kind": ["spellLimit"]},
                     {"target": 5}, {"kind": "spellLimit", "target": 1, "extra": 1}, "spellLimit"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

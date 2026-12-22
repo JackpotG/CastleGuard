@@ -15,7 +15,6 @@
   },
   "challenges": {
     "spellLimit": {"name": "限用法术", "summary": "法术施放不超过 {target} 次"},
-    "timeLimit": {"name": "限时通关", "summary": "在 {target} 秒内通关"},
     "commandFirst": {"name": "斩首号令", "summary": "不让任何号令精英抵达城墙"}
   }
 }

@@ -89,15 +89,15 @@ TEST_SUITE("LevelModifiers")
         const std::string groups = R"({"type":"normal","count":4,"elite":{"affix":"command","count":2}},
             {"types":["fast","normal","normal"],"elite":{"affix":"giant","count":1}})";
         REQUIRE_MESSAGE(config.loadFromJson(
-            campaignJson(groups, R"("rule":"flank","challenge":{"kind":"timeLimit","target":120})"), &error), error);
+            campaignJson(groups, R"("rule":"flank","challenge":{"kind":"spellLimit","target":5})"), &error), error);
         const auto& level = config.levels().front();
         const auto& first = level.waves.front().groups[0];
         CHECK_EQ(first.elite.affix, EliteAffix::Command);
         CHECK_EQ(first.elite.count, 2);
         CHECK_EQ(level.waves.front().groups[1].elite.affix, EliteAffix::Giant);
         CHECK_EQ(level.rule, BattleRule::Flank);
-        CHECK_EQ(level.challenge.kind, ChallengeKind::TimeLimit);
-        CHECK_EQ(level.challenge.target, 120);
+        CHECK_EQ(level.challenge.kind, ChallengeKind::SpellLimit);
+        CHECK_EQ(level.challenge.target, 5);
         CHECK(level.hasEliteAffix(EliteAffix::Command));
         CHECK_FALSE(level.hasEliteAffix(EliteAffix::Regen));
 
@@ -130,14 +130,13 @@ TEST_SUITE("LevelModifiers")
         rejects(campaignJson(normal + "}", R"("rule":"storm")"));                           // 未知规则
         rejects(campaignJson(normal + "}", R"("rule":3)"));
         rejects(campaignJson(normal + "}", R"("challenge":{"kind":"speedrun","target":1})")); // 未知挑战
-        rejects(campaignJson(normal + "}", R"("challenge":{"kind":"timeLimit"})"));          // 缺目标
-        rejects(campaignJson(normal + "}", R"("challenge":{"kind":"timeLimit","target":29})"));
-        rejects(campaignJson(normal + "}", R"("challenge":{"kind":"timeLimit","target":901})"));
+        rejects(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit"})"));         // 缺目标
+        rejects(campaignJson(normal + "}", R"("challenge":{"kind":"timeLimit","target":120})")); // 主游戏不设时间限制
         rejects(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit","target":21})"));
         rejects(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit","target":1.5})"));
         rejects(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit","target":-1})"));
         rejects(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit","target":1,"extra":1})"));
-        rejects(campaignJson(normal + "}", R"("challenge":"timeLimit")"));
+        rejects(campaignJson(normal + "}", R"("challenge":"spellLimit")"));
         // 没有号令精英就无法“斩首号令”。
         rejects(campaignJson(normal + "}", R"("challenge":{"kind":"commandFirst"})"));
         rejects(campaignJson(normal + R"(,"elite":{"affix":"giant","count":1}})", R"("challenge":{"kind":"commandFirst"})"));
@@ -148,8 +147,6 @@ TEST_SUITE("LevelModifiers")
         const std::string normal = R"({"type":"normal","count":3)";
         CHECK(loads(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit","target":0})")));
         CHECK(loads(campaignJson(normal + "}", R"("challenge":{"kind":"spellLimit","target":20})")));
-        CHECK(loads(campaignJson(normal + "}", R"("challenge":{"kind":"timeLimit","target":30})")));
-        CHECK(loads(campaignJson(normal + "}", R"("challenge":{"kind":"timeLimit","target":900})")));
         CHECK(loads(campaignJson(normal + R"(,"elite":{"affix":"command","count":1}})",
                                  R"("challenge":{"kind":"commandFirst"})")));
         CHECK(loads(campaignJson(normal + R"(,"elite":{"affix":"command","count":1}})",
@@ -171,18 +168,8 @@ TEST_SUITE("LevelModifiers")
         CHECK_FALSE(spells.met());
         CHECK_EQ(spells.spellsCast(), 3);
 
-        ChallengeTracker timed;
-        timed.begin({ChallengeKind::TimeLimit, 60});
-        timed.advance(59.9f);
-        CHECK(timed.met());
-        timed.advance(0.2f);
-        CHECK(timed.failed());
-        timed.advance(-5.0f);  // 负数不会倒退时间
-        CHECK(timed.failed());
-
         ChallengeTracker command;
         command.begin({ChallengeKind::CommandFirst, 0});
-        command.advance(1000.0f);
         command.recordSpell();
         CHECK(command.met());
         command.recordCommanderAtWall();

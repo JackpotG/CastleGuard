@@ -62,10 +62,7 @@ void MainScene::updateLevelModifiers(float delta)
 {
     _briefing.tick(delta);
     if (_rule == BattleRule::None && !_challenge.active()) return;
-    if (_briefingHold > 0.0f)
-        _briefingHold = std::max(0.0f, _briefingHold - delta);
-    else if (!_waveDirector.inFinalRest())
-        _challenge.advance(delta);  // 挑战计时从开战起算，横幅停顿和最后一波后的休整都不算
+    if (_briefingHold > 0.0f) _briefingHold = std::max(0.0f, _briefingHold - delta);
     _briefing.setStatus(challengeStatusLine(), challengeFailed());
 }
 
@@ -81,9 +78,6 @@ std::string MainScene::challengeStatusLine() const
     {
     case ChallengeKind::SpellLimit:
         line += StringUtils::format("%d/%d", _challenge.spellsCast(), spec.target);
-        break;
-    case ChallengeKind::TimeLimit:
-        line += StringUtils::format("%d/%d 秒", static_cast<int>(_challenge.elapsedSeconds()), spec.target);
         break;
     case ChallengeKind::CommandFirst:
         line += _challenge.commanderReachedWall() ? "号令已抵达城墙" : "进行中";

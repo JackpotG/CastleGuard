@@ -20,7 +20,7 @@ test("the production file passes and every sidebar entry exists in it", () => {
   assert.equal(ModifierEditor.validate(production, info, monsterIds), "");
   for (const {section, id} of ModifierEditor.entries(info))
     assert.ok(section === "global" ? id in production : production[section][id], `${section}.${id}`);
-  assert.equal(ModifierEditor.entries(info).length, 4 + 4 + 3 + 1);
+  assert.equal(ModifierEditor.entries(info).length, 4 + 4 + 2 + 1);
 });
 
 test("every numeric field edits within its limits and refuses beyond them, leaving the document unchanged", () => {
@@ -77,10 +77,10 @@ test("rule and challenge rules match the game's loader, including commandFirst n
   const level = (extra) => ({waves: [{groups: [group({elite: {affix: "command", count: 1}})]}], ...extra});
   assert.equal(ModifierEditor.levelError(level(), info), "");
   for (const rule of info.rules) assert.equal(ModifierEditor.levelError(level({rule}), info), "");
-  for (const challenge of [{kind: "spellLimit", target: 0}, {kind: "spellLimit", target: 20}, {kind: "timeLimit", target: 30},
-    {kind: "timeLimit", target: 900}, {kind: "commandFirst"}, {kind: "commandFirst", target: 0}])
+  for (const challenge of [{kind: "spellLimit", target: 0}, {kind: "spellLimit", target: 20},
+    {kind: "commandFirst"}, {kind: "commandFirst", target: 0}])
     assert.equal(ModifierEditor.levelError(level({challenge}), info), "", JSON.stringify(challenge));
-  for (const challenge of [{kind: "spellLimit", target: 21}, {kind: "timeLimit", target: 29}, {kind: "timeLimit"},
+  for (const challenge of [{kind: "spellLimit", target: 21}, {kind: "timeLimit", target: 120}, {kind: "spellLimit"},
     {kind: "spellLimit", target: 1.5}, {kind: "commandFirst", target: 1}, {kind: "mystery", target: 1}, {target: 5},
     {kind: "spellLimit", target: 1, extra: 1}])
     assert.notEqual(ModifierEditor.levelError(level({challenge}), info), "", JSON.stringify(challenge));
@@ -110,11 +110,11 @@ test("form edits keep the data valid", () => {
   assert.equal(level.rule, "flank");
   ModifierEditor.setRule(level, "");
   assert.equal("rule" in level, false);
-  ModifierEditor.setChallengeKind(level, "timeLimit", info);
-  assert.deepEqual(level.challenge, {kind: "timeLimit", target: 30});
-  assert.equal(ModifierEditor.setChallengeTarget(level, "120", info), "");
-  ModifierEditor.setChallengeKind(level, "spellLimit", info);  // switching keeps the number inside the new range
-  assert.deepEqual(level.challenge, {kind: "spellLimit", target: 20});
+  ModifierEditor.setChallengeKind(level, "spellLimit", info);
+  assert.deepEqual(level.challenge, {kind: "spellLimit", target: 0});
+  assert.equal(ModifierEditor.setChallengeTarget(level, "15", info), "");
+  ModifierEditor.setChallengeKind(level, "spellLimit", info);  // picking the same kind again keeps the designer's number
+  assert.deepEqual(level.challenge, {kind: "spellLimit", target: 15});
   for (const bad of ["21", "-1", "2.5", ""]) assert.notEqual(ModifierEditor.setChallengeTarget(level, bad, info), "", bad);
   ModifierEditor.setChallengeKind(level, "commandFirst", info);
   assert.deepEqual(level.challenge, {kind: "commandFirst"});
@@ -129,7 +129,7 @@ test("labels read the names and summaries from modifiers.json", () => {
   assert.equal(ModifierEditor.eliteLabel(group(), production), "");
   assert.deepEqual(ModifierEditor.names(production, "rules"),
     {flank: "双翼夹击", manaSurge: "魔力涌动", headwind: "逆风弹道", reinforce: "精英增援"});
-  assert.equal(ModifierEditor.levelSummary({rule: "flank", challenge: {kind: "timeLimit", target: 120}}, production),
-    "双翼夹击 · 在 120 秒内通关");
+  assert.equal(ModifierEditor.levelSummary({rule: "flank", challenge: {kind: "spellLimit", target: 3}}, production),
+    "双翼夹击 · 法术施放不超过 3 次");
   assert.equal(ModifierEditor.levelSummary({}, production), "");
 });

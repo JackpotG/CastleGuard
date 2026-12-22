@@ -159,7 +159,7 @@ TEST_SUITE("ModifierBalance")
         };
         expectRefused([](auto& d) { d["affixes"].RemoveMember("swift"); });
         expectRefused([](auto& d) { d["rules"].RemoveMember("flank"); });
-        expectRefused([](auto& d) { d["challenges"].RemoveMember("timeLimit"); });
+        expectRefused([](auto& d) { d["challenges"].RemoveMember("commandFirst"); });
         expectRefused([](auto& d) { d.RemoveMember("eliteCoinBonus"); });
         expectRefused([](auto& d) { d["affixes"]["giant"].AddMember("typo", 1, d.GetAllocator()); });
         expectRefused([](auto& d) { d["affixes"]["giant"].RemoveMember("hpScale"); });
@@ -186,7 +186,6 @@ TEST_SUITE("ModifierBalance")
         CHECK_EQ(balance.giant().hpScale, 4.0f);
         CHECK_EQ(balance.reinforce().monster, MonsterType::Shield);
         CHECK_EQ(balance.challengeSummary({ChallengeKind::SpellLimit, 3}), "法术施放不超过 3 次");
-        CHECK_EQ(balance.challengeSummary({ChallengeKind::TimeLimit, 120}), "在 120 秒内通关");
         CHECK_EQ(balance.challengeSummary({ChallengeKind::CommandFirst, 0}), "不让任何号令精英抵达城墙");
     }
 }

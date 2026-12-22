@@ -84,7 +84,6 @@ ModifierBalance::ModifierBalance()
     _ruleText[static_cast<size_t>(BattleRule::Headwind)] = {"逆风弹道", "箭矢飞得更慢，需要预判走位"};
     _ruleText[static_cast<size_t>(BattleRule::Reinforce)] = {"精英增援", "每波开始额外出现带词缀的精英"};
     _challengeText[static_cast<size_t>(ChallengeKind::SpellLimit)] = {"限用法术", "法术施放不超过 {target} 次"};
-    _challengeText[static_cast<size_t>(ChallengeKind::TimeLimit)] = {"限时通关", "在 {target} 秒内通关"};
     _challengeText[static_cast<size_t>(ChallengeKind::CommandFirst)] = {"斩首号令", "不让任何号令精英抵达城墙"};
 }
 
