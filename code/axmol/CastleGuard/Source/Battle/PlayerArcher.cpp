@@ -244,7 +244,7 @@ void PlayerArcher::fireAt(const Vec2& target, const PlayerCombatStats& stats)
         arrow.knockbackDistance = stats.knockbackDistance;
         arrow.poisonSlow = stats.poisonSlow;
         arrow.poisonDuration = stats.poisonDuration;
-        arrow.velocity = shotDir * _tuning.arrowSpeed;
+        arrow.velocity = shotDir * (_tuning.arrowSpeed * stats.arrowSpeedScale);
         arrow.node->setRotation(-angle * RAD2DEG);
         arrow.node->setScale(critical ? ARROW_VISUAL_SCALE * 1.35f : ARROW_VISUAL_SCALE);
         arrow.node->setVisible(true);

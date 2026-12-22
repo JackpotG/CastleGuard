@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Campaign/LevelModifiers.h"
+
 #include <cstddef>
 #include <optional>
 #include <map>
@@ -49,6 +51,7 @@ struct SpawnGroupConfig
     std::vector<MonsterType> types;
     bool useConfiguredSpeed = false;
     float configuredSpeed = 0.0f;
+    EliteSpec elite;  // 组内指定数量的精英词缀怪；Boss 组不允许
 
     MonsterType monsterTypeAt(std::size_t spawnIndex) const
     {
@@ -85,8 +88,11 @@ struct LevelConfig
     std::string chapterId;
     bool locked = false;
     std::map<MonsterType, MonsterStatOverride> monsterOverrides;
+    BattleRule rule = BattleRule::None;  // 每关最多一个战场规则，开战前展示
+    ChallengeSpec challenge;             // 可选的关卡专属挑战，不阻塞通关
 
     int configuredEnemyCount() const;
+    bool hasEliteAffix(EliteAffix affix) const;
 };
 
 struct ChapterConfig

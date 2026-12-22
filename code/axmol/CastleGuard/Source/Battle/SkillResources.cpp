@@ -41,7 +41,7 @@ void SkillResources::advance(float delta, float permanentRegenBonus, bool infini
 {
     _mana = infiniteMana ? _maximumMana
                          : std::min(_maximumMana, _mana +
-                             (s_regenPerSecond + _campaignRegenBonus + permanentRegenBonus) * delta);
+                             (s_regenPerSecond + _campaignRegenBonus + permanentRegenBonus) * _regenScale * delta);
     for (float& remaining : _remaining)
         remaining = noCooldown ? 0.0f : std::max(0.0f, remaining - delta);
 }

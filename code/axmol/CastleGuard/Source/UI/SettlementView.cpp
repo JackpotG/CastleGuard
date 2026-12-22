@@ -52,6 +52,8 @@ void SettlementView::init(Scene* scene)
     _totals = Label::createWithSystemFont("", "Arial", 25);
     _totals->setTextColor(Color4B(205, 215, 230, 255));
     _layer->addChild(_totals, 2);
+    _challenge = Label::createWithSystemFont("", "Arial", 24);
+    _layer->addChild(_challenge, 2);
 
     _restartButton = Node::create();
     auto restartBg = PanelArt::create();
@@ -103,7 +105,8 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     const float panelW = std::min(campaign ? 600.0f : 560.0f,
                                   visibleSize.width * 0.90f);
     const bool showLoot = campaign && !_totals->getString().empty();
-    const float panelH = std::min(campaign ? (showLoot ? 415.0f : 360.0f) : 520.0f,
+    const bool showChallenge = campaign && _challenge->isVisible();  // 多一行挑战结果，面板相应加高
+    const float panelH = std::min(campaign ? (showChallenge ? 450.0f : showLoot ? 415.0f : 360.0f) : 520.0f,
                                   visibleSize.height * 0.76f);
     const Vec2 center(origin.x + visibleSize.width * 0.5f, origin.y + visibleSize.height * 0.5f);
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
@@ -119,6 +122,7 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     _rewards->setVisible(!campaign);
     _rewards->setPosition(Vec2(center.x, center.y + panelH * 0.10f));
     _totals->setPosition(Vec2(center.x, center.y - panelH * (campaign ? 0.20f : 0.18f)));
+    _challenge->setPosition(Vec2(center.x, center.y + panelH * 0.25f));
     for (size_t i = 0; i < _values.size(); ++i)
     {
         _icons[i]->setVisible(campaign);
@@ -193,6 +197,14 @@ void SettlementView::present(const Presentation& presentation)
         _values[2]->setString(StringUtils::format("+%d", presentation.result.crystalsEarned));
         _totals->setString(presentation.rewardName.empty()
                                          ? "" : "已领取  " + presentation.rewardName);
+    }
+    const bool showChallenge = _mode == Mode::Campaign && !presentation.challengeText.empty();
+    _challenge->setVisible(showChallenge);
+    if (showChallenge)
+    {
+        _challenge->setString((presentation.challengeMet ? "挑战达成 · " : "挑战未达成 · ") + presentation.challengeText);
+        _challenge->setTextColor(presentation.challengeMet ? Color4B(130, 235, 170, 255)
+                                                           : Color4B(190, 196, 206, 255));
     }
     _restartLabel->setString(restartText());
     const bool campaign = _mode == Mode::Campaign;

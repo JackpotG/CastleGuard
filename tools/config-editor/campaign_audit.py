@@ -13,7 +13,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from campaign_balance import BOW_BUDGET_FRACTIONS, CONFIG, estimate_campaign, monster_stats
+from campaign_balance import BOW_BUDGET_FRACTIONS, CONFIG, estimate_campaign, monster_stats, read_modifiers
 from campaign_generator import Rng, group_kinds
 from campaign_schedule import encounter_kind
 
@@ -29,11 +29,13 @@ def hits_to_kill(level, kind, monsters, multiplier, arrow):
     return max(1, math.ceil(health / arrow - 1e-7))
 
 
-def audit_rows(data, monster_data, upgrades, route="defensive"):
-    """One row per level in ``data`` with the planning estimate and review flags."""
+def audit_rows(data, monster_data, upgrades, route="defensive", modifiers=None):
+    """One row per level in ``data`` with the planning estimate and review flags.
+
+    ``modifiers`` (modifiers.json) makes elites and reinforcements count in the estimate."""
     monsters = monster_data["monsters"]
     multiplier = upgrades.get("enemyHealthMultiplier", 1)
-    estimates = estimate_campaign(data, monster_data, upgrades, BOW_BUDGET_FRACTIONS[route])
+    estimates = estimate_campaign(data, monster_data, upgrades, BOW_BUDGET_FRACTIONS[route], modifiers)
     rows, history = [], {}
     for index, (level, estimate) in enumerate(zip(data["levels"], estimates)):
         stage, role = estimate["stage"], (estimate["stage"] - 1) % 5
@@ -115,7 +117,7 @@ def main():
     args = parser.parse_args()
     data, monsters, upgrades = (json.loads((args.config / name).read_text(encoding="utf-8"))
                                 for name in ("waves.json", "monsters.json", "upgrades.json"))
-    rows = audit_rows(data, monsters, upgrades, args.route)
+    rows = audit_rows(data, monsters, upgrades, args.route, read_modifiers(args.config))
     if args.chapter:
         rows = [row for row in rows if row["chapter"] == args.chapter]
     shown = [row for row in rows if row["flags"]] if args.flagged else rows

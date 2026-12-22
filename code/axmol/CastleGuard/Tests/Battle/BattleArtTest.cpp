@@ -4,6 +4,8 @@
 #include "doctest/doctest.h"
 
 #include <cmath>
+#include <set>
+#include <string>
 
 TEST_SUITE("BattleArt")
 {
@@ -17,6 +19,28 @@ TEST_SUITE("BattleArt")
             CHECK(IconSheet::find(frame) != nullptr);
             CHECK((IconSheet::find(BattleFrames::monster(type, true)) != nullptr) == (type == MonsterType::Aegis));
         }
+    }
+
+    TEST_CASE("every elite affix has its own mark frame registered with the monster mark cell")
+    {
+        std::set<std::string> frames;
+        for (std::size_t index = 1; index < ELITE_AFFIX_COUNT; ++index)
+        {
+            const auto affix = static_cast<EliteAffix>(index);
+            const auto frame = BattleFrames::affixMark(affix);
+            INFO(frame);
+            REQUIRE(IconSheet::find(frame) != nullptr);
+            CHECK(frames.insert(frame).second);
+            const auto* entry = IconSheet::find(frame);
+            const auto* slow = IconSheet::find(BattleFrames::MARK_SLOW);
+            REQUIRE(slow != nullptr);
+            // 与怪物身上的其他状态标记同一套格子、参考半径和脚底枢轴，叠上去位置才对得上。
+            CHECK(entry->half == doctest::Approx(slow->half));
+            CHECK(entry->reference == doctest::Approx(BattleArt::MONSTER_REFERENCE));
+            CHECK(entry->pivot.y == doctest::Approx(slow->pivot.y));
+        }
+        CHECK_EQ(frames.size(), ELITE_AFFIX_COUNT - 1);
+        CHECK(IconSheet::find(BattleFrames::affixMark(EliteAffix::None)) == nullptr);
     }
 
     TEST_CASE("every battle frame name used at runtime is registered with a usable cell")

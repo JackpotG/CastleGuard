@@ -9,6 +9,7 @@ import subprocess
 import signal
 from build_tree_router import runtime_path
 from campaign_schema import validate_campaign, MONSTER_TYPES
+from modifier_schema import describe as describe_modifiers, validate_modifiers
 from campaign_generator import describe
 from campaign_service import preview, review
 from game_launcher import GameLauncher, GameLaunchError
@@ -23,6 +24,7 @@ CONFIG_PATHS = {
     "levels": Path("code/axmol/CastleGuard/Content/config/waves.json"),
     "tree": Path("code/axmol/CastleGuard/Content/config/upgrades.json"),
     "monsters": Path("code/axmol/CastleGuard/Content/config/monsters.json"),
+    "modifiers": Path("code/axmol/CastleGuard/Content/config/modifiers.json"),
 }
 MONSTER_CONFIG_PATH = CONFIG_PATHS["monsters"]
 MONSTER_FIELD_LIMITS = {
@@ -40,6 +42,7 @@ STATIC_FILES = {
     "/planner": ("index.html", "text/html; charset=utf-8"),
     "/chapter-editor.js": ("chapter-editor.js", "text/javascript; charset=utf-8"),
     "/generator-panel.js": ("generator-panel.js", "text/javascript; charset=utf-8"),
+    "/modifier-editor.js": ("modifier-editor.js", "text/javascript; charset=utf-8"),
     "/planner-home.js": ("planner-home.js", "text/javascript; charset=utf-8"),
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -207,12 +210,13 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     raise ValueError("请求内容无效")
                 monster_data = json.loads((project_root / CONFIG_PATHS["monsters"]).read_text(encoding="utf-8"))
                 upgrades = json.loads((project_root / CONFIG_PATHS["tree"]).read_text(encoding="utf-8"))
+                modifiers = json.loads((project_root / CONFIG_PATHS["modifiers"]).read_text(encoding="utf-8"))
                 route = payload.get("route", "defensive")
                 if self.path.endswith("/audit"):
                     validate_campaign(data)
-                    result = review(data, chapter_id, monster_data, upgrades, route)
+                    result = review(data, chapter_id, monster_data, upgrades, route, modifiers)
                 else:
-                    result = preview(data, chapter_id, monster_data, upgrades, payload.get("generator"), route)
+                    result = preview(data, chapter_id, monster_data, upgrades, payload.get("generator"), route, modifiers)
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
                 message = str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else "请求内容无效"
                 self.send_json(400, {"error": message})
@@ -264,6 +268,9 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 return
             if self.path == "/api/campaign/generator":
                 self.send_json(200, describe())
+                return
+            if self.path == "/api/modifiers/schema":
+                self.send_json(200, describe_modifiers())
                 return
             if self.path == "/api/attributes":
                 path = project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json"
@@ -329,6 +336,8 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     not isinstance(data.get("upgrades"), list) or not isinstance(data.get("skills"), list)
                 ):
                     raise ValueError("Missing upgrades or skills")
+                if self.path == "/api/modifiers":
+                    validate_modifiers(data, MONSTER_TYPES)
                 if self.path == "/api/monsters":
                     schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
                     validate_monsters(data, schema["abilities"])

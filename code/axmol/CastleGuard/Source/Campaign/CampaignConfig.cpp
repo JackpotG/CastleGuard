@@ -81,6 +81,15 @@ int LevelConfig::configuredEnemyCount() const
     return result;
 }
 
+bool LevelConfig::hasEliteAffix(EliteAffix affix) const
+{
+    for (const auto& wave : waves)
+        for (const auto& group : wave.groups)
+            if (group.elite.active() && group.elite.affix == affix)
+                return true;
+    return false;
+}
+
 bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
 {
     rapidjson::Document document;
@@ -331,10 +340,16 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
                 {
                     return fail(error, "row formation must fit within the available lanes");
                 }
+                bool containsBoss = group.type == MonsterType::Boss;
+                for (const auto type : group.types) containsBoss = containsBoss || type == MonsterType::Boss;
+                if (!parseEliteSpec(groupValue, group.count, containsBoss, group.elite, error)) return false;
                 wave.groups.push_back(std::move(group));
             }
             level.waves.push_back(std::move(wave));
         }
+        if (!parseBattleRule(levelValue, level.rule, error) ||
+            !parseChallenge(levelValue, level.hasEliteAffix(EliteAffix::Command), level.challenge, error))
+            return false;
         parsedLevels.push_back(std::move(level));
     }
 

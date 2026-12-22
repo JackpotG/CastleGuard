@@ -4,6 +4,14 @@
 #include <cstdlib>
 #include <utility>
 
+namespace
+{
+EliteAffix affixAt(const SpawnGroupConfig& group, int spawnIndex)
+{
+    return group.elite.covers(spawnIndex, group.count) ? group.elite.affix : EliteAffix::None;
+}
+}  // namespace
+
 void WaveDirector::setWaves(std::vector<WaveConfig> waves)
 {
     _waves = std::move(waves);
@@ -70,14 +78,14 @@ bool WaveDirector::update(float delta, int laneCount,
                     const int first = config.lane >= 0 ? config.lane : (laneCount - batch) / 2;
                     for (int n = 0; n < batch; ++n)
                         onSpawn({config.monsterTypeAt(static_cast<size_t>(runtime.spawned + n)),
-                                 first + n, config.from, true, speed});
+                                 first + n, config.from, true, speed, affixAt(config, runtime.spawned + n)});
                     runtime.spawned += batch;
                 }
                 else
                 {
                     const int lane = config.pattern == SpawnPattern::Column ? runtime.chosenLane : config.lane;
                     onSpawn({config.monsterTypeAt(static_cast<size_t>(runtime.spawned)), lane, config.from,
-                             config.pattern == SpawnPattern::Column, speed});
+                             config.pattern == SpawnPattern::Column, speed, affixAt(config, runtime.spawned)});
                     ++runtime.spawned;
                 }
             }

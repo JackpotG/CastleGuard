@@ -13,6 +13,7 @@ python tools/config-editor/server.py
 - `code/axmol/CastleGuard/Content/config/waves.json`
 - `code/axmol/CastleGuard/Content/config/upgrades.json`
 - `code/axmol/CastleGuard/Content/config/monsters.json`
+- `code/axmol/CastleGuard/Content/config/modifiers.json`（精英词缀、战场规则、挑战目标的强度与文案）
 
 `http://127.0.0.1:8780/planner` 是统一工作台入口，`#levels`、`#tree/bow`、`#tree/magic`、`#tree/defense`、`#tree/spells`、`#balance` 可以直接进入相应工具。返回工作台和切换工具保留当前草稿，`⌘S` / `Ctrl+S` 保存当前工具。
 
@@ -78,6 +79,14 @@ node --test tools/config-editor/test_*.cjs
 连线路径的唯一实现是游戏的 `Source/UI/TreeConnectionRouter.cpp`。工具首次加载时用项目内的 emsdk 编译同一份源码，并将生成的浏览器模块缓存到仓库忽略的 `tmp/config-editor/`。源码变更会触发重编译。可执行 `python tools/config-editor/build_tree_router.py` 检查构建，或通过 `CG_EMXX` 指定编译器路径。Windows 直接调用 `em++.py`，以保留传给编译器的参数。修改工具服务路由后需重启服务。
 
 2026-12-09：生产配置为原版公开资料重建版，三类共24节点。九法术统一在研究院中逐级编辑与设置前置；旧四技能页只在旧目录下显示。详情中的“主动法术”可选九种已实现类型，逐级编辑伤害、耗蓝、范围、冷却、状态时间、燃烧伤害、次数、间隔和延迟；新增／删除等级会同步价格和法术参数。有限表支持4096级，初始等级可编辑，长表默认折叠。法力研究详情另提供经验规则和既有关卡的生命适配倍率；考据提示说明各项已证与暂定值。原版基线见 `docs/references/defender-ii/upgrades-baseline.json`；武器和成就尚未包含在24节点重建中。
+
+## 精英词缀、战场规则与挑战目标
+
+- 关卡页的“战场规则与挑战”区给本关选一条战场规则（双翼夹击、魔力涌动、逆风弹道、精英增援）和一个可选挑战目标（限用法术、限时通关、斩首号令，前两者需填目标值）；出怪组检视器里的“精英词缀”给该组指定词缀与精英数量（巨化、迅捷、再生、号令；首领组不可用，精英在组内均匀分布）。组合不合法时当场提示，保存时服务端会再次拒绝。
+- “基础数值 → 词缀与规则”编辑 `modifiers.json`：每项的名称、说明和强度，并显示有多少关使用它。数值范围与游戏加载器一致，越界不会写入。
+- id、字段和范围由服务端 `GET /api/modifiers/schema` 提供，页面不保存副本；`modifier_schema.py` 是它们的 Python 镜像，`test_modifier_schema.py` 读取 C++ 源码确认两边一致，改动游戏侧的表时这条测试会失败并指出差异。
+- 平衡估算和章节审计读取 `modifiers.json`，把巨化的生命倍率、精英额外金币和精英增援计入。
+- 设计与验收见 `docs/23`。生成器暂不产出词缀。
 
 ## 关卡养成与压力估算
 

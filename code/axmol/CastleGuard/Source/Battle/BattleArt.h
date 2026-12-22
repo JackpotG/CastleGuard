@@ -23,6 +23,8 @@ void drawMonster(ax::DrawNode* art, MonsterType type, float r, bool shielded);
 void drawSlowMark(ax::DrawNode* art, float r);
 void drawStunMark(ax::DrawNode* art, float r);
 void drawWindupMark(ax::DrawNode* art, float r);
+// 精英词缀标记，以身体中心为原点，r 是体型半径；None 什么也不画。
+void drawAffixMark(ax::DrawNode* art, EliteAffix affix, float r);
 
 // 弓以武器节点原点为基准绘制，箭以箭尾附近的旋转中心为原点，箭头朝 +x。
 void drawBow(ax::DrawNode* art);

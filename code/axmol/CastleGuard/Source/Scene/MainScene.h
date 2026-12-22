@@ -30,6 +30,11 @@
 #include "Campaign/CampaignConfig.h"
 #include "Battle/ArrowRain.h"
 #include "Battle/BattleModeProfile.h"
+#include "Battle/BattleRules.h"
+#include "Battle/EliteRules.h"
+#include "Battle/ModifierBalance.h"
+#include "Campaign/ChallengeTracker.h"
+#include "UI/LevelBriefingView.h"
 #include "Campaign/CampaignCatalog.h"
 #include "UI/BattleSettingsPanel.h"
 #include "Battle/CoinPickupAnimator.h"
@@ -203,18 +208,24 @@ private:
         IconView* slowMark = nullptr;    // 冰冻标记（蓝环，挂在怪节点上，减速时可见）
         IconView* stunMark = nullptr;    // 麻痹标记（黄电纹，麻痹时可见）
         IconView* windupMark = nullptr;  // 蓄力标记（橙环，飞行怪攻击前摇时可见）
+        // ---- 精英词缀（出生时固化；None = 普通怪）----
+        EliteAffix affix     = EliteAffix::None;
+        float sinceDamage    = 0.0f;    // 再生：距上次受伤的秒数
+        bool commanded       = false;   // 号令：本帧是否在号令精英的范围内
+        IconView* affixMark  = nullptr; // 词缀标记（精英才显示）
+        IconView* commandAura = nullptr; // 号令光环（只有号令精英显示，半径取自配表）
         bool active        = false;
     };
     void initMonsterPool();
     // 按波次配置放一只怪（lane=-1 随机车道；from=出生方向）
     void spawnMonster(MonsterType type, int lane, const std::string& from, bool aligned = false,
-                      float configuredSpeed = 0.0f);
+                      float configuredSpeed = 0.0f, EliteAffix affix = EliteAffix::None);
     // 战中生怪入口：分裂怪的子体、召唤怪的召唤物都走这（在指定位置直接激活）
     void spawnMinion(MonsterType type, const ax::Vec2& pos);
     Monster* allocMonster();  // 从池里找一个空槽，找不到返回 nullptr
     // 槽位初始化：类型数值/外观/状态复位全在这里——两个生怪入口共用，不重复写
     void setupMonster(Monster& m, MonsterType type, const ax::Vec2& spawnPos, const ax::Vec2& targetPos,
-                      float configuredSpeed = 0.0f);
+                      float configuredSpeed = 0.0f, EliteAffix affix = EliteAffix::None);
     void applyMonsterSkin(Monster& m);    // 按类型（和护盾状态）选外观帧（槽位与外观分离）
     void updateMonsters(float delta);     // 每帧驱动移动/攻击/死亡
     ax::Vec2 laneSpawnPos(int lane) const;  // 车道 → 出怪位置
@@ -222,6 +233,26 @@ private:
     int laneCount() const;                  // 有效车道数
     ax::Vec2 pickFlyerWaypoint() const;     // 飞行怪游荡航点：远区空域内随机取一点
     void applyKnockback(Monster& m, float sourceDistance);  // 箭命中后按怪物抗性排队平滑位移
+
+    // ---- 关卡变化：精英词缀、战场规则、挑战目标（实现在 MainSceneModifiers.cpp）----
+    // 强度取自 modifiers.json，关卡选用哪个取自 waves.json；只有闯关模式会有。
+    void applyLevelModifiers();              // 开局：规则生效、挑战归零、展示横幅
+    void clearLevelModifiers();              // 回到无规则状态（核心、无尽、离开战斗）
+    void updateLevelModifiers(float delta);  // 每帧：横幅淡出、挑战计时、状态行
+    void setupElite(Monster& m, EliteAffix affix);       // 出生时挂词缀（含 Boss 一律不挂）
+    void updateEliteMonsters(float delta);               // 再生、号令范围、标记与光环
+    void spawnReinforcements(size_t waveIndex);          // 精英增援：每波开始额外出精英
+    void noteChallengeSpell();                           // 成功施放一次法术
+    int attackPower(const Monster& m) const;             // 行动力，号令范围内更高
+    float movementScale(const Monster& m) const;         // 号令范围内更快
+    std::string challengeStatusLine() const;
+    bool challengeFailed() const { return _challenge.active() && _challenge.failed(); }
+    BattleRule _rule = BattleRule::None;
+    ModifierBalance _modifiers;
+    ChallengeTracker _challenge;
+    LevelBriefingView _briefing;
+    int _flankOrdinal = 0;        // 双翼夹击：本关出生线出怪的序号
+    float _briefingHold = 0.0f;   // 开战前展示规则的时间，期间不出怪
 
     std::vector<Monster> _monsterPool;
     MonsterInstanceId _nextMonsterInstanceId = 0;

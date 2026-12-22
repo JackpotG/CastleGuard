@@ -161,6 +161,53 @@ void drawWindupMark(DrawNode* art, float r)
                     3.5f * k);
 }
 
+void drawAffixMark(DrawNode* art, EliteAffix affix, float r)
+{
+    const float k = r / MONSTER_REFERENCE;  // 按参考半径设计，随体型缩放
+    switch (affix)
+    {
+    case EliteAffix::Giant:
+    {
+        // 厚重的青铜外圈：体型本身也更大，圈让“大”一眼可读
+        art->drawCircle(Vec2::ZERO, 21.0f * k, 0.0f, 32, false, Color4F(0.80f, 0.52f, 0.22f, 0.95f), 5.0f * k);
+        art->drawCircle(Vec2::ZERO, 21.0f * k, 0.0f, 32, false, Color4F(1.0f, 0.82f, 0.45f, 0.55f), 1.5f * k);
+        break;
+    }
+    case EliteAffix::Swift:
+    {
+        // 身后三道明亮拖影（怪物向屏幕下方推进，拖影在头顶一侧）
+        const Color4F streak(0.60f, 0.95f, 1.0f, 0.95f);
+        for (int i = -1; i <= 1; ++i)
+        {
+            const float x = i * 8.0f * k;
+            art->drawLine(Vec2(x, (17.0f + (i == 0 ? 4.0f : 0.0f)) * k), Vec2(x, 31.0f * k), streak, 3.0f * k);
+        }
+        break;
+    }
+    case EliteAffix::Regen:
+    {
+        // 绿色十字加一圈细环：“脉冲”由场景按时间缩放
+        const Color4F green(0.35f, 0.92f, 0.45f, 0.95f);
+        art->drawCircle(Vec2::ZERO, 20.0f * k, 0.0f, 28, false, Color4F(0.35f, 0.92f, 0.45f, 0.6f), 2.0f * k);
+        art->drawLine(Vec2(-5.5f * k, 26.0f * k), Vec2(5.5f * k, 26.0f * k), green, 3.5f * k);
+        art->drawLine(Vec2(0.0f, 20.5f * k), Vec2(0.0f, 31.5f * k), green, 3.5f * k);
+        break;
+    }
+    case EliteAffix::Command:
+    {
+        // 头顶战旗：旗杆立在身体右侧，金色三角旗面
+        const Color4F pole(0.55f, 0.38f, 0.20f, 1.0f);
+        const Color4F cloth(1.0f, 0.78f, 0.18f, 1.0f);
+        art->drawLine(Vec2(12.0f * k, -4.0f * k), Vec2(12.0f * k, 32.0f * k), pole, 3.0f * k);
+        art->drawSolidTriangle(Vec2(12.0f * k, 32.0f * k), Vec2(12.0f * k, 21.0f * k), Vec2(25.0f * k, 26.5f * k),
+                               cloth, cloth);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
 void drawBow(DrawNode* art)
 {
     // 弓身整体下移 22，让它在格子里居中；显示时 pivot 把原点放回武器节点的原点。
@@ -277,6 +324,10 @@ std::vector<IconSheet::Entry> sheetEntries()
                                [](DrawNode* node) { drawStunMark(node, MONSTER_REFERENCE); }));
     result.push_back(makeEntry(BattleFrames::MARK_WINDUP, MARK_HALF, MONSTER_REFERENCE, feet, 0.0f,
                                [](DrawNode* node) { drawWindupMark(node, MONSTER_REFERENCE); }));
+
+    for (const auto affix : {EliteAffix::Giant, EliteAffix::Swift, EliteAffix::Regen, EliteAffix::Command})
+        result.push_back(makeEntry(BattleFrames::affixMark(affix), MARK_HALF, MONSTER_REFERENCE, feet, 0.0f,
+                                   [affix](DrawNode* node) { drawAffixMark(node, affix, MONSTER_REFERENCE); }));
 
     result.push_back(makeEntry(BattleFrames::BOW, 46.0f, 1.0f, Vec2(0.0f, -22.0f), 0.0f, drawBow));
     result.push_back(makeEntry(BattleFrames::ARROW, 24.0f, 1.0f, Vec2::ZERO, 0.0f, drawArrow));

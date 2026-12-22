@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from campaign_schedule import encounter_kind
+from modifier_schema import AFFIXES, elite_indexes
 
 CONFIG = Path(__file__).resolve().parents[2] / "code/axmol/CastleGuard/Content/config"
 KILL_INCOME_FRACTION = 0.85
@@ -31,6 +32,35 @@ def group_types(group):
     if "types" in group:
         return group["types"]
     return [group["type"]] * group["count"]
+
+
+def read_modifiers(config=CONFIG):
+    return json.loads((config / "modifiers.json").read_text(encoding="utf-8"))
+
+
+def level_spawns(level, modifiers=None):
+    """Every monster a level sends as (wave index, arrival second, kind, affix or None).
+
+    Elites follow the game's spread rule. Reinforcements (rule "reinforce") arrive with their
+    wave and rotate through the affixes. Without modifiers.json the affixes carry no weight.
+    """
+    spawns = []
+    for wave_index, wave in enumerate(level["waves"]):
+        for group in wave["groups"]:
+            elites = elite_indexes(group)
+            for index, kind in enumerate(group_types(group)):
+                offset = 0 if group.get("formation") == "row" else index * group.get("interval", 1)
+                affix = group["elite"]["affix"] if index in elites else None
+                spawns.append((wave_index, group.get("delay", 0) + offset, kind, affix))
+        if modifiers and level.get("rule") == "reinforce":
+            reinforce = modifiers["rules"]["reinforce"]
+            for slot in range(reinforce["perWave"]):
+                spawns.append((wave_index, 0, reinforce["monster"], AFFIXES[(wave_index + slot) % len(AFFIXES)]))
+    return spawns
+
+
+def health_scale(affix, modifiers):
+    return modifiers["affixes"]["giant"]["hpScale"] if modifiers and affix == "giant" else 1.0
 
 
 class ProjectedPlayer:
@@ -76,15 +106,15 @@ class ProjectedPlayer:
     def dps(self):
         return self.arrow * HIT_FRACTION / self.interval
 
-    def settle(self, level, monsters):
-        gold = direct_gold(level, monsters)
+    def settle(self, level, monsters, modifiers=None):
+        gold = direct_gold(level, monsters, modifiers)
         earned = math.floor(gold * KILL_INCOME_FRACTION)
         self.bow_coins += earned * self.bow_fraction
         self.wall_coins += earned * (1 - self.bow_fraction)
         self.crystals += level["clearCrystals"]
         self.total_gold += earned
         self.total_crystals += level["clearCrystals"]
-        count = sum(len(group_types(group)) for wave in level["waves"] for group in wave["groups"])
+        count = len(level_spawns(level, modifiers))
         self.experience += math.floor(count * KILL_INCOME_FRACTION) * self.experience_rules["perKill"] + self.experience_rules["clearBonus"]
         while True:
             candidates = []
@@ -122,13 +152,14 @@ def monster_stats(kind, level, monsters, world_multiplier):
             **level.get("monsterOverrides", {}).get(kind, {})}
 
 
-def direct_gold(level, monsters):
+def direct_gold(level, monsters, modifiers=None):
+    bonus = modifiers["eliteCoinBonus"] if modifiers else 0
     return sum(level.get("monsterOverrides", {}).get(kind, {}).get("coinDrop", monsters[kind]["coinDrop"])
-               for wave in level["waves"] for group in wave["groups"] for kind in group_types(group))
+               + (bonus if affix else 0) for _, _, kind, affix in level_spawns(level, modifiers))
 
 
-def enemy_work(kind, level, monsters, world_multiplier, player, stage):
-    health = monster_stats(kind, level, monsters, world_multiplier)["maxHp"]
+def enemy_work(kind, level, monsters, world_multiplier, player, stage, scale=1.0):
+    health = monster_stats(kind, level, monsters, world_multiplier)["maxHp"] * scale
     if kind == "shield":
         return math.ceil(health / max(1, player.fireball["damage"])) * player.fireball["cooldown"]
     hits = math.ceil(health / player.arrow - 1e-7)
@@ -137,14 +168,10 @@ def enemy_work(kind, level, monsters, world_multiplier, player, stage):
     return hits * player.interval / HIT_FRACTION
 
 
-def estimate_wave(level, wave, monsters, world_multiplier, player, stage):
-    arrivals = []
-    for group in wave["groups"]:
-        for index, kind in enumerate(group_types(group)):
-            offset = 0 if group.get("formation") == "row" else index * group.get("interval", 1)
-            work = enemy_work(kind, level, monsters, world_multiplier, player, stage)
-            arrivals.append((group.get("delay", 0) + offset, work))
-    arrivals.sort()
+def estimate_wave(level, spawns, monsters, world_multiplier, player, stage, modifiers=None):
+    arrivals = sorted((time, enemy_work(kind, level, monsters, world_multiplier, player, stage,
+                                        health_scale(affix, modifiers)))
+                      for _, time, kind, affix in spawns)
     queued = peak = total = previous_time = 0.0
     for time, work in arrivals:
         queued = max(0, queued - (time - previous_time)) + work
@@ -154,14 +181,17 @@ def estimate_wave(level, wave, monsters, world_multiplier, player, stage):
     return len(arrivals), total, peak
 
 
-def estimate_campaign(waves, monster_data, upgrades, bow_fraction):
+def estimate_campaign(waves, monster_data, upgrades, bow_fraction, modifiers=None):
+    """Planning estimate per level. Pass modifiers.json to weigh elites and reinforcements."""
     monsters = monster_data["monsters"]
     player = ProjectedPlayer(upgrades, bow_fraction)
     multiplier = upgrades.get("enemyHealthMultiplier", 1)
     rows = []
     for stage, level in enumerate(waves["levels"], 1):
-        wave_estimates = [estimate_wave(level, wave, monsters, multiplier, player, stage)
-                          for wave in level["waves"]]
+        spawns = level_spawns(level, modifiers)
+        wave_estimates = [estimate_wave(level, [spawn for spawn in spawns if spawn[0] == index], monsters,
+                                        multiplier, player, stage, modifiers)
+                          for index in range(len(level["waves"]))]
         rows.append({
             "stage": stage, "id": level["id"],
             "planned_encounter": encounter_kind(stage),
@@ -170,16 +200,17 @@ def estimate_campaign(waves, monster_data, upgrades, bow_fraction):
             "fireball_level": player.levels["fireball"], "arrow": player.arrow,
             "bow_dps": round(player.dps, 2),
             "enemies": sum(n for n, _, _ in wave_estimates),
-            "direct_gold": direct_gold(level, monsters),
+            "direct_gold": direct_gold(level, monsters, modifiers),
             "clear_crystals": level["clearCrystals"],
             "direct_total_hp": round(sum(monster_stats(kind, level, monsters, multiplier)["maxHp"]
-                for wave in level["waves"] for group in wave["groups"] for kind in group_types(group)), 2),
+                                         * health_scale(affix, modifiers)
+                                         for _, _, kind, affix in spawns), 2),
             "max_wave_enemies": max(n for n, _, _ in wave_estimates),
             "max_wave_seconds": round(max(work for _, work, _ in wave_estimates), 2),
             "peak_queued_seconds": round(max(peak for _, _, peak in wave_estimates), 2),
             "total_seconds": round(sum(work for _, work, _ in wave_estimates), 2),
         })
-        rows[-1]["earned_coins"] = player.settle(level, monsters)
+        rows[-1]["earned_coins"] = player.settle(level, monsters, modifiers)
         rows[-1].update({
             "cumulative_estimated_gold": player.total_gold,
             "cumulative_crystals": player.total_crystals,
@@ -201,7 +232,8 @@ def main():
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--route", choices=BOW_BUDGET_FRACTIONS, default="defensive")
     args = parser.parse_args()
-    rows = estimate_campaign(*read_tables(args.config), BOW_BUDGET_FRACTIONS[args.route])
+    rows = estimate_campaign(*read_tables(args.config), BOW_BUDGET_FRACTIONS[args.route],
+                             read_modifiers(args.config))
     writer = csv.DictWriter(sys.stdout, fieldnames=rows[0])
     writer.writeheader()
     writer.writerows(rows)

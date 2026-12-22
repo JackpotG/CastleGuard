@@ -4,6 +4,7 @@ import re
 import math
 
 from campaign_generator import normalize_generator
+from modifier_schema import iter_groups, validate_group_elite, validate_level_modifiers
 
 MONSTER_TYPES = frozenset(("normal", "fast", "ranged", "shield", "bomber", "flyer", "healer",
                            "splitter", "rager", "ghost", "summoner", "aegis", "boss"))
@@ -78,3 +79,6 @@ def validate_campaign(data):
         waves = level.get("waves")
         if not isinstance(waves, list) or not waves:
             raise ValueError("关卡至少需要一波")
+        for group in iter_groups(level):
+            validate_group_elite(group)
+        validate_level_modifiers(level)

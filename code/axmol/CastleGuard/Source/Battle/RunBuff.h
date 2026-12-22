@@ -33,6 +33,7 @@ struct PlayerCombatStats
     float multiShotDamage = 1;
     float poisonSlow = 0;
     float poisonDuration = 0;
+    float arrowSpeedScale = 1.0f;  // 战场规则“逆风弹道”会降低；局内增益不改它
 };
 
 // 局内增益的逻辑所有者：候选、叠层和属性修饰都在这里，UI 只读结果。

@@ -20,6 +20,8 @@ public:
     void configureLegacy();
     float maximumMana() const { return _maximumMana; }
     void reset(float campaignRegenBonus);
+    // 战场规则“魔力涌动”：整体回复速度的倍数，每局开始时由场景设置，reset 不改它。
+    void setRegenScale(float scale) { _regenScale = scale > 0.0f ? scale : 1.0f; }
     void fillMana();
     void advance(float delta, float permanentRegenBonus, bool infiniteMana, bool noCooldown);
     Availability availability(int index, float costMultiplier) const;
@@ -37,5 +39,6 @@ private:
     std::array<float, COUNT> _durations{8, 10, 15, 12};
     float _mana = MAX_MANA;
     float _campaignRegenBonus = 0.0f;
+    float _regenScale = 1.0f;
     std::array<float, COUNT> _remaining{};
 };

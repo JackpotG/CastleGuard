@@ -16,6 +16,7 @@ public:
         std::string from;
         bool fixedLane;
         float speed;
+        EliteAffix affix = EliteAffix::None;  // 本只怪是否为精英及其词缀（由组的 elite 配置决定）
     };
 
     void setWaves(std::vector<WaveConfig> waves);

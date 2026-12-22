@@ -4,7 +4,8 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
 })[character]);
 const clone = (value) => structuredClone(value);
 const state = {
-  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false},
+  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false},
+  modifierInfo: null, modifier: {section: "affixes", id: "giant"},
   level: 0, wave: 0, group: 0, chapter: "", track: "bow", node: "arrow_damage", monster: "normal", levelMonsterById: {},
   balanceCategory: "monsters", baseUpgrade: "arrow_damage", search: "", routerReady: false,
   generatorInfo: null, generation: null, route: "defensive", generating: false,
@@ -76,8 +77,8 @@ function markDirty() {
 }
 async function loadAll() {
   if (previewState.open) closePreview();
-  const [levels, tree, monsters, attributes, icons] = await Promise.all(
-    ["levels", "tree", "monsters", "attributes", "icons"].map(async (kind) => {
+  const [levels, tree, monsters, attributes, icons, modifiers] = await Promise.all(
+    ["levels", "tree", "monsters", "attributes", "icons", "modifiers"].map(async (kind) => {
       const response = await fetch(`/api/${kind}`);
       if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
@@ -92,14 +93,17 @@ async function loadAll() {
   const generatorResponse = await fetch("/api/campaign/generator");
   if (!generatorResponse.ok) throw new Error("关卡生成器说明加载失败");
   state.generatorInfo = await generatorResponse.json();
+  const modifierResponse = await fetch("/api/modifiers/schema");
+  if (!modifierResponse.ok) throw new Error("词缀与规则说明加载失败");
+  state.modifierInfo = await modifierResponse.json();
   UpgradeEditor.normalize(tree.data, attributes.data.abilities);
   for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
   state.abilityDefinitions = attributes.data.abilities;
   state.icons = icons.data.icons;
   autoIdNodes = new WeakSet();
   state.attributes = attributes.data.attributes;
-  state.documents = {levels, tree, monsters};
-  state.dirty = {levels: false, tree: false, monsters: false};
+  state.documents = {levels, tree, monsters, modifiers};
+  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false};
   state.level = 0; state.wave = 0; state.group = 0;
   state.chapter = levels.data.chapters?.[0]?.id;
   state.track = "bow"; state.node = tree.data.upgrades.find((item) => trackOf(item) === "bow")?.id;
@@ -189,6 +193,10 @@ function validateDraft() {
     }
     return [];
   }
+  if (activeDocumentKind() === "modifiers") {
+    const error = ModifierEditor.validate(data, state.modifierInfo, Object.keys(monsterNames));
+    return error ? [error] : [];
+  }
   if (activeDocumentKind() === "levels") {
     if (!data.levels.length) return ["至少需要一关"];
     const chapterError = ChapterEditor.validate(data);
@@ -219,8 +227,12 @@ function validateDraft() {
             return [`${where}指定移速须大于 0`];
           if (group.useConfiguredSpeed && !positive(group.configuredSpeed))
             return [`${where}需要填写正数移速`];
+          const eliteError = ModifierEditor.groupError(group, state.modifierInfo);
+          if (eliteError) return [`${where}${eliteError}`];
         }
       }
+      const modifierError = ModifierEditor.levelError(level, state.modifierInfo);
+      if (modifierError) return [`${prefix}：${modifierError}`];
     }
     return [];
   }
@@ -296,13 +308,24 @@ function renderSidebar() {
     list.innerHTML = levels.map((level, index) => ({level, index})).filter(({level, index}) =>
       `${index + 1} ${level.name} ${level.id} ${level.chapter}`.toLowerCase().includes(state.search.toLowerCase())).map(({level, index}) => {
       const count = level.waves.reduce((sum, wave) => sum + wave.groups.reduce((part, group) => part + (group.types?.length || group.count || 0), 0), 0);
-      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}</small></button>`;
+      const variation = ModifierEditor.levelSummary(level, state.documents.modifiers.data);
+      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}" title="${escapeHtml(variation)}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}${variation ? " · 含规则/挑战" : ""}</small></button>`;
     }).join("");
     return;
   }
   if (state.mode === "balance") {
-    head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button></div>`;
-    if (state.balanceCategory === "monsters") {
+    head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button><button data-action="select-balance-category" data-category="modifiers" class="${state.balanceCategory === "modifiers" ? "active" : ""}">词缀与规则</button></div>`;
+    if (state.balanceCategory === "modifiers") {
+      const data = documentData();
+      let section = "";
+      list.innerHTML = ModifierEditor.entries(state.modifierInfo).map(({section: kind, id}) => {
+        const heading = kind !== section && kind !== "global" ? `<p class="sidebar-group-title">${ModifierEditor.sectionTitles[kind]}</p>` : "";
+        section = kind;
+        const global = kind === "global";
+        const selected = state.modifier.section === kind && state.modifier.id === id;
+        return `${heading}<button class="sidebar-item ${selected ? "selected" : ""}" data-action="select-modifier" data-section="${kind}" data-id="${id}"><strong>${escapeHtml(global ? "精英额外金币" : data[kind][id].name)}</strong><small>${escapeHtml(global ? "击杀精英时额外获得" : id)}</small></button>`;
+      }).join("");
+    } else if (state.balanceCategory === "monsters") {
       const speeds = monsterSpeeds();
       list.innerHTML = Object.entries(monsterNames).map(([id, name]) => `<button class="sidebar-item ${id === state.monster ? "selected" : ""}" data-action="select-monster" data-id="${id}"><strong>${name}</strong><small>${id} · ${speeds[id]} 像素/秒</small></button>`).join("");
     } else {
@@ -428,6 +451,24 @@ function applyGeneration() {
   state.generation = {...rest, kind: "applied"};
   render();
 }
+function renderLevelModifiers(level) {
+  const data = state.documents.modifiers.data;
+  const info = state.modifierInfo;
+  const challenge = level.challenge;
+  const limit = challenge ? info.challenges[challenge.kind] : null;
+  const problem = ModifierEditor.levelError(level, info);
+  const ruleText = level.rule ? data.rules[level.rule]?.summary : "";
+  const challengeText = challenge ? data.challenges[challenge.kind]?.summary.replace("{target}", challenge.target ?? "") : "";
+  return `<h2 class="section-title">战场规则与挑战</h2>
+    <p class="muted">每关最多一条战场规则，战前向玩家展示；挑战目标可选，只在结算时显示，不影响过关。强度与文案在“基础数值 → 词缀与规则”里改。</p>
+    <div class="field-grid">
+      <label class="field"><span>战场规则</span><select data-scope="level-modifier" data-field="rule">${options(["", ...info.rules], level.rule || "", {"": "无", ...ModifierEditor.names(data, "rules")})}</select></label>
+      <label class="field"><span>挑战目标</span><select data-scope="level-modifier" data-field="challengeKind">${options(["", ...Object.keys(info.challenges)], challenge?.kind || "", {"": "无", ...ModifierEditor.names(data, "challenges")})}</select></label>
+      ${limit && limit.min !== limit.max ? `<div class="field"><label for="challenge-target">目标值</label><input id="challenge-target" type="number" data-scope="level-modifier" data-field="challengeTarget" min="${limit.min}" max="${limit.max}" step="1" value="${escapeHtml(challenge.target ?? "")}"><small class="muted">范围 ${limit.min}–${limit.max}</small></div>` : ""}
+    </div>
+    ${ruleText || challengeText ? `<p class="info-note">${[ruleText, challengeText].filter(Boolean).map(escapeHtml).join(" ／ ")}</p>` : ""}
+    ${problem ? `<p class="info-note warn" role="alert">${escapeHtml(problem)}</p>` : ""}`;
+}
 function renderLevelMonsterOverrides(level) {
   const defaults = state.documents.monsters.data.monsters;
   const present = new Set(level.waves.flatMap(wave => wave.groups.flatMap(group => group.types || [group.type])));
@@ -455,13 +496,14 @@ function renderLevels() {
     <label class="field"><span>稳定关卡 ID</span><input value="${escapeHtml(level.id)}" readonly></label>
     <label class="field"><span>所属章节</span><select data-action="move-level-chapter" data-id="${escapeHtml(level.id)}">${options(documentData().chapters.map(item => item.id), level.chapter, Object.fromEntries(documentData().chapters.map(item => [item.id, item.name])))}</select></label>
     <label class="line"><input type="checkbox" data-scope="level" data-field="locked" ${level.locked ? "checked" : ""}> 保留为手工关卡</label></div>
+    ${renderLevelModifiers(level)}
     ${renderLevelMonsterOverrides(level)}
     <h2 class="section-title">波次 <span class="section-actions"><button class="small-button" data-action="add-wave" title="添加波次" aria-label="添加波次">+</button></span></h2>
     <div class="wave-list">${level.waves.map((item, index) => `<button class="wave-tab ${index === state.wave ? "selected" : ""}" data-action="select-wave" data-index="${index}">${escapeHtml(item.name)}<small>${item.groups.length}</small></button>`).join("")}</div>
     <div class="field-grid">${field("wave", "name", "波次名称", wave.name)}${field("wave", "restAfter", "清场休整 · 秒", wave.restAfter ?? 3, "number")}</div>
     <div class="toolbar"><button class="small-button" data-action="move-wave-up" title="波次上移" aria-label="波次上移">↑</button><button class="small-button" data-action="move-wave-down" title="波次下移" aria-label="波次下移">↓</button><button class="small-button" data-action="copy-wave" title="复制波次" aria-label="复制波次">⧉</button><div class="spacer"></div><button class="small-button danger-button" data-action="delete-wave" title="删除波次" aria-label="删除波次">×</button></div>
     <h2 class="section-title">出怪组 <span class="section-actions"><button class="small-button" data-action="add-group" title="添加出怪组" aria-label="添加出怪组">+</button></span></h2>
-    ${wave.groups.map((group, index) => `<button class="group-row ${index === state.group ? "selected" : ""}" data-action="select-group" data-index="${index}"><span class="group-index">${String(index + 1).padStart(2, "0")}</span><span><strong>${escapeHtml((group.types || [group.type]).map((type) => monsterNames[type] || type).join(" · "))}</strong><br><small>${formationNames[group.formation || "scatter"]} · ${group.types?.length || group.count} 只 · 延迟 ${group.delay ?? 0}s</small></span>${group.useConfiguredSpeed ? '<span class="badge speed">同速</span>' : '<span class="badge">类型速度</span>'}</button>`).join("")}
+    ${wave.groups.map((group, index) => `<button class="group-row ${index === state.group ? "selected" : ""}" data-action="select-group" data-index="${index}"><span class="group-index">${String(index + 1).padStart(2, "0")}</span><span><strong>${escapeHtml((group.types || [group.type]).map((type) => monsterNames[type] || type).join(" · "))}</strong><br><small>${formationNames[group.formation || "scatter"]} · ${group.types?.length || group.count} 只 · 延迟 ${group.delay ?? 0}s${group.elite ? ` · ${escapeHtml(ModifierEditor.eliteLabel(group, state.documents.modifiers.data))}` : ""}</small></span>${group.useConfiguredSpeed ? '<span class="badge speed">同速</span>' : '<span class="badge">类型速度</span>'}</button>`).join("")}
     <h2 class="section-title">编队预览</h2>${renderFormationPreview(currentGroup())}`;
   renderGroupInspector();
 }
@@ -475,6 +517,18 @@ function renderFormationPreview(group) {
     return `<div><div class="lane ${index >= 0 && index < types.length ? "occupied" : ""}">${index >= 0 && index < types.length ? escapeHtml((monsterNames[types[index]] || types[index]).slice(0, 2)) : ""}</div><div class="lane-number">${lane + 1}</div></div>`;
   }).join("")}</div></div>`;
 }
+function renderGroupElite(group) {
+  const data = state.documents.modifiers.data;
+  const size = ModifierEditor.groupSize(group);
+  const hasBoss = (group.types || [group.type]).includes("boss");
+  const problem = ModifierEditor.groupError(group, state.modifierInfo);
+  const detail = group.elite ? data.affixes[group.elite.affix]?.summary : "";
+  return `<h3>精英词缀</h3><div class="field-grid">
+    <label class="field"><span>词缀</span><select data-scope="group-elite" data-field="affix" ${hasBoss && !group.elite ? "disabled" : ""}>${options(["", ...state.modifierInfo.affixes], group.elite?.affix || "", {"": "无", ...ModifierEditor.names(data, "affixes")})}</select></label>
+    ${group.elite ? `<div class="field"><label for="elite-count">精英数量</label><input id="elite-count" type="number" data-scope="group-elite" data-field="count" min="1" max="${size}" step="1" value="${escapeHtml(group.elite.count)}"><small class="muted">1–${size}，在组内均匀分布</small></div>` : ""}</div>
+    ${hasBoss && !group.elite ? '<p class="info-note">首领出怪组不能带精英词缀。</p>' : detail ? `<p class="info-note">${escapeHtml(detail)}</p>` : ""}
+    ${problem ? `<p class="info-note warn" role="alert">${escapeHtml(problem)}</p>` : ""}`;
+}
 function renderGroupInspector() {
   const group = currentGroup();
   const mixed = Array.isArray(group.types);
@@ -485,6 +539,7 @@ function renderGroupInspector() {
     <div class="stack"><div class="field"><label>怪物构成</label><div class="segment"><button data-action="composition-single" class="${mixed ? "" : "active"}">同类</button><button data-action="composition-mixed" class="${mixed ? "active" : ""}">混合</button></div></div>
     ${mixed ? `<div class="field"><label>出场顺序</label><div class="chip-list">${group.types.map((type, index) => `<div class="token"><select data-action="type-at" data-index="${index}">${options(typeOptions, type, monsterNames)}</select><button data-action="remove-type" data-index="${index}" title="移除怪物" aria-label="移除怪物">×</button></div>`).join("")}</div><button class="secondary-button" data-action="add-type">+ 添加怪物</button></div>` : `<div class="field-grid">${field("group", "type", "怪物类型", options(typeOptions, group.type, monsterNames), "select")}${field("group", "count", "数量", group.count, "number")}</div>`}
     <div class="divider"></div><div class="field-grid">${field("group", "formation", "出怪形式", options(Object.keys(formationNames), group.formation || "scatter", formationNames), "select")}${field("group", "from", "进入方向", options(Object.keys(originNames), group.from || "spawn", originNames), "select")}${field("group", "lane", "起始车道 · -1 随机", group.lane ?? -1, "number")}${field("group", "delay", "延迟 · 秒", group.delay ?? 0, "number")}${field("group", "interval", "间隔 · 秒", group.interval ?? 1, "number")}</div>
+    <div class="divider"></div>${renderGroupElite(group)}
     <div class="divider"></div>${speedReference}<div class="field"><label class="line"><input data-scope="group" data-field="useConfiguredSpeed" type="checkbox" ${group.useConfiguredSpeed ? "checked" : ""}> 使用指定移速</label></div>${group.useConfiguredSpeed ? field("group", "configuredSpeed", "整组移速 · 像素/秒", group.configuredSpeed ?? "", "number") : ""}
     </div>`;
 }
@@ -506,7 +561,48 @@ function renderTree() {
 }
 function renderBalance() {
   if (state.balanceCategory === "monsters") renderMonsters();
+  else if (state.balanceCategory === "modifiers") renderModifiers();
   else renderBaseUpgrades();
+}
+// How many levels use one affix, rule or challenge, so a strength change shows what it touches.
+function modifierUsage(section, id) {
+  const levels = state.documents.levels.data.levels;
+  if (section === "affixes") return levels.filter((level) => level.waves.some((wave) => wave.groups.some((group) => group.elite?.affix === id))).length;
+  if (section === "rules") return levels.filter((level) => level.rule === id).length;
+  if (section === "challenges") return levels.filter((level) => level.challenge?.kind === id).length;
+  return levels.filter((level) => level.waves.some((wave) => wave.groups.some((group) => group.elite))).length;
+}
+const modifierUsageHint = {
+  affixes: (id) => `在出怪组里写 "elite": {"affix": "${id}", "count": 数量}，精英按组内均匀分布，首领不会带词缀。`,
+  rules: (id) => `在关卡里写 "rule": "${id}"，每关最多一条，战前会向玩家展示。`,
+  challenges: (id) => `在关卡里写 "challenge": {"kind": "${id}"${id === "commandFirst" ? "" : ", \"target\": 目标值"}}，可选，不影响过关。`,
+  global: () => "只要该关有带词缀的精英（含精英增援），击杀每只精英都会额外获得这些金币。",
+};
+function renderModifiers() {
+  const data = documentData();
+  const info = state.modifierInfo;
+  if (state.modifier.section !== "global" && !data[state.modifier.section]?.[state.modifier.id])
+    state.modifier = ModifierEditor.entries(info)[0];
+  const {section, id} = state.modifier;
+  const global = section === "global";
+  const owner = global ? data : data[section][id];
+  const title = global ? "精英额外金币" : owner.name;
+  const pathOf = (key) => global ? key : `${section}.${id}.${key}`;
+  const numberInput = (key, label) => {
+    const limit = info.limits[pathOf(key)];
+    return `<div class="field"><label for="modifier-${key}">${label}</label><input id="modifier-${key}" type="number" data-scope="modifier" data-section="${section}" data-id="${id}" data-field="${key}" min="${limit.min}" max="${limit.max}" step="${limit.integer ? 1 : "any"}" value="${escapeHtml(owner[key])}" title="允许范围：${limit.min}–${limit.max}"><small class="muted">允许范围 ${limit.min}–${limit.max}${limit.integer ? "，整数" : ""}</small></div>`;
+  };
+  const textInput = (key) => `<div class="field"><label for="modifier-${key}">${ModifierEditor.textLabels[key]}</label><input id="modifier-${key}" type="text" data-scope="modifier" data-section="${section}" data-id="${id}" data-field="${key}" value="${escapeHtml(owner[key])}"></div>`;
+  const numeric = global ? [["eliteCoinBonus", "额外金币"]] :
+    ModifierEditor.numericFields(info, section, id).map((key) => [key, ModifierEditor.fieldLabels[key]]);
+  const monsterChoice = !global && section === "rules" && id === "reinforce" ?
+    `<label class="field"><span>${ModifierEditor.fieldLabels.monster}</span><select data-scope="modifier" data-section="${section}" data-id="${id}" data-field="monster">${options(Object.keys(monsterNames).filter((type) => type !== info.reinforcementExcludes), owner.monster, monsterNames)}</select></label>` : "";
+  const used = modifierUsage(section, id);
+  $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / ${global ? "ELITE" : section.toUpperCase()}</p><h1>${escapeHtml(title)}</h1><div class="meta-row"><span>${global ? "全局" : ModifierEditor.sectionTitles[section]}</span><span><strong>${used}</strong> 个关卡使用</span></div></div></div>
+    ${global ? "" : `<h2 class="section-title">名称与说明</h2><div class="field-grid">${textInput("name")}${textInput("summary")}</div>${section === "challenges" && id !== "commandFirst" ? '<p class="info-note">说明里的 {target} 会替换成关卡填写的目标值。</p>' : ""}`}
+    <h2 class="section-title">强度</h2>
+    ${numeric.length || monsterChoice ? `<div class="field-grid">${numeric.map(([key, label]) => numberInput(key, label)).join("")}${monsterChoice}</div>` : '<p class="info-note">该挑战没有强度参数，目标值由各关卡自己填写。</p>'}`;
+  $("#inspector").innerHTML = `<p class="eyebrow">MODIFIER / ${escapeHtml(global ? "eliteCoinBonus" : id)}</p><h2>${escapeHtml(title)}</h2><div class="stack"><h3>在关卡里怎么用</h3><p class="info-note">${escapeHtml(modifierUsageHint[section](id))}</p><p class="info-note">这里改的是全局强度，所有使用它的关卡一起生效；保存后重新打开游戏即可看到。</p></div>`;
 }
 function renderBaseUpgrades() {
   const upgrades = documentData().upgrades;
@@ -735,7 +831,7 @@ function renderPreview() {
     </section><aside class="preview-detail"><div class="preview-detail-head"><span>预览设置</span></div><div class="preview-options"><label class="preview-random"><input id="preview-random" type="checkbox" ${previewState.randomize ? "checked" : ""}> 模拟随机</label><div class="preview-speed" aria-label="播放速度">${[1, 2, 4].map((speed) => `<button data-action="preview-speed" data-speed="${speed}" class="${previewState.speed === speed ? "selected" : ""}" type="button">${speed}×</button>`).join("")}</div></div>
       <div class="preview-detail-head"><span>波次</span><span>${level.waves.length} 波</span></div>
       <div class="preview-wave-list">${level.waves.map((item, index) => `<button data-action="preview-wave" data-index="${index}" class="preview-wave ${index === previewState.wave ? "selected" : ""}" type="button"><span>${String(index + 1).padStart(2, "0")} · ${escapeHtml(item.name)}</span><small>${item.groups.reduce((sum, group) => sum + (group.types?.length || group.count || 0), 0)}</small></button>`).join("")}</div>
-      <div class="preview-detail-head group-head"><span>出怪组</span><span>已出 / 总数</span></div><div class="preview-group-list">${groups.map((group, index) => `<div class="preview-group"><div><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml((group.types || [group.type]).map((type) => monsterNames[type] || type).join(" / "))}</strong><span data-group-index="${index}">0 / ${group.types?.length || group.count || 0}</span></div><small>${formationNames[group.formation || "scatter"]} · 延迟 ${group.delay || 0}s · ${groupSpeedLabel(group)}</small></div>`).join("")}</div>
+      <div class="preview-detail-head group-head"><span>出怪组</span><span>已出 / 总数</span></div><div class="preview-group-list">${groups.map((group, index) => `<div class="preview-group"><div><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml((group.types || [group.type]).map((type) => monsterNames[type] || type).join(" / "))}</strong><span data-group-index="${index}">0 / ${group.types?.length || group.count || 0}</span></div><small>${formationNames[group.formation || "scatter"]} · 延迟 ${group.delay || 0}s · ${groupSpeedLabel(group)}${group.elite ? ` · ${escapeHtml(ModifierEditor.eliteLabel(group, state.documents.modifiers.data))}` : ""}</small></div>`).join("")}</div>
       <p class="preview-caveat" title="下一波会在场上怪物清零且休整结束后出现；预览使用怪物属性表的默认移速，战斗中的停步和游荡不在此模拟。">${previewState.randomize ? "随机抽样" : "固定示意"} · 波次衔接取决于实战清场</p>
     </aside></div></div>`;
   updatePreviewFrame();
@@ -784,6 +880,26 @@ function previewTick(timestamp) {
 }
 function setCurrentField(input) {
   const scope = input.dataset.scope;
+  if (scope === "modifier") {
+    const error = ModifierEditor.setValue(documentData(), state.modifierInfo, input.dataset.section, input.dataset.id, input.dataset.field, input.value);
+    if (error) showToast(error, true); else markDirty();
+    render(); return;
+  }
+  if (scope === "group-elite") {
+    const group = currentGroup();
+    const error = input.dataset.field === "affix" ? (ModifierEditor.setElite(group, input.value), "") : ModifierEditor.setEliteCount(group, input.value);
+    if (error) showToast(error, true); else markDirty();
+    render(); return;
+  }
+  if (scope === "level-modifier") {
+    const level = currentLevel();
+    let error = "";
+    if (input.dataset.field === "rule") ModifierEditor.setRule(level, input.value);
+    else if (input.dataset.field === "challengeKind") ModifierEditor.setChallengeKind(level, input.value, state.modifierInfo);
+    else error = ModifierEditor.setChallengeTarget(level, input.value, state.modifierInfo);
+    if (error) showToast(error, true); else markDirty();
+    render(); return;
+  }
   if (scope === "level-monster") {
     const level = currentLevel();
     const kind = input.dataset.id;
@@ -935,6 +1051,7 @@ function handleAction(button) {
   else if (action === "select-balance-category") state.balanceCategory = button.dataset.category;
   else if (action === "select-base-upgrade") state.baseUpgrade = button.dataset.id;
   else if (action === "select-monster") state.monster = button.dataset.id;
+  else if (action === "select-modifier") state.modifier = {section: button.dataset.section, id: button.dataset.id};
   else if (action === "add-node" || action === "add-child-node") {
     const result = UpgradeEditor.create(documentData(), state.track, action === "add-child-node" ? currentNode() : null);
     if (result.error) { showToast(result.error, true); return; }

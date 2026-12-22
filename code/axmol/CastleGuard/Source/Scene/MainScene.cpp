@@ -179,6 +179,12 @@ bool MainScene::init()
         return false;
     }
 
+    // 精英词缀与战场规则的强度：配表损坏时保留与生产配表一致的内置默认值，不阻止进入游戏。
+    std::string modifierConfigError;
+    if (!_modifiers.loadFromJson(FileUtils::getInstance()->getStringFromFile("config/modifiers.json"),
+                                 &modifierConfigError))
+        AXLOGW("[Campaign][Modifiers] modifiers.json invalid, using built-in defaults: {}", modifierConfigError);
+
     // 玩家钱包和成长存档在 GameData 构造时加载；新一局从当前城墙上限开始。
     _wallMaxHP = GameData::getInstance().wallMaxHealth();
     _wallHP    = _wallMaxHP;
@@ -207,6 +213,7 @@ bool MainScene::init()
     _worldRoot->addChild(_castleWall, 0);
     _coinPickups.init(_battleRoot);
     _combatHud.init(this);
+    _briefing.init(this);
     _battleSettings.init(this);
     // 技能栏同理：必须先于 buildBattlefield 创建（布局重排在重建战场时统一做）
     _skillHud.init(this, _battleRoot);
@@ -395,6 +402,7 @@ void MainScene::buildBattlefield()
     layoutResearchBattle(origin, visibleSize);
     layoutEconomyUI(origin, right, top);
     _combatHud.layout(origin, visibleSize, wallSupplyRects(origin, visibleSize));
+    _briefing.layout(origin, visibleSize);
     _battleSettings.layout(origin, visibleSize);
     if (_campaignMenuPanel && _campaignMenuPanel->isVisible())
         _campaignMenuPanel->setPosition(Vec2(0.0f, -ModeHomePanel::cityPanDistance(visibleSize)));
@@ -492,6 +500,7 @@ void MainScene::returnHome()
     _aimingSkill = -1;
     _skillHud.hideIndicator();
     _battleSettings.hide();
+    clearLevelModifiers();
     GameData::getInstance().abandonRun();
     refreshEconomyHUD();
     if (_mode->home == HomeKind::CampaignCity)
@@ -1016,6 +1025,7 @@ PlayerCombatStats MainScene::currentCombatStats() const
     base.multiShotDamage = data.attributeValue("multi_shot_damage");
     base.poisonSlow = data.attributeValue("poison_attack_slow");
     base.poisonDuration = data.attributeValue("poison_duration");
+    if (_rule == BattleRule::Headwind) base.arrowSpeedScale = _modifiers.headwind().arrowSpeedScale;
     return _mode->appliesRunBuffs ? _runBuffs.resolve(base) : base;
 }
 
@@ -1083,6 +1093,7 @@ bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
     }
     const auto result = resolveCombatDamage(m.hp, dmg, 0, m.abilities.reflection(), kind);
     m.hp = result.remainingHealth;
+    if (result.applied > 0) m.sinceDamage = 0.0f;  // 再生：受伤后重新计时
     if (m.hp <= 0)
     {
         killMonster(m);
@@ -1207,6 +1218,13 @@ void MainScene::initMonsterPool()
         m.windupMark = IconView::create();
         m.windupMark->setVisible(false);
         m.node->addChild(m.windupMark, 1);
+        // 精英词缀标记和号令光环：出生时按词缀决定显隐。光环放在怪物身体下面，不遮挡身体。
+        m.affixMark = IconView::create();
+        m.affixMark->setVisible(false);
+        m.node->addChild(m.affixMark, 2);
+        m.commandAura = IconView::create();
+        m.commandAura->setVisible(false);
+        m.node->addChild(m.commandAura, -1);
         _monsterPool.push_back(m);
     }
     AXLOGI("[MonsterBreath] initialized: pool={}, scaleX={}, scaleY={}, speed=[{},{}]",
@@ -1273,8 +1291,9 @@ void MainScene::spawnMinion(MonsterType type, const Vec2& pos)
 // 槽位初始化：状态复位 + 类型数值表 + 画皮。spawnMonster（波次出怪）和
 // spawnMinion（战中生怪）共用这一套，差异只在"出生点/目标点怎么算"
 void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos, const Vec2& targetPos,
-                             float configuredSpeed)
+                             float configuredSpeed, EliteAffix affix)
 {
+    if (type == MonsterType::Boss) affix = EliteAffix::None;  // Boss 用独立的阶段规则，不套词缀
     m.active        = true;
     m.instanceId    = ++_nextMonsterInstanceId;
     m.state         = MonsterState::Walk;
@@ -1297,14 +1316,15 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     const float r2 = static_cast<float>(rand()) / RAND_MAX;  // 个体速度随机源
     const float breathPhaseSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
     const float breathSpeedSeed = static_cast<float>(rand()) / static_cast<float>(RAND_MAX);
-    m.hp          = parameters.maxHp;
+    const EliteModifiers elite = eliteModifiers(affix, _modifiers);  // 普通怪是全 1 的空修饰
+    m.hp          = parameters.maxHp * elite.hpScale;
     m.knockbackFactor = parameters.knockbackFactor;
     m.maxHp       = m.hp;
-    m.coinDrop    = parameters.coinDrop;
+    m.coinDrop    = parameters.coinDrop + elite.coinBonus;
     m.actionPower = parameters.actionPower;
     m.abilities   = parameters.abilities;
-    m.speed       = _monsterBalance.spawnSpeed(parameters, r2, configuredSpeed);
-    m.bodyR       = _monsterBalance.baseBodyRadius() * parameters.bodyScale;
+    m.speed       = _monsterBalance.spawnSpeed(parameters, r2, configuredSpeed) * elite.speedScale;
+    m.bodyR       = _monsterBalance.baseBodyRadius() * parameters.bodyScale * elite.bodyScale;
     m.breathPhase = breathPhaseSeed * 6.2831853f;
     m.breathSpeed = MONSTER_BREATH_SPEED_MIN +
                     breathSpeedSeed * (MONSTER_BREATH_SPEED_MAX - MONSTER_BREATH_SPEED_MIN);
@@ -1337,7 +1357,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     {
         m.attackRange = 6.0f;
     }
-    m.attackInterval = parameters.actionInterval;
+    m.attackInterval = parameters.actionInterval * elite.intervalScale;
     m.targetPos = targetPos;
     if (type == MonsterType::Flyer || type == MonsterType::Boss)
     {
@@ -1347,6 +1367,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     }
     m.node->setOpacity(255);  // 幽灵怪隐身降过透明度，槽位复用时要复位
     m.node->setPosition(spawnPos);
+    setupElite(m, affix);
     applyMonsterSkin(m);
     m.node->setVisible(true);
     if (type == MonsterType::Boss)
@@ -1357,7 +1378,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
 }
 
 void MainScene::spawnMonster(MonsterType type, int lane, const std::string& from, bool aligned,
-                             float configuredSpeed)
+                             float configuredSpeed, EliteAffix affix)
 {
     Monster* m = allocMonster();
     if (!m)
@@ -1377,7 +1398,7 @@ void MainScene::spawnMonster(MonsterType type, int lane, const std::string& from
         jitter = Vec2((r1 - 0.5f) * laneW * 0.56f, 0);  // 行进方向垂直 → 左右散开
     }
     setupMonster(*m, type, groupSpawnPos(from, m->lane) + jitter, laneWallPos(m->lane) + jitter,
-                 configuredSpeed);
+                 configuredSpeed, affix);
 }
 
 // ---------------------------------------------------------------------------
@@ -1466,6 +1487,7 @@ void MainScene::beginWave(size_t index)
 {
     GameData::getInstance().checkpointRun();
     _waveDirector.begin(index, laneCount());
+    if (_rule == BattleRule::Reinforce) spawnReinforcements(index);
     const auto& wave = _waveDirector.waves()[index];
     for (size_t i = 0; i < wave.groups.size(); ++i)
         if (wave.groups[i].useConfiguredSpeed)
@@ -1495,7 +1517,19 @@ void MainScene::updateWaves(float delta)
         delta, laneCount(),
         [this](size_t index) { beginWave(index); },
         [this](const WaveDirector::Spawn& spawn) {
-            spawnMonster(spawn.type, spawn.lane, spawn.from, spawn.fixedLane, spawn.speed);
+            std::string from = spawn.from;
+            bool aligned = spawn.fixedLane;
+            // 双翼夹击：出生线上的普通出怪每隔几只改走一翼，左右轮流；Boss 不参与。
+            if (_rule == BattleRule::Flank && from == "spawn" && spawn.type != MonsterType::Boss)
+            {
+                const auto side = flankSide(_flankOrdinal++, _modifiers.flank().every);
+                if (side != FlankSide::None)
+                {
+                    from = side == FlankSide::Left ? "left" : "right";
+                    aligned = false;
+                }
+            }
+            spawnMonster(spawn.type, spawn.lane, from, aligned, spawn.speed, spawn.affix);
         },
         [this]() {
             for (const auto& monster : _monsterPool)
@@ -1527,6 +1561,7 @@ void MainScene::updateMonsters(float delta)
 {
     const auto visibleSize = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
+    updateEliteMonsters(delta);
     for (auto& m : _monsterPool)
     {
         if (!m.active)
@@ -1622,13 +1657,14 @@ void MainScene::updateMonsters(float delta)
             // 进入开火距离就停下：近战 6px（贴墙），远程 320px（停火线）
             if (dir.length() <= m.attackRange)
             {
+                if (m.affix == EliteAffix::Command) _challenge.recordCommanderAtWall();
                 if (m.type == MonsterType::Bomber)
                 {
                     // 自爆怪：不啃墙，到站直接爆——一次性大伤害 + 爆炸特效。
                     // 被箭/技能提前点死走不到这里（killMonster 直接进 Dead），
                     // 所以"提前点杀不爆"的策略空间天然成立
                     _effects.spawn(0, pos + Vec2(0, m.bodyR), BOMBER_FX_RADIUS, 0.35f);
-                    damageWall(m.actionPower, m.instanceId);
+                    damageWall(attackPower(m), m.instanceId);
                     killMonster(m);
                     break;
                 }
@@ -1641,7 +1677,7 @@ void MainScene::updateMonsters(float delta)
             dir.normalize();
             // 狂暴怪：血越少跑得越快（线性加速，空血时 +120%）——
             // "要么集火秒掉，要么别碰它"的决策压力来源
-            float spd = m.speed;
+            float spd = m.speed * movementScale(m);
             if (m.type == MonsterType::Rager && m.maxHp > 0)
             {
                 spd *= 1.0f + (1.0f - static_cast<float>(m.hp) / m.maxHp) * RAGER_SPEED_BOOST;
@@ -1669,7 +1705,7 @@ void MainScene::updateMonsters(float delta)
                     if (m.windupTimer <= 0.0f)
                     {
                         _enemyBolts.fire(m.node->getPosition() + Vec2(0, m.bodyR), laneWallPos(m.lane),
-                                      m.actionPower, m.instanceId);
+                                      attackPower(m), m.instanceId);
                         m.attackTimer = 0.0f;  // 从发射这一刻重新计下一发，频率恒定
                     }
                     break;
@@ -1689,7 +1725,7 @@ void MainScene::updateMonsters(float delta)
                     // 曲线轨迹：直线速度 + 垂直方向正弦摆动（steering 的雏形）
                     Vec2 sway(-dir.y * sinf(m.wanderPhase) * FLYER_SWAY_AMP,
                               dir.x * sinf(m.wanderPhase) * FLYER_SWAY_AMP);
-                    const float effSpeed = m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed;
+                    const float effSpeed = (m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed) * movementScale(m);
                     m.node->setPosition(pos + (dir * effSpeed + sway) * researchMove * delta);
                 }
                 m.attackTimer += delta * researchAttack;
@@ -1714,7 +1750,7 @@ void MainScene::updateMonsters(float delta)
                         for (int i = 0; i < BOSS_BOLT_COUNT; ++i)
                         {
                             const float off = (i - (BOSS_BOLT_COUNT - 1) / 2.0f) * BOSS_BOLT_SPREAD;
-                            _enemyBolts.fire(from, laneWallPos(m.lane) + Vec2(off, 0), m.actionPower, m.instanceId);
+                            _enemyBolts.fire(from, laneWallPos(m.lane) + Vec2(off, 0), attackPower(m), m.instanceId);
                         }
                         m.attackTimer = 0.0f;
                     }
@@ -1733,7 +1769,7 @@ void MainScene::updateMonsters(float delta)
                     m.wanderPhase += FLYER_SWAY_FREQ * 0.6f * delta;  // Boss 体重大，摆动更沉稳
                     Vec2 sway(-dir.y * sinf(m.wanderPhase) * FLYER_SWAY_AMP * 0.7f,
                               dir.x * sinf(m.wanderPhase) * FLYER_SWAY_AMP * 0.7f);
-                    const float effSpeed = m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed;
+                    const float effSpeed = (m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed) * movementScale(m);
                     m.node->setPosition(pos + (dir * effSpeed + sway) * researchMove * delta);
                 }
                 m.attackTimer += delta * researchAttack;
@@ -1794,11 +1830,11 @@ void MainScene::updateMonsters(float delta)
                 {
                     // 远程：发射弹丸，伤害在弹丸命中城墙时结算
                     _enemyBolts.fire(m.node->getPosition() + Vec2(0, m.bodyR), laneWallPos(m.lane),
-                                  m.actionPower, m.instanceId);
+                                  attackPower(m), m.instanceId);
                 }
                 else
                 {
-                    damageWall(m.actionPower, m.instanceId);  // 近战：直接啃
+                    damageWall(attackPower(m), m.instanceId);  // 近战：直接啃
                 }
             }
             break;
@@ -1877,6 +1913,7 @@ void MainScene::showModeSelect()
     clearField();
     _castleDefenseView.setFacilities(0, 0);
     _settlementView.hide();
+    clearLevelModifiers();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
     hideCampaignMenu();
@@ -1900,6 +1937,7 @@ void MainScene::showCampaignMenu(bool animateReturn)
     clearField();
     _mode = &profileFor(GameMode::Campaign);
     _settlementView.hide();
+    clearLevelModifiers();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
     hideCampaignMenu();
@@ -1947,6 +1985,7 @@ void MainScene::showRoguelikeMenu()
     _castleDefenseView.setFacilities(0, 0);
     _mode = &profileFor(GameMode::Endless);
     _settlementView.hide();
+    clearLevelModifiers();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
     hideCampaignMenu();
@@ -1981,6 +2020,7 @@ void MainScene::showDevelopmentMenu()
     clearField();
     _castleDefenseView.setFacilities(0, 0);
     _settlementView.hide();
+    clearLevelModifiers();
     _upgradePanel->setVisible(false);
     _choicePanel->setVisible(false);
     hideCampaignMenu();
@@ -2082,6 +2122,7 @@ void MainScene::launchRun()
     _runBuffs.reset();
     resetBattleForRun();
     configureWaves();
+    applyLevelModifiers();
     refreshRunBuffHUD();
     AXLOGI("[{}] run started: stage={}, waves={}, wallHP={}, arrowDamage={}, multiShot={}, fireInterval={:.3f}",
            _mode->logTag, _levelIndex + 1, _waveDirector.waves().size(), _wallHP,
@@ -2568,6 +2609,12 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     presentation.totalCoins = economy.totalCoins();
     presentation.totalCrystals = economy.totalCrystals();
     presentation.rewardName = rewardName;
+    if (_challenge.active())
+    {
+        presentation.challengeText = _modifiers.challengeSummary(_challenge.spec());
+        presentation.challengeMet = victory && _challenge.met();
+    }
+    _briefing.hide();
     _settlementView.present(presentation);
     _upgradePanel->setStartRunCallback([this]() { startRun(); });
     _upgradePanel->setStartButtonText(_settlementView.restartText());
@@ -2690,6 +2737,7 @@ void MainScene::castSkill(const Vec2& pos)
         _skillHud.hideHint();
         return;
     }
+    noteChallengeSpell();
     _aimingSkill    = -1;
     _aimDragging    = false;
     _skillHud.hideIndicator();
@@ -3111,8 +3159,10 @@ void MainScene::update(float delta)
             buildBattlefield();
         }
 
+        // 关卡变化：横幅淡出、开战前停顿、挑战计时。停顿期间不出怪，让玩家看清规则。
+        updateLevelModifiers(delta);
         // 波次管理：JSON 数据驱动出怪（取代写死的固定间隔）
-        updateWaves(delta);
+        if (_briefingHold <= 0.0f) updateWaves(delta);
 
         // 射箭冷却每帧衰减；沙盒“射箭无冷却”只在开发构建存在。
 #if CG_DEBUG_TOOLS

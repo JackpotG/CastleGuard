@@ -22,6 +22,13 @@ inline constexpr const char* MARK_SLOW = "monster/mark-slow";
 inline constexpr const char* MARK_STUN = "monster/mark-stun";
 inline constexpr const char* MARK_WINDUP = "monster/mark-windup";
 
+// 精英词缀标记：叠在精英身上，一只精英最多一个。靠形状而不只靠颜色区分：
+// 巨化＝粗外圈，迅捷＝身后拖影，再生＝绿十字，号令＝头顶战旗。None 没有标记。
+inline std::string affixMark(EliteAffix affix)
+{
+    return std::string("monster/affix-") + std::string(eliteAffixId(affix));
+}
+
 inline constexpr const char* BOW = "weapon/bow";
 inline constexpr const char* ARROW = "weapon/arrow";
 inline constexpr const char* ENEMY_BOLT = "projectile/enemy-bolt";

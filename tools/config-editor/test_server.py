@@ -19,8 +19,8 @@ class ConfigEditorServerTest(unittest.TestCase):
         for kind, relative in CONFIG_PATHS.items():
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            if kind == "monsters":
-                target.write_bytes((PROJECT_ROOT / MONSTER_CONFIG_PATH).read_bytes())
+            if kind in ("monsters", "modifiers"):
+                target.write_bytes((PROJECT_ROOT / CONFIG_PATHS[kind]).read_bytes())
             else:
                 target.write_text(json.dumps({"levels": []} if kind == "levels" else
                                              {"upgrades": [], "skills": []}), encoding="utf-8")
@@ -338,6 +338,76 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(self.request("/api/levels", {"revision": loaded["revision"], "data": data})[0], 400)
         data["chapters"][-1]["generator"]["levelCount"] = 10
         self.assertEqual(self.request("/api/levels", {"revision": loaded["revision"], "data": data})[0], 200)
+
+    def test_modifiers_round_trip_and_reject_values_the_game_would_refuse(self):
+        status, loaded = self.request("/api/modifiers")
+        self.assertEqual(status, 200)
+        self.assertEqual(set(loaded["data"]["affixes"]), {"giant", "swift", "regen", "command"})
+        edited = json.loads(json.dumps(loaded["data"]))
+        edited["affixes"]["giant"]["hpScale"] = 3.0
+        status, saved = self.request("/api/modifiers", {"revision": loaded["revision"], "data": edited})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request("/api/modifiers")[1]["data"]["affixes"]["giant"]["hpScale"], 3.0)
+        broken = []
+        for path, value in (("affixes.giant.hpScale", 11), ("affixes.swift.intervalScale", 0.1),
+                            ("rules.flank.every", 2.5), ("rules.reinforce.perWave", 0),
+                            ("rules.reinforce.monster", "boss"), ("rules.reinforce.monster", "dragon"),
+                            ("eliteCoinBonus", 21), ("eliteCoinBonus", True)):
+            data = json.loads(json.dumps(edited))
+            owner = data
+            *parents, leaf = path.split(".")
+            for key in parents:
+                owner = owner[key]
+            owner[leaf] = value
+            broken.append(data)
+        missing = json.loads(json.dumps(edited))
+        del missing["affixes"]["regen"]
+        extra = json.loads(json.dumps(edited))
+        extra["rules"]["flank"]["surprise"] = 1
+        blank = json.loads(json.dumps(edited))
+        blank["challenges"]["spellLimit"]["summary"] = " "
+        for data in (*broken, missing, extra, blank):
+            self.assertEqual(self.request("/api/modifiers", {"revision": saved["revision"], "data": data})[0], 400)
+        self.assertEqual(self.request("/api/modifiers")[1]["data"], edited)
+
+    def test_saving_levels_validates_elites_rules_and_challenges(self):
+        data = self.use_real_campaign()
+        level = data["levels"][0]
+        level["waves"][0]["groups"][0].update({"type": "normal", "count": 4, "elite": {"affix": "command", "count": 1}})
+        level["rule"], level["challenge"] = "reinforce", {"kind": "commandFirst"}
+        loaded = self.request("/api/levels")[1]
+        status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
+        self.assertEqual(status, 200)
+
+        def refused(mutate):
+            draft = json.loads(json.dumps(data))
+            mutate(draft["levels"][0])
+            return self.request("/api/levels", {"revision": saved["revision"], "data": draft})[0] == 400
+
+        group = lambda lv: lv["waves"][0]["groups"][0]
+        self.assertTrue(refused(lambda lv: group(lv).update(elite={"affix": "giant", "count": 9})))
+        self.assertTrue(refused(lambda lv: group(lv).update(elite={"affix": "tough", "count": 1})))
+        self.assertTrue(refused(lambda lv: lv.update(rule="tornado")))
+        self.assertTrue(refused(lambda lv: lv.update(challenge={"kind": "timeLimit", "target": 5})))
+        self.assertTrue(refused(lambda lv: group(lv).pop("elite")))  # commandFirst needs a command elite left
+
+    def test_audit_weighs_elites_and_reinforcements_from_modifiers_json(self):
+        data = self.use_real_campaign()
+        audit = lambda: next(row for row in self.request(
+            "/api/campaign/audit", {"data": data, "chapterId": "c1"}, method="POST")[1]["rows"] if row["id"] == "c1-01")
+        plain = audit()
+        group = data["levels"][0]["waves"][0]["groups"][0]
+        group["elite"] = {"affix": "giant", "count": 1}
+        modifiers = json.loads((PROJECT_ROOT / CONFIG_PATHS["modifiers"]).read_text(encoding="utf-8"))
+        weighted = audit()
+        self.assertEqual(weighted["direct_gold"], plain["direct_gold"] + modifiers["eliteCoinBonus"])
+        self.assertGreater(weighted["direct_total_hp"], plain["direct_total_hp"])
+        del group["elite"]
+        data["levels"][0]["rule"] = "reinforce"
+        reinforced = audit()
+        extra = modifiers["rules"]["reinforce"]["perWave"] * len(data["levels"][0]["waves"])
+        self.assertEqual(reinforced["enemies"], plain["enemies"] + extra)
+        self.assertGreater(reinforced["direct_gold"], plain["direct_gold"])
 
 
 if __name__ == "__main__":

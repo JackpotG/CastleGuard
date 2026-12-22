@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from campaign_audit import audit_rows, pick_samples, summarize
-from campaign_balance import BOW_BUDGET_FRACTIONS, CONFIG
+from campaign_balance import BOW_BUDGET_FRACTIONS, CONFIG, read_modifiers
 from campaign_generator import generate_chapter, normalize_generator
 from campaign_schema import validate_campaign
 
@@ -27,24 +27,24 @@ def render(data):
     return json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
 
-def review(data, chapter_id, monster_data, upgrades, route="defensive"):
+def review(data, chapter_id, monster_data, upgrades, route="defensive", modifiers=None):
     """Audit one chapter of ``data``: rows, summary and spot-check picks."""
     if route not in BOW_BUDGET_FRACTIONS:
         raise ValueError("未知的养成路线")
     chapter = next((item for item in data["chapters"] if item["id"] == chapter_id), None)
     if chapter is None:
         raise ValueError("章节不存在")
-    rows = [row for row in audit_rows(data, monster_data, upgrades, route) if row["chapter"] == chapter_id]
+    rows = [row for row in audit_rows(data, monster_data, upgrades, route, modifiers) if row["chapter"] == chapter_id]
     seed = normalize_generator(chapter["generator"])["seed"] if "generator" in chapter else 0
     return {"rows": rows, "summary": summarize(rows), "samples": pick_samples(rows, chapter_id, seed)}
 
 
-def preview(data, chapter_id, monster_data, upgrades, generator=None, route="defensive"):
+def preview(data, chapter_id, monster_data, upgrades, generator=None, route="defensive", modifiers=None):
     """Regenerate ``chapter_id`` in a copy of ``data`` and audit the result."""
     validate_campaign(data)
     result, report = generate_chapter(data, chapter_id, monster_data["monsters"], generator)
     validate_campaign(result)
-    return {"data": result, "report": report, **review(result, chapter_id, monster_data, upgrades, route)}
+    return {"data": result, "report": report, **review(result, chapter_id, monster_data, upgrades, route, modifiers)}
 
 
 def generator_chapters(data):
@@ -71,11 +71,12 @@ def main(argv=None):
     mode.add_argument("--check", action="store_true", help="生成结果与 waves.json 不一致时返回 1")
     args = parser.parse_args(argv)
     data, monster_data, upgrades = read_config(args.config)
+    modifiers = read_modifiers(args.config)
     result, reports = regenerate_all(data, monster_data["monsters"], args.chapter)
     for report in reports:
         print(f"{report['chapter']}: 第 {report['firstStage']} 关起，生成 {len(report['generated'])}，"
               f"保留锁定 {len(report['keptLocked'])}，保留手工 {len(report['keptHandMade'])}，移除 {len(report['removed'])}")
-        summary = review(result, report["chapter"], monster_data, upgrades, args.route)["summary"]
+        summary = review(result, report["chapter"], monster_data, upgrades, args.route, modifiers)["summary"]
         print("   ", json.dumps(summary, ensure_ascii=False))
     if args.check:
         if result != data:
