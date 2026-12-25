@@ -1,6 +1,8 @@
 #include "Battle/EnemyBoltPool.h"
 
-#include "Battle/BattleFrames.h"
+#include "Battle/MonsterParts.h"
+
+#include <cmath>
 
 using namespace ax;
 
@@ -18,25 +20,27 @@ void EnemyBoltPool::init(Node* battleRoot)
     {
         Bolt bolt;
         bolt.node = IconView::create();
-        bolt.node->show(BattleFrames::ENEMY_BOLT);
         bolt.node->setVisible(false);
         battleRoot->addChild(bolt.node, 2);
         _bolts.push_back(bolt);
     }
 }
 
-void EnemyBoltPool::fire(const Vec2& from, const Vec2& target, int damage, MonsterInstanceId source)
+void EnemyBoltPool::fire(const Vec2& from, const WallStrike& impact)
 {
     for (auto& bolt : _bolts)
     {
         if (bolt.active) continue;
-        const Vec2 direction = target - from;
+        const Vec2 direction = impact.target - from;
         if (direction.lengthSquared() < 1.0f) return;
         bolt.active = true;
         bolt.velocity = direction.getNormalized() * SPEED;
-        bolt.targetPos = target;
-        bolt.damage = damage;
-        bolt.source = source;
+        bolt.impact = impact;
+        const bool arrow = impact.action == MonsterAction::Shoot;
+        const float angle = std::atan2(-direction.y, direction.x) * 57.29578f;
+        bolt.node->show(arrow ? monster_parts::shaft : monster_parts::orb);
+        bolt.node->setRotation(arrow ? angle : angle - 90);
+        bolt.node->setScale(arrow ? .46f : impact.action == MonsterAction::CrownVolley ? .74f : .48f);
         bolt.node->setPosition(from);
         bolt.node->setVisible(true);
         return;
@@ -44,15 +48,17 @@ void EnemyBoltPool::fire(const Vec2& from, const Vec2& target, int damage, Monst
     AXLOGD("[DamageReflection][EnemyBolt] pool full; shot dropped");
 }
 
-void EnemyBoltPool::update(float delta, const std::function<void(int, MonsterInstanceId)>& onHit)
+void EnemyBoltPool::update(float delta, const std::function<void(const WallStrike&)>& onHit)
 {
     for (auto& bolt : _bolts)
     {
         if (!bolt.active) continue;
         const Vec2 position = bolt.node->getPosition() + bolt.velocity * delta;
-        if ((position - bolt.targetPos).lengthSquared() < HIT_RADIUS * HIT_RADIUS)
+        const Vec2 remaining = bolt.impact.target - position;
+        // 卡顿时有可能一帧飞过整个接触圈。越过终点也按同一次命中结算。
+        if (remaining.lengthSquared() < HIT_RADIUS * HIT_RADIUS || remaining.dot(bolt.velocity) <= 0)
         {
-            onHit(bolt.damage, bolt.source);
+            onHit(bolt.impact);
             bolt.active = false;
             bolt.node->setVisible(false);
             continue;

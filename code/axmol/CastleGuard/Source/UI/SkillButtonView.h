@@ -9,7 +9,7 @@ class IconView;
 
 // 一个技能按钮的外观：底盘、符文阵纹环、技能图标，以及锁定 / 冷却状态（遮罩、24 道倒计时刻度、剩余秒数）。
 // 全部是图集精灵，状态没变时调用状态方法什么也不做，所以每帧刷新不产生绘制开销。
-// 节点原点是按钮左下角，按钮中心在 (SIZE/2, SIZE/2)。点击判定和玩法状态不归它管。
+// 节点锚点在按钮中心，选中时围绕同一中心缩放。点击判定和玩法状态不归它管。
 class SkillButtonView : public ax::Node
 {
 public:
@@ -32,6 +32,7 @@ private:
     void enter(Mode mode);
 
     IconView* _glyph = nullptr;
+    ax::Sprite* _rune = nullptr;
     IconView* _shade = nullptr;
     IconView* _lockBadge = nullptr;
     IconView* _ticks[TICK_COUNT] = {};

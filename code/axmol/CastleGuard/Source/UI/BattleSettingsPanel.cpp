@@ -1,8 +1,8 @@
 #include "UI/BattleSettingsPanel.h"
 
-#include "UI/PanelArt.h"
-#include "UI/IconFrames.h"
-#include "UI/IconView.h"
+#include "UI/KingdomPanel.h"
+#include "UI/KingdomArt.h"
+#include "UI/BattleHudLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,36 +12,16 @@ using namespace ax;
 void BattleSettingsPanel::init(Scene* scene)
 {
     _button = Node::create();
-    auto* buttonArt = PanelArt::create();
-    buttonArt->fill(Vec2::ZERO, Vec2(64.0f, 64.0f),
-                             Color4F(0.10f, 0.18f, 0.20f, 0.91f));
-    buttonArt->border(Vec2::ZERO, Vec2(64.0f, 64.0f),
-                        Color4F(0.78f, 0.83f, 0.76f, 1.0f), 2.0f);
-    _button->addChild(buttonArt);
-    auto* gear = IconView::create();
-    gear->setPosition(Vec2(32.0f, 39.0f));
-    gear->show(IconFrames::UI_GEAR);
-    _button->addChild(gear);
-    auto* buttonLabel = Label::createWithSystemFont("设置", "Arial", 17);
-    buttonLabel->setPosition(Vec2(32.0f, 12.0f));
-    _button->addChild(buttonLabel);
+    KingdomArt::place(_button, "pause", 32.f, 32.f);
     scene->addChild(_button, 19);
 
     _panel = Node::create();
     _art = PanelArt::create();
     _panel->addChild(_art);
-    const auto addLabel = [this](const char* text, int size, const Color4B& color) {
-        auto* label = Label::createWithSystemFont(text, "Arial", size);
-        label->setTextColor(color);
-        _panel->addChild(label, 1);
-        return label;
-    };
-    _title = addLabel("战斗设置", 34, Color4B::WHITE);
-    _music = addLabel("音乐  待接入", 22, Color4B(155, 168, 169, 255));
-    _effects = addLabel("音效  待接入", 22, Color4B(155, 168, 169, 255));
-    _continue = addLabel("继续战斗", 27, Color4B::WHITE);
-    _city = addLabel("返回王城", 27, Color4B::WHITE);  // 文案随玩法变，见 setHomeName
-    _restart = addLabel("重开本关", 27, Color4B::WHITE);
+    _title = KingdomArt::label(_panel, "战斗暂停", 0, 0, 32, KingdomPanel::gold);
+    _continue = KingdomArt::label(_panel, "继续战斗", 0, 0, 26);
+    _city = KingdomArt::label(_panel, "返回王城", 0, 0, 26);
+    _restart = KingdomArt::label(_panel, "重开本关", 0, 0, 26);
     _panel->setVisible(false);
     scene->addChild(_panel, 100);
 }
@@ -50,9 +30,11 @@ void BattleSettingsPanel::layout(const Vec2& origin, const Size& visibleSize)
 {
     const float right = origin.x + visibleSize.width;
     const float top = origin.y + visibleSize.height;
-    const Vec2 buttonPos(right - 80.0f, top - 156.0f);
+    const float scale = battle_hud_layout::headerScale(visibleSize);
+    const Vec2 buttonPos(right - 87.f * scale, top - 81.f * scale);
+    _button->setScale(scale);
     _button->setPosition(buttonPos);
-    _buttonRect = Rect(buttonPos.x, buttonPos.y, 64.0f, 64.0f);
+    _buttonRect = Rect(buttonPos.x, buttonPos.y, 64.f * scale, 64.f * scale);
 
     const float panelW = std::min(480.0f, visibleSize.width * 0.86f);
     const float panelH = std::min(520.0f, visibleSize.height * 0.78f);
@@ -61,12 +43,11 @@ void BattleSettingsPanel::layout(const Vec2& origin, const Size& visibleSize)
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
     _art->clear();
-    _art->fill(origin, Vec2(right, top), Color4F(0.02f, 0.04f, 0.05f, 0.74f));
-    _art->fill(panelMin, panelMax, Color4F(0.10f, 0.17f, 0.18f, 0.98f));
-    _art->border(panelMin, panelMax, Color4F(0.70f, 0.78f, 0.70f, 1.0f), 3.0f);
-    _title->setPosition(Vec2(center.x, panelMax.y - panelH * 0.10f));
-    _music->setPosition(Vec2(center.x, panelMax.y - panelH * 0.25f));
-    _effects->setPosition(Vec2(center.x, panelMax.y - panelH * 0.36f));
+    _art->fill(origin, Vec2(right, top), KingdomPanel::shade);
+    KingdomPanel::frame(_art, {panelMin, {panelW, panelH}});
+    _title->setPosition(center.x, panelMax.y - 39);
+    KingdomPanel::crest(_art, {center.x, panelMax.y - panelH * .316f}, panelH / 520);
+    KingdomPanel::divider(_art, {center.x, panelMax.y - panelH * .467f}, panelW * .8f);
     const float buttonW = panelW * 0.76f;
     const float buttonH = std::min(62.0f, panelH * 0.12f);
     const float buttonY[] = {panelMin.y + panelH * 0.38f,
@@ -74,14 +55,13 @@ void BattleSettingsPanel::layout(const Vec2& origin, const Size& visibleSize)
                              panelMin.y + panelH * 0.06f};
     Rect* buttonRects[] = {&_continueRect, &_cityRect, &_restartRect};
     Label* labels[] = {_continue, _city, _restart};
-    const Color4F fills[] = {Color4F(0.20f, 0.44f, 0.38f, 1.0f),
-                             Color4F(0.27f, 0.37f, 0.41f, 1.0f),
-                             Color4F(0.44f, 0.29f, 0.27f, 1.0f)};
+    using Style = KingdomPanel::Button;
+    const Style roles[] = {Style::Primary, Style::Secondary, Style::Danger};
     for (int i = 0; i < 3; ++i)
     {
         *buttonRects[i] = Rect(center.x - buttonW * 0.5f, buttonY[i], buttonW, buttonH);
         const auto& rect = *buttonRects[i];
-        _art->fill(rect.origin, rect.origin + Vec2(rect.size.width, rect.size.height), fills[i]);
+        KingdomPanel::button(_art, rect, roles[i]);
         labels[i]->setPosition(Vec2(center.x, buttonY[i] + buttonH * 0.5f));
     }
 }

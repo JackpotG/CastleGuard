@@ -4,7 +4,7 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
 })[character]);
 const clone = (value) => structuredClone(value);
 const state = {
-  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false},
+  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false, oath: false},
   modifierInfo: null, modifier: {section: "affixes", id: "giant"},
   level: 0, wave: 0, group: 0, chapter: "", track: "bow", node: "arrow_damage", monster: "normal", levelMonsterById: {},
   balanceCategory: "monsters", baseUpgrade: "arrow_damage", search: "", routerReady: false,
@@ -14,11 +14,14 @@ const previewState = {open: false, wave: 0, time: 0, speed: 1, randomize: false,
 const trackNames = {bow: "军械所", magic: "研究院", defense: "城防营", spells: "法术研习"};
 const formationNames = {scatter: "散列", row: "横排", column: "长列"};
 const originNames = {spawn: "战场上沿", left: "左侧翼", right: "右侧翼"};
-const monsterNames = {
-  normal: "普通", fast: "快速", ranged: "远程", shield: "盾兵", bomber: "自爆",
+const ordinaryMonsterNames = {
+  normal: "普通", fast: "快速", ranged: "远程", buckler: "持盾兵", shield: "魔封盾兵", bomber: "自爆",
   flyer: "飞行", healer: "治疗", splitter: "分裂", rager: "狂暴", ghost: "幽灵",
-  summoner: "召唤", aegis: "护符", boss: "首领",
+  summoner: "召唤", aegis: "护符",
 };
+const bossNames = {boss: "雾冠领主（首领）"};
+const monsterNames = {...ordinaryMonsterNames, ...bossNames};
+const isBoss = id => Object.hasOwn(bossNames, id);
 let toastTimer;
 let autoIdNodes = new WeakSet();
 
@@ -77,8 +80,8 @@ function markDirty() {
 }
 async function loadAll() {
   if (previewState.open) closePreview();
-  const [levels, tree, monsters, attributes, icons, modifiers] = await Promise.all(
-    ["levels", "tree", "monsters", "attributes", "icons", "modifiers"].map(async (kind) => {
+  const [levels, tree, monsters, attributes, icons, modifiers, oath] = await Promise.all(
+    ["levels", "tree", "monsters", "attributes", "icons", "modifiers", "oath"].map(async (kind) => {
       const response = await fetch(`/api/${kind}`);
       if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
@@ -102,8 +105,8 @@ async function loadAll() {
   state.icons = icons.data.icons;
   autoIdNodes = new WeakSet();
   state.attributes = attributes.data.attributes;
-  state.documents = {levels, tree, monsters, modifiers};
-  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false};
+  state.documents = {levels, tree, monsters, modifiers, oath};
+  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false, oath: false};
   state.level = 0; state.wave = 0; state.group = 0;
   state.chapter = levels.data.chapters?.[0]?.id;
   state.track = "bow"; state.node = tree.data.upgrades.find((item) => trackOf(item) === "bow")?.id;
@@ -192,6 +195,14 @@ function validateDraft() {
       if (error) return [`${monsterNames[id]}：${error}`];
     }
     return [];
+  }
+  if (activeDocumentKind() === "oath") {
+    const error = OathEditor.validate(data.costs) || OathEditor.validateLore(data);
+    if (error) return [error];
+    for (const weights of [data.worldWeights, data.ritualWeights])
+      if (weights.some(v => !Number.isInteger(v) || v < 0) || weights.reduce((a,b) => a+b,0) !== 100)
+        return ["版本和施法方式各自的三项权重需合计 100"];
+    return data.repeatPercent > data.advancePercent ? ["重守回收率不能高于推进回收率"] : [];
   }
   if (activeDocumentKind() === "modifiers") {
     const error = ModifierEditor.validate(data, state.modifierInfo, Object.keys(monsterNames));
@@ -309,13 +320,16 @@ function renderSidebar() {
       `${index + 1} ${level.name} ${level.id} ${level.chapter}`.toLowerCase().includes(state.search.toLowerCase())).map(({level, index}) => {
       const count = level.waves.reduce((sum, wave) => sum + wave.groups.reduce((part, group) => part + (group.types?.length || group.count || 0), 0), 0);
       const variation = ModifierEditor.levelSummary(level, state.documents.modifiers.data);
-      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}" title="${escapeHtml(variation)}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}${variation ? " · 含规则/挑战" : ""}</small></button>`;
+      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}" title="${escapeHtml(variation)}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}${variation ? " · 含战场规则" : ""}</small></button>`;
     }).join("");
     return;
   }
   if (state.mode === "balance") {
     head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button><button data-action="select-balance-category" data-category="modifiers" class="${state.balanceCategory === "modifiers" ? "active" : ""}">词缀与规则</button></div>`;
-    if (state.balanceCategory === "modifiers") {
+    head.innerHTML += `<button class="sidebar-item ${state.balanceCategory === "oath" ? "selected" : ""}" data-action="select-balance-category" data-category="oath"><strong>守誓钟楼</strong><small>消费 · 灰度 · 出征与运输</small></button>`;
+    if (state.balanceCategory === "oath") {
+      list.innerHTML = "";
+    } else if (state.balanceCategory === "modifiers") {
       const data = documentData();
       let section = "";
       list.innerHTML = ModifierEditor.entries(state.modifierInfo).map(({section: kind, id}) => {
@@ -454,29 +468,25 @@ function applyGeneration() {
 function renderLevelModifiers(level) {
   const data = state.documents.modifiers.data;
   const info = state.modifierInfo;
-  const challenge = level.challenge;
-  const limit = challenge ? info.challenges[challenge.kind] : null;
   const problem = ModifierEditor.levelError(level, info);
   const ruleText = level.rule ? data.rules[level.rule]?.summary : "";
-  const challengeText = challenge ? data.challenges[challenge.kind]?.summary.replace("{target}", challenge.target ?? "") : "";
-  return `<h2 class="section-title">战场规则与挑战</h2>
-    <p class="muted">每关最多一条战场规则，战前向玩家展示；挑战目标可选，只在结算时显示，不影响过关。强度与文案在“基础数值 → 词缀与规则”里改。</p>
+  return `<h2 class="section-title">战场规则</h2>
+    <p class="muted">每关最多一条战场规则，战前向玩家展示。强度与文案在“基础数值 → 词缀与规则”里改。</p>
     <div class="field-grid">
       <label class="field"><span>战场规则</span><select data-scope="level-modifier" data-field="rule">${options(["", ...info.rules], level.rule || "", {"": "无", ...ModifierEditor.names(data, "rules")})}</select></label>
-      <label class="field"><span>挑战目标</span><select data-scope="level-modifier" data-field="challengeKind">${options(["", ...Object.keys(info.challenges)], challenge?.kind || "", {"": "无", ...ModifierEditor.names(data, "challenges")})}</select></label>
-      ${limit && limit.min !== limit.max ? `<div class="field"><label for="challenge-target">目标值</label><input id="challenge-target" type="number" data-scope="level-modifier" data-field="challengeTarget" min="${limit.min}" max="${limit.max}" step="1" value="${escapeHtml(challenge.target ?? "")}"><small class="muted">范围 ${limit.min}–${limit.max}</small></div>` : ""}
     </div>
-    ${ruleText || challengeText ? `<p class="info-note">${[ruleText, challengeText].filter(Boolean).map(escapeHtml).join(" ／ ")}</p>` : ""}
+    ${ruleText ? `<p class="info-note">${escapeHtml(ruleText)}</p>` : ""}
     ${problem ? `<p class="info-note warn" role="alert">${escapeHtml(problem)}</p>` : ""}`;
 }
 function renderLevelMonsterOverrides(level) {
   const defaults = state.documents.monsters.data.monsters;
   const present = new Set(level.waves.flatMap(wave => wave.groups.flatMap(group => group.types || [group.type])));
-  const kind = state.levelMonsterById[level.id] || (present.has("boss") ? "boss" : present.values().next().value || "normal");
+  const kind = state.levelMonsterById[level.id] || ([...present].find(isBoss) || present.values().next().value || "normal");
   const current = level.monsterOverrides?.[kind] || {};
   const base = defaults[kind];
   const researchScale = usesResearchTree() ? state.documents.tree.data.enemyHealthMultiplier ?? 1 : 1;
-  const baseline = {...base, maxHp: base.campaignMaxHp ?? base.maxHp * researchScale};
+  const baseline = {...base, maxHp: base.campaignMaxHp ?? base.maxHp * researchScale,
+    attackRange: base.attackRange ?? "沿用驻足规则"};
   const labels = Object.fromEntries(Object.keys(defaults).map(id => [id, `${monsterNames[id]}${present.has(id) ? " · 本关出场" : ""}`]));
   return `<h2 class="section-title">本关怪物数值</h2>
     <p class="muted">空白自动继承全局闯关默认数值，输入后只影响这一关的该类型怪物。</p>
@@ -520,7 +530,7 @@ function renderFormationPreview(group) {
 function renderGroupElite(group) {
   const data = state.documents.modifiers.data;
   const size = ModifierEditor.groupSize(group);
-  const hasBoss = (group.types || [group.type]).includes("boss");
+  const hasBoss = (group.types || [group.type]).some(isBoss);
   const problem = ModifierEditor.groupError(group, state.modifierInfo);
   const detail = group.elite ? data.affixes[group.elite.affix]?.summary : "";
   return `<h3>精英词缀</h3><div class="field-grid">
@@ -554,28 +564,63 @@ function renderTree() {
   $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">PROGRESSION / ${state.track.toUpperCase()}</p><h1>${trackNames[state.track]}</h1><div class="meta-row"><span><strong>${nodes.length}</strong> 节点</span></div></div></div><h2 class="section-title">节点关系</h2>${renderGraph(nodes)}<h2 class="section-title">成长数值</h2>${state.track === "spells" ? `<p class="info-note">法术按关卡里程碑或水晶购买解锁。</p>` : `<p class="info-note">升级等级由价格与效果数组共同决定；每个价格对应下一等级。</p>`}`;
   renderNodeInspector(selected);
   drawTreeConnections();
+  const captions = document.createElement("details");
+  captions.className = "icon-library";
+  captions.innerHTML = GrowthLore.renderOther(documentData(), (scope,key,name,value) =>
+    field(scope,key,escapeHtml(name),value));
+  $("#main-content").append(captions);
   const library = document.createElement("details");
   library.className = "icon-library";
   library.innerHTML = `<summary>图标库 · ${state.icons.length}</summary>${renderIconLibrary(false)}`;
   $("#main-content").append(library);
 }
+function renderOath() {
+  const data = documentData();
+  const tab=state.oathTab || "machine";
+  const tabs=Object.entries({machine:"整机与维修",parts:"机件升级",faith:"上供与神迹",lore:"节点题记",rules:"灰度与出征"})
+    .map(([id,label])=>`<button data-action="oath-tab" data-tab="${id}" class="${tab===id?"active":""}">${label}</button>`).join("");
+  const header=`<div class="page-head"><h1>守誓钟楼</h1></div><div class="segment">${tabs}</div>`;
+  if (tab==="lore") {
+    $("#main-content").innerHTML=header+OathEditor.renderLore(data,field);
+    $("#inspector").innerHTML='<h2>节点题记</h2><p class="info-note">选中机件或神迹，就能读到对应的一句话。整机显示当前阶段的题记，装配前先读木制篇。</p><p class="info-note">游戏自动加上引号。留空即可隐藏，较长的句子会另起一行。</p><h3>游戏预览</h3><p id="lore-sample" class="info-note"></p>';
+    showLoreSample(data.lore?.["tier.1"]);
+    return;
+  }
+  if (tab!=="rules") {
+    $("#main-content").innerHTML=header+OathEditor.render(data.costs,tab,field,options);
+    $("#inspector").innerHTML='<h2>消费规则</h2><p class="info-note">点击游戏中的节点可以查看所需货币和价格，确认购买后才扣款。价格填 0 表示免费。修复只收受损机件的费用。</p><p class="info-note">分支版本中机械路线按比例向下取整，神恩路线按对应货币减免，最低为零。其他版本按原价结算。</p><p class="info-note">保存后重新构建并启动游戏。已有等级保留，后续消费按新表执行。</p>';
+    return;
+  }
+  const numeric = (key, title) => field("oath",key,title,data[key],"number");
+  const weights = (key, labels) => labels.map((label,i) =>
+    field("oath",key+"."+i,label+" %",data[key][i],"number")).join("");
+  $("#main-content").innerHTML = header+`
+    <h2 class="section-title">版本权重</h2><div class="field-grid three">${weights("worldWeights",["共生","独立","分支"])}</div>
+    <h2 class="section-title">独立开放比例</h2><div class="field-grid">${numeric("autonomyPercent","自主作战与离线 %")}${numeric("castingPercent","凡人施法 %")}</div>
+    <h2 class="section-title">凡人施法方式权重</h2><div class="field-grid three">${weights("ritualWeights",["仅引导","仅献祭","两种均可"])}</div>
+    <h2 class="section-title">出征与运输</h2><div class="field-grid">
+      ${numeric("advancePercent","推进回收率 %")}${numeric("repeatPercent","重守回收率 %")}
+      ${numeric("deliveryInterval","每几胜运回")}${numeric("offlineMinutes","离线补算上限（分钟）")}
+      ${numeric("protectedCoins","城仓保全金币")}${numeric("raidCap","单次洗劫上限")}</div>`;
+  $("#inspector").innerHTML = `<h2>本地分组</h2><p class="info-note">版本和施法方式分别合计 100。只测一种时将其设为 100，其余为 0。两个功能比例各自独立，0 为关闭，100 为全开。</p>
+    <p class="info-note">游戏按存档分组。调整权重可能改变已有存档的分组。保存后重新构建并启动游戏生效。关闭自主作战会终止未完成的出征并收回在途物资。</p>`;
+}
 function renderBalance() {
   if (state.balanceCategory === "monsters") renderMonsters();
+  else if (state.balanceCategory === "oath") renderOath();
   else if (state.balanceCategory === "modifiers") renderModifiers();
   else renderBaseUpgrades();
 }
-// How many levels use one affix, rule or challenge, so a strength change shows what it touches.
+// How many levels use one affix or rule, so a strength change shows what it touches.
 function modifierUsage(section, id) {
   const levels = state.documents.levels.data.levels;
   if (section === "affixes") return levels.filter((level) => level.waves.some((wave) => wave.groups.some((group) => group.elite?.affix === id))).length;
   if (section === "rules") return levels.filter((level) => level.rule === id).length;
-  if (section === "challenges") return levels.filter((level) => level.challenge?.kind === id).length;
   return levels.filter((level) => level.waves.some((wave) => wave.groups.some((group) => group.elite))).length;
 }
 const modifierUsageHint = {
   affixes: (id) => `在出怪组里写 "elite": {"affix": "${id}", "count": 数量}，精英按组内均匀分布，首领不会带词缀。`,
   rules: (id) => `在关卡里写 "rule": "${id}"，每关最多一条，战前会向玩家展示。`,
-  challenges: (id) => `在关卡里写 "challenge": {"kind": "${id}"${id === "commandFirst" ? "" : ", \"target\": 目标值"}}，可选，不影响过关。`,
   global: () => "只要该关有带词缀的精英（含精英增援），击杀每只精英都会额外获得这些金币。",
 };
 function renderModifiers() {
@@ -599,9 +644,9 @@ function renderModifiers() {
     `<label class="field"><span>${ModifierEditor.fieldLabels.monster}</span><select data-scope="modifier" data-section="${section}" data-id="${id}" data-field="monster">${options(Object.keys(monsterNames).filter((type) => type !== info.reinforcementExcludes), owner.monster, monsterNames)}</select></label>` : "";
   const used = modifierUsage(section, id);
   $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / ${global ? "ELITE" : section.toUpperCase()}</p><h1>${escapeHtml(title)}</h1><div class="meta-row"><span>${global ? "全局" : ModifierEditor.sectionTitles[section]}</span><span><strong>${used}</strong> 个关卡使用</span></div></div></div>
-    ${global ? "" : `<h2 class="section-title">名称与说明</h2><div class="field-grid">${textInput("name")}${textInput("summary")}</div>${section === "challenges" && id !== "commandFirst" ? '<p class="info-note">说明里的 {target} 会替换成关卡填写的目标值。</p>' : ""}`}
+    ${global ? "" : `<h2 class="section-title">名称与说明</h2><div class="field-grid">${textInput("name")}${textInput("summary")}</div>`}
     <h2 class="section-title">强度</h2>
-    ${numeric.length || monsterChoice ? `<div class="field-grid">${numeric.map(([key, label]) => numberInput(key, label)).join("")}${monsterChoice}</div>` : '<p class="info-note">该挑战没有强度参数，目标值由各关卡自己填写。</p>'}`;
+    <div class="field-grid">${numeric.map(([key, label]) => numberInput(key, label)).join("")}${monsterChoice}</div>`;
   $("#inspector").innerHTML = `<p class="eyebrow">MODIFIER / ${escapeHtml(global ? "eliteCoinBonus" : id)}</p><h2>${escapeHtml(title)}</h2><div class="stack"><h3>在关卡里怎么用</h3><p class="info-note">${escapeHtml(modifierUsageHint[section](id))}</p><p class="info-note">这里改的是全局强度，所有使用它的关卡一起生效；保存后重新打开游戏即可看到。</p></div>`;
 }
 function renderBaseUpgrades() {
@@ -618,16 +663,34 @@ function renderMonsters() {
   const data = documentData();
   const speeds = monsterSpeeds();
   const entries = Object.entries(monsterNames);
-  $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / MONSTERS</p><h1>怪物基础数值</h1><div class="meta-row"><span><strong>${entries.length}</strong> 类型</span><span>关卡血量按基础生命随关卡增长</span></div></div></div>
+  const monstersTable = (heading, names) => {
+    const rows = Object.entries(names).map(([id, name]) => {
+      const v = data.monsters[id];
+      return `<tr class="${id === state.monster ? "selected" : ""}" data-monster-row="${id}">
+        <th scope="row"><button class="monster-name" data-action="select-monster" data-id="${id}">
+          <canvas class="monster-thumb" data-monster-art="${id}" width="48" height="48" aria-hidden="true"></canvas>
+          <span>${name}<small>${id}</small></span></button></th>
+        <td>${v.campaignMaxHp ?? v.maxHp}</td><td>${speeds[id]}</td><td>${v.actionPower}</td>
+        <td>${v.actionInterval}s</td><td>${v.coinDrop}</td></tr>`;
+    });
+    return `<h2 class="section-title">${heading} · ${rows.length}</h2><div class="monster-table-wrap">
+      <table class="monster-table" aria-label="${heading}"><thead><tr><th>怪物</th><th>闯关生命</th>
+        <th>移速</th><th>攻击</th><th>间隔</th><th>金币</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  };
+  $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / MONSTERS</p><h1>怪物基础数值</h1><div class="meta-row"><span><strong>${entries.length}</strong> 类型</span><span>闯关生命优先使用本关覆盖值</span></div></div></div>
     <h2 class="section-title">全局基准</h2><div class="field-grid monster-global">${monsterField("monster-global", "baseSpeed", "基础移速 · 像素/秒", data.baseSpeed, 1, 500)}${monsterField("monster-global", "baseBodyRadius", "基础体型 · 半径像素", data.baseBodyRadius, 4, 48)}</div>
     <div class="monster-mobile-portrait"><strong>${monsterNames[state.monster]}</strong><canvas data-monster-art="${state.monster}" data-detail="true" width="256" height="180" role="img" aria-label="${monsterNames[state.monster]}怪物外形"></canvas></div>
-    <h2 class="section-title">类型对照</h2><div class="monster-table-wrap"><table class="monster-table"><thead><tr><th>怪物</th><th>闯关生命</th><th>移速</th><th>攻击</th><th>间隔</th><th>金币</th></tr></thead><tbody>${entries.map(([id, name]) => { const value = data.monsters[id]; return `<tr class="${id === state.monster ? "selected" : ""}" data-monster-row="${id}"><th scope="row"><button class="monster-name" data-action="select-monster" data-id="${id}"><canvas class="monster-thumb" data-monster-art="${id}" width="48" height="48" aria-hidden="true"></canvas><span>${name}<small>${id}</small></span></button></th><td>${value.campaignMaxHp ?? value.maxHp}</td><td>${speeds[id]}</td><td>${value.actionPower}</td><td>${value.actionInterval}s</td><td>${value.coinDrop}</td></tr>`; }).join("")}</tbody></table></div>`;
+    ${monstersTable("普通怪物", ordinaryMonsterNames)}
+    ${monstersTable("首领", bossNames)}`;
   const monster = data.monsters[state.monster];
   $("#inspector").innerHTML = `<p class="eyebrow">MONSTER / ${escapeHtml(state.monster)}</p><h2>${monsterNames[state.monster]}</h2><div class="monster-portrait-stage"><canvas data-monster-art="${state.monster}" data-detail="true" width="256" height="180" role="img" aria-label="${monsterNames[state.monster]}怪物外形"></canvas></div><div class="stack">
     <h3>战斗与掉落</h3><div class="field-grid">${monsterField("monster", "maxHp", "基础生命（其他模式）", monster.maxHp, 1, 999)}${monsterField("monster", "campaignMaxHp", "闯关默认实际生命", monster.campaignMaxHp ?? "", 1, 99999)}${monsterField("monster", "coinDrop", "击杀金币", monster.coinDrop, 1, 100, 1)}${monsterField("monster", "actionPower", "行动强度", monster.actionPower, 0, 999, 1)}${monsterField("monster", "actionInterval", "行动间隔 · 秒", monster.actionInterval, 0.05, 60)}</div>
+    ${state.monster === "buckler" ? `<h3>木盾</h3><div class="field-grid">${monsterField("monster", "guardHits", "格挡普通射击次数", monster.guardHits, 1, 20, 1)}</div><p class="info-note">最后一次格挡后木盾碎裂，后续箭矢命中本体。魔法可穿透木盾。</p>` : ""}
+    ${state.monster === "shield" ? '<p class="info-note">魔封持续时免疫物理伤害。伤害法术破除光障，同时伤及本体。</p>' : ""}
     ${renderAbilities(monster, false)}
     <div class="divider"></div><h3>移动与体型</h3><div class="field-grid">${monsterField("monster", "speedMultiplier", "移速倍率", monster.speedMultiplier, 0.1, 10)}${monsterField("monster", "bodyScale", "体型倍率", monster.bodyScale, 0.25, 5)}</div><div class="speed-reference"><span>当前基准移速</span><div><strong>${speeds[state.monster]} 像素/秒</strong></div></div>
-    <div class="divider"></div><h3>行为</h3><div class="field-grid">${monsterField("monster", "stopRatioMin", "驻足位置下限", monster.stopRatioMin, 0, 0.95)}${monsterField("monster", "stopRatioMax", "驻足位置上限", monster.stopRatioMax, 0, 0.95)}${monsterField("monster", "knockbackFactor", "受击退倍率", monster.knockbackFactor, 0, 2)}</div>
+    <div class="divider"></div><h3>行为</h3><div class="field-grid">${monsterField("monster", "attackRange", "攻击距离 · 像素", monster.attackRange ?? "", 0, 2000)}${monsterField("monster", "stopRatioMin", "驻足位置下限", monster.stopRatioMin, 0, 0.95)}${monsterField("monster", "stopRatioMax", "驻足位置上限", monster.stopRatioMax, 0, 0.95)}${monsterField("monster", "knockbackFactor", "受击退倍率", monster.knockbackFactor, 0, 2)}</div>
+    <p class="info-note">攻击距离从脚底量到城墙目标，填 0 表示贴墙才起手。驻足比例决定首选位置，超出射程会继续靠近。留空沿用旧表的驻足规则。</p>
     </div>`;
   document.querySelectorAll("[data-monster-art]").forEach((canvas) => {
     const attributes = data.monsters[canvas.dataset.monsterArt];
@@ -749,6 +812,7 @@ function renderNodeInspector(node) {
   if (!node) { $("#inspector").innerHTML = '<p class="info-note">新建节点开始配置</p>'; return; }
   const isSkill = state.track === "spells";
   let html = `<p class="eyebrow">${isSkill ? "SPELL" : "UPGRADE"} / ${escapeHtml(node.id)}</p><h2>${escapeHtml(node.name)}</h2><div class="stack">${field("node", "name", "名称", node.name)}${field("node", "description", "解锁后说明", node.description, "textarea")}${field("node", "lockedDescription", "未解锁说明（选填）", node.lockedDescription ?? "", "textarea")}`;
+  html += field("node","lore","守城题记（选填，游戏自动加引号）",node.lore ?? "");
   html += renderIconPicker(node);
   if (!isSkill) html += `<div class="line"><button class="secondary-button" data-action="add-child-node">＋ 子节点</button><button class="small-button danger-button" data-action="delete-node" aria-label="删除节点" title="删除节点">×</button></div>${field("node", "id", "节点 ID · 保存后保持稳定", node.id)}${field("node", "unlockStage", "可进入第几关时解锁 · 0 不限制", node.unlockStage ?? 0, "number")}`;
   if (isSkill) {
@@ -878,8 +942,41 @@ function previewTick(timestamp) {
   updatePreviewFrame();
   if (previewState.playing) previewState.frame = requestAnimationFrame(previewTick);
 }
+function showLoreSample(text) {
+  const preview = $("#lore-sample");
+  if (preview) preview.textContent = text?.trim() ? "「" + text + "」" : "不显示题记";
+}
+function editLore(input) {
+  const {scope,field:key} = input.dataset;
+  if (scope === "node" && key === "lore") currentNode().lore = input.value;
+  else if (scope === "oath-lore") {
+    if (!OathEditor.editLore(documentData(),key,input.value)) return false;
+    showLoreSample(input.value);
+  } else if (scope === "skill-lore" || scope === "buff-lore") {
+    if (!GrowthLore.edit(documentData(),scope,key,input.value)) return false;
+  } else return false;
+  markDirty();
+  return true;
+}
 function setCurrentField(input) {
+  if (editLore(input)) return;
   const scope = input.dataset.scope;
+  if (scope === "oath-cost") {
+    const error = OathEditor.setValue(documentData().costs,input.dataset.field,input.value);
+    if (error) showToast(error,true);
+    else { markDirty(); return; }
+    render(); return;
+  }
+  if (scope === "oath") {
+    const [key, index] = input.dataset.field.split(".");
+    if (!input.value.trim() || !Number.isInteger(Number(input.value))) showToast("请输入整数", true);
+    else {
+      if (index === undefined) documentData()[key] = Number(input.value);
+      else documentData()[key][Number(index)] = Number(input.value);
+      markDirty();
+    }
+    render(); return;
+  }
   if (scope === "modifier") {
     const error = ModifierEditor.setValue(documentData(), state.modifierInfo, input.dataset.section, input.dataset.id, input.dataset.field, input.value);
     if (error) showToast(error, true); else markDirty();
@@ -893,11 +990,8 @@ function setCurrentField(input) {
   }
   if (scope === "level-modifier") {
     const level = currentLevel();
-    let error = "";
-    if (input.dataset.field === "rule") ModifierEditor.setRule(level, input.value);
-    else if (input.dataset.field === "challengeKind") ModifierEditor.setChallengeKind(level, input.value, state.modifierInfo);
-    else error = ModifierEditor.setChallengeTarget(level, input.value, state.modifierInfo);
-    if (error) showToast(error, true); else markDirty();
+    ModifierEditor.setRule(level, input.value);
+    markDirty();
     render(); return;
   }
   if (scope === "level-monster") {
@@ -945,8 +1039,8 @@ function setCurrentField(input) {
     if (state.baseUpgrade === previousId) state.baseUpgrade = id;
     state.node = id;
   }
-  if (scope === "monster" && input.dataset.field === "campaignMaxHp" && input.value.trim() === "") {
-    delete target.campaignMaxHp;
+  if (scope === "monster" && ["campaignMaxHp", "attackRange"].includes(input.dataset.field) && input.value.trim() === "") {
+    delete target[input.dataset.field];
     markDirty(); render(); return;
   }
   if (scope === "base-upgrade") target.effects[0].values[0] = value;
@@ -1048,6 +1142,7 @@ function handleAction(button) {
   else if (action === "select-node") state.node = button.dataset.id;
   else if (action === "select-icon") { currentNode().icon = button.dataset.id; markDirty(); }
   else if (action === "reset-icon") { delete currentNode().icon; markDirty(); }
+  else if (action === "oath-tab") state.oathTab = button.dataset.tab;
   else if (action === "select-balance-category") state.balanceCategory = button.dataset.category;
   else if (action === "select-base-upgrade") state.baseUpgrade = button.dataset.id;
   else if (action === "select-monster") state.monster = button.dataset.id;
@@ -1236,7 +1331,11 @@ document.addEventListener("change", (event) => {
     markDirty(); render();
   }
 });
+document.addEventListener("focusin", (event) => {
+  if (event.target.dataset?.scope === "oath-lore") showLoreSample(event.target.value);
+});
 document.addEventListener("input", (event) => {
+  if (event.target.dataset && editLore(event.target)) return;
   if (event.target.id === "level-search") { state.search = event.target.value; renderSidebar(); $("#level-search").focus(); }
   if (event.target.id === "preview-scrub") { previewState.time = Number(event.target.value); previewState.lastFrame = 0; updatePreviewFrame(); }
 });

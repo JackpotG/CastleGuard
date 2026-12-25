@@ -20,6 +20,7 @@ struct DefenseTarget
     SpellPoint position;
     float distanceToWall = 0;
     bool grounded = true;
+    int priority = 0;
 };
 struct DefenseHit
 {
@@ -44,7 +45,7 @@ public:
     void reset(CastleDefenseStats stats, SpellPoint leftTower, SpellPoint rightTower);
     void clearProjectiles() { _bolts.clear(); _lavaRemainders.clear(); }
     void setTowerOrigins(SpellPoint left, SpellPoint right) { _towers[0] = left; _towers[1] = right; }
-    std::vector<DefenseHit> advance(float delta, const std::vector<DefenseTarget>& targets);
+    std::vector<DefenseHit> advance(float delta, const std::vector<DefenseTarget>& targets, int busyTowers = 0);
     float movementMultiplier(const DefenseTarget& target) const;
     const CastleDefenseStats& stats() const { return _stats; }
     const std::vector<MagicBolt>& bolts() const { return _bolts; }

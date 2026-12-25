@@ -1,0 +1,285 @@
+{
+  "_comment": "无尽 V1 固定波次，保留 2026-12-24 闯关教学调整之前的循环。",
+  "levels": [
+    {
+      "name": "无尽 V1",
+      "clearCrystals": 0,
+      "waves": [
+        {
+          "name": "试探",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.65,
+              "delay": 0
+            }
+          ]
+        },
+        {
+          "name": "第一次冲锋",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 5,
+              "interval": 1.65,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70,
+              "delay": 0
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.65,
+              "delay": 8.25
+            }
+          ]
+        },
+        {
+          "name": "侧翼突袭",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "from": "left",
+              "type": "fast",
+              "count": 1,
+              "interval": 1.3,
+              "delay": 0
+            },
+            {
+              "from": "right",
+              "delay": 4.5,
+              "type": "fast",
+              "count": 1,
+              "interval": 1.3
+            },
+            {
+              "interval": 1.7,
+              "delay": 5.05,
+              "type": "normal",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "name": "远程压制",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "interval": 2.31,
+              "type": "ranged",
+              "count": 2,
+              "delay": 0
+            },
+            {
+              "interval": 1.3,
+              "delay": 2.86,
+              "formation": "row",
+              "type": "normal",
+              "count": 1
+            },
+            {
+              "interval": 2.5,
+              "delay": 7.91,
+              "type": "ranged",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "name": "铁壁",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "interval": 3.6,
+              "type": "shield",
+              "count": 1,
+              "delay": 0
+            },
+            {
+              "interval": 0.85,
+              "delay": 5.08,
+              "formation": "row",
+              "type": "normal",
+              "count": 2
+            },
+            {
+              "interval": 3,
+              "delay": 9.63,
+              "type": "normal",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "name": "敢死队",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "interval": 2.31,
+              "type": "bomber",
+              "count": 1,
+              "delay": 0
+            },
+            {
+              "interval": 2.31,
+              "delay": 2,
+              "type": "fast",
+              "count": 1
+            },
+            {
+              "interval": 2.31,
+              "delay": 6,
+              "type": "normal",
+              "count": 1
+            },
+            {
+              "interval": 3.6,
+              "delay": 8.81,
+              "type": "shield",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "name": "分裂增殖",
+          "restAfter": 3,
+          "groups": [
+            {
+              "interval": 3.46,
+              "type": "splitter",
+              "count": 1,
+              "delay": 0
+            },
+            {
+              "interval": 2.31,
+              "delay": 3,
+              "type": "fast",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "name": "空袭",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "interval": 2.31,
+              "type": "flyer",
+              "count": 2,
+              "delay": 0
+            },
+            {
+              "interval": 1.55,
+              "delay": 4.14,
+              "type": "normal",
+              "count": 2
+            },
+            {
+              "interval": 2.5,
+              "delay": 10.31,
+              "type": "flyer",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "name": "幽灵夜行",
+          "restAfter": 3,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 3,
+              "formation": "row",
+              "interval": 1.55,
+              "delay": 0
+            },
+            {
+              "interval": 2.31,
+              "type": "ghost",
+              "count": 1,
+              "delay": 4.14
+            }
+          ]
+        },
+        {
+          "name": "前锋横阵",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 4,
+              "formation": "row",
+              "interval": 1.5
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "formation": "column",
+              "interval": 2.0,
+              "delay": 7
+            }
+          ]
+        },
+        {
+          "name": "长列冲锋",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 4,
+              "formation": "column",
+              "interval": 1.6
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 2.0,
+              "delay": 7.8
+            }
+          ]
+        },
+        {
+          "name": "第二道横阵",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 4,
+              "formation": "row",
+              "interval": 1.5
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "interval": 2.0,
+              "delay": 7
+            }
+          ]
+        },
+        {
+          "name": "怪潮终袭",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 4,
+              "formation": "row",
+              "interval": 1.5
+            },
+            {
+              "type": "fast",
+              "count": 3,
+              "formation": "column",
+              "interval": 2.0,
+              "delay": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

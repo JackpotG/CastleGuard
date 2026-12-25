@@ -21,7 +21,10 @@ inline constexpr int PAGE_PANEL = 3;  // panel-art：界面底板、标记与按
 inline constexpr int PAGE_GROUND = 4; // ground-art：主城与战场地面
 inline constexpr int PAGE_MOAT = 5;   // moat-art：熔岩河面与河岸
 inline constexpr int PAGE_NUMBER = 6; // number-art：带描边的数字与符号
-inline constexpr int PAGE_COUNT = 7;
+inline constexpr int PAGE_OATH = 7;   // oath-art：钟楼、机件、分层圣弓
+inline constexpr int PAGE_MONSTERS = 8;  // 战斗和守城手记共享的高清立绘
+inline constexpr int PAGE_ACTIONS = 9;   // 怪物攻击姿态、关节、武器和施法碎光
+inline constexpr int PAGE_COUNT = 10;
 
 struct PageInfo
 {

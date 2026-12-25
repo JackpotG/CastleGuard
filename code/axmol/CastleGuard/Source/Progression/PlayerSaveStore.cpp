@@ -187,6 +187,7 @@ PlayerSaveSnapshot PlayerSaveStore::load(
 {
     PlayerSaveSnapshot snapshot;
     snapshot.version = _storage.read(KEY_SAVE_VERSION, 0);
+    if (snapshot.version >= 7) snapshot.oath = _storage.readText("cg.save.oath");
     const int version = snapshot.version;
     snapshot.coins = version >= 1 ? _storage.read(KEY_COINS, 0) : 0;
     snapshot.crystals = version >= 1 ? _storage.read(KEY_CRYSTALS, 0) : 0;
@@ -247,6 +248,7 @@ void PlayerSaveStore::save(
     const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
     const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills)
 {
+    _storage.writeText("cg.save.oath", snapshot.oath);
     _storage.writeText(KEY_CAMPAIGN_PROGRESS, encodeCampaign(snapshot.campaign));
     _storage.write("cg.save.experience", snapshot.experience);
     for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)

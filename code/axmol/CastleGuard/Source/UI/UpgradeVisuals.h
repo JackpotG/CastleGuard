@@ -7,14 +7,17 @@ class PanelArt;
 
 namespace UpgradeVisuals
 {
-inline const ax::Color4F BRASS{0.68f, 0.55f, 0.32f, 1};
-inline const ax::Color4B TEXT{239, 228, 200, 255};
-inline const ax::Color4B MUTED{169, 177, 161, 255};
-inline const ax::Color4B GREEN{151, 210, 169, 255};
-inline const ax::Color4B WARNING{231, 171, 119, 255};
+inline const ax::Color4F BRASS{0.94f, 0.75f, 0.44f, 1};
+inline const ax::Color4B TEXT{255, 240, 203, 255};
+inline const ax::Color4B MUTED{186, 209, 214, 255};
+inline const ax::Color4B GREEN{143, 239, 196, 255};
+inline const ax::Color4B WARNING{255, 184, 125, 255};
 
 // 共用表现资源；成长数值和购买规则仍由 GameData / ProgressionModel 持有。
-void drawFrame(PanelArt* art, const ax::Rect& bounds, const ax::Color4F& fill);
+enum class NodeState { Completed, Available, Locked };
+inline constexpr float NODE_WIDTH = 122, NODE_HEIGHT = 108;
+inline constexpr ax::Vec2 BADGE_POSITION(43,31);
+ax::Color4F drawNodeFrame(PanelArt* art, NodeState state, bool affordable, bool selected, ax::Color4B& text);
 void drawButton(PanelArt* art, const ax::Size& size, bool enabled);
 enum class StatusIcon { Lock, Check, Up };
 void drawStatus(ax::DrawNode* art, StatusIcon icon, const ax::Vec2& center, float radius,

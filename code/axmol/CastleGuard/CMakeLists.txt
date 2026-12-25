@@ -133,6 +133,16 @@ include(AXGameTargetSetup)
 # mark app resources, resource will be copy auto after mark
 ax_setup_app_config(${APP_NAME})
 
+# 网页端的 Content 由链接器打进 .data。只改题记、配表或图层时也要刷新客户端资源包。
+if(EMSCRIPTEN)
+  file(GLOB_RECURSE cg_web_assets CONFIGURE_DEPENDS LIST_DIRECTORIES false
+    "${content_folder}/config/*.json"
+    "${content_folder}/kingdom/*.json" "${content_folder}/kingdom/*.png"
+    "${content_folder}/atlas/*.plist" "${content_folder}/atlas/*.png"
+    "${content_folder}/audio/*.wav")
+  set_property(TARGET ${APP_NAME} APPEND PROPERTY LINK_DEPENDS ${cg_web_assets})
+endif()
+
 if(_AX_TESTS)
   ax_setup_app_config(${TEST_TARGET_NAME} CONSOLE)
 endif()

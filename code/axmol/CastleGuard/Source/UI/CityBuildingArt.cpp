@@ -255,6 +255,52 @@ void drawWorkshop(DrawNode* art, const Rect& bounds)
     b.line(.02f, .25f, .24f, .25f, brass, 1.5f);
 }
 
+// 低矮两翼与城堡工坊共用斜投影和材质。钟室、拱口和分面屋顶向上收分。
+void drawOathTower(DrawNode* art, const Rect& bounds)
+{
+    const BuildingSketch b{art, bounds};
+    const Color4F stone(.71f,.65f,.52f,1), trim(.84f,.74f,.54f,1), iron(.20f,.27f,.26f,1);
+    const Color4F tile(.29f,.41f,.38f,1), shade(.19f,.27f,.26f,1), wood(.36f,.28f,.21f,1);
+    const Color4F brass(.80f,.60f,.28f,1), gilt(.97f,.79f,.41f,1), glass(.39f,.69f,.67f,1);
+    drawBuildingShell(b, stone, tile, .28f, .56f, .88f);
+    for (float x : {.185f,.815f})
+    {
+        b.rect(x-.043f,.12f,x+.043f,.24f,iron);
+        b.rect(x-.032f,.13f,x+.032f,.23f,glass);
+        b.line(x,.13f,x,.23f,trim,1.8f);
+    }
+    b.quad(.27f,.03f,.73f,.03f,.68f,.80f,.32f,.80f,stone);
+    b.quad(.62f,.03f,.73f,.03f,.68f,.80f,.60f,.80f,darken(stone,.77f));
+    b.quad(.27f,.03f,.33f,.03f,.37f,.80f,.32f,.80f,trim);
+    b.rect(.26f,.02f,.74f,.09f,wood);
+    b.rect(.24f,.02f,.76f,.055f,darken(stone,.74f));
+    b.rect(.38f,.085f,.62f,.285f,wood);
+    b.rect(.405f,.085f,.595f,.267f,Color4F(.59f,.36f,.21f,1));
+    b.line(.5f,.09f,.5f,.26f,brass);
+    b.rect(.265f,.31f,.735f,.37f,shade);
+    b.line(.26f,.375f,.74f,.375f,trim,3);
+    for (float x : {.32f,.68f}) b.rect(x-.019f,.114f,x+.019f,.285f,trim);
+    // 暗拱里用亮面勾出铜钟的钟肩、钟腰、钟唇与钟舌。
+    art->drawSolidCircle(b.at(.50f,.607f),bounds.size.width*.136f,0,32,iron);
+    b.rect(.364f,.4f,.636f,.608f,iron);
+    b.line(.50f,.73f,.50f,.66f,brass,3);
+    art->drawSolidCircle(b.at(.5f,.437f),bounds.size.width*.024f,0,14,gilt);
+    art->drawSolidCircle(b.at(.5f,.596f),bounds.size.width*.077f,0,24,brass);
+    b.quad(.396f,.485f,.604f,.485f,.576f,.606f,.424f,.606f,brass);
+    b.quad(.418f,.49f,.463f,.49f,.469f,.64f,.445f,.617f,gilt);
+    b.rect(.382f,.466f,.618f,.495f,gilt);
+    b.line(.41f,.517f,.59f,.517f,wood,1.6f);
+    b.rect(.234f,.752f,.766f,.793f,shade);
+    b.quad(.217f,.79f,.783f,.79f,.55f,1.064f,.45f,1.064f,tile);
+    b.quad(.58f,.79f,.783f,.79f,.55f,1.064f,.516f,1.064f,shade);
+    b.quad(.217f,.79f,.35f,.79f,.49f,1.064f,.45f,1.064f,Color4F(.39f,.51f,.45f,1));
+    b.line(.216f,.792f,.784f,.792f,brass,2.5f);
+    b.line(.5f,1.043f,.5f,1.14f,wood,3);
+    b.quad(.505f,1.135f,.67f,1.115f,.627f,1.067f,.505f,1.079f,Color4F(.60f,.25f,.19f,1));
+    b.quad(.5f,.825f,.55f,.89f,.5f,.958f,.45f,.89f,brass);
+    b.quad(.5f,.845f,.535f,.89f,.5f,.938f,.465f,.89f,glass);
+}
+
 void drawWorkshopSignLayer(DrawNode* art, const Rect& bounds)
 {
     const BuildingSketch b{art, bounds};
@@ -292,7 +338,7 @@ IconSheet::Entry makeEntry(const char* frame, const Size& reference, const Exten
     entry.halfX = (high.x - low.x) * 0.5f + MARGIN;
     entry.half = (high.y - low.y) * 0.5f + MARGIN;
     entry.pivot = -center;
-    entry.page = IconSheet::PAGE_CITY;
+    entry.page = entry.frame == FRAME_OATH_TOWER ? IconSheet::PAGE_OATH : IconSheet::PAGE_CITY;
     entry.draw = [art, reference, center](DrawNode* node, const Color4F&) {
         art(node, Rect(-center, reference));  // 占地左下角落在 -center，包围盒中心落在原点
     };
@@ -309,6 +355,7 @@ void draw(DrawNode* art, Kind kind, const Rect& bounds)
     case Kind::Wallworks: drawWallworks(art, bounds); break;
     case Kind::Cottage: drawCottage(art, bounds); break;
     case Kind::TownShop: drawTownShop(art, bounds); break;
+    case Kind::OathTower: drawOathTower(art, bounds); break;
     case Kind::Workshop: drawWorkshop(art, bounds); break;
     }
 }
@@ -325,6 +372,7 @@ const char* frameOf(Kind kind)
     case Kind::Armory: return FRAME_ARMORY;
     case Kind::Academy: return FRAME_ACADEMY;
     case Kind::Wallworks: return FRAME_WALLWORKS;
+    case Kind::OathTower: return FRAME_OATH_TOWER;
     case Kind::Workshop: return FRAME_WORKSHOP;
     case Kind::Cottage: return FRAME_COTTAGE;
     case Kind::TownShop: return FRAME_TOWN_SHOP;
@@ -347,6 +395,7 @@ Size referenceSize(Kind kind)
 std::vector<IconSheet::Entry> sheetEntries()
 {
     return {
+        makeEntry(FRAME_OATH_TOWER, referenceSize(Kind::OathTower), {-.04f, -.06f, 1.06f, 1.16f}, drawOathTower),
         makeEntry(FRAME_ARMORY, referenceSize(Kind::Armory), {-0.06f, -0.06f, 1.06f, 1.08f}, drawArmory),
         makeEntry(FRAME_ACADEMY, referenceSize(Kind::Academy), {-0.06f, -0.06f, 1.06f, 1.20f}, drawAcademy),
         makeEntry(FRAME_WALLWORKS, referenceSize(Kind::Wallworks), {-0.06f, -0.06f, 1.06f, 1.17f}, drawWallworks),

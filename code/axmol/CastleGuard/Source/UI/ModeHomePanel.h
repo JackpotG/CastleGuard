@@ -15,8 +15,7 @@ enum class ModeHomeKind
     Roguelike,
 };
 
-class CityBuildingView;
-class CityGroundView;
+class KingdomCity;
 
 // 两个模式各持有一个主页实例；闯关城内属于共享世界，肉鸽主页保持屏幕面板。
 class ModeHomePanel : public ax::Node
@@ -29,12 +28,16 @@ public:
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize);
     void open();
     bool handleCityTouch(const ax::Vec2& screenPoint);
+    void advanceCity(float dt);
+    void departAfterBell(std::function<void()> depart);
+    KingdomCity* city() const { return _city; }
+    void setAmounts(long long coins, int crystals);
     void setStartCallback(std::function<void()> callback) { _startCallback = std::move(callback); }
+    void setOathCallback(std::function<void()> callback) { _oathCallback = std::move(callback); }
     void setWorkshopCallback(std::function<void()> callback) { _workshopCallback = std::move(callback); }
 
 private:
     void refresh();
-    void layoutCity(const ax::Vec2& origin, const ax::Size& visibleSize);
 
     ModeHomeKind _kind = ModeHomeKind::Campaign;
     PanelArt* _backdrop       = nullptr;
@@ -49,11 +52,9 @@ private:
     PanelArt* _startButtonBg  = nullptr;
     ax::ui::Button* _workshopButton = nullptr;
     PanelArt* _workshopButtonBg = nullptr;
-    CityGroundView* _ground = nullptr;  // 闯关主城的地面（底色、道路、广场、树）
-    ax::Rect _wallHitRect;
-    CityBuildingView* _workshopFacility = nullptr;
-    CityBuildingView* _cottage = nullptr;
-    CityBuildingView* _townShop = nullptr;
+    KingdomCity* _city = nullptr;
+    std::function<void()> _oathCallback;
     std::function<void()> _startCallback;
+    std::function<void()> _queuedDeparture;
     std::function<void()> _workshopCallback;
 };

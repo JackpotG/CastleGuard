@@ -83,8 +83,6 @@ ModifierBalance::ModifierBalance()
     _ruleText[static_cast<size_t>(BattleRule::ManaSurge)] = {"魔力涌动", "魔力回复加快，鼓励多放法术"};
     _ruleText[static_cast<size_t>(BattleRule::Headwind)] = {"逆风弹道", "箭矢飞得更慢，需要预判走位"};
     _ruleText[static_cast<size_t>(BattleRule::Reinforce)] = {"精英增援", "每波开始额外出现带词缀的精英"};
-    _challengeText[static_cast<size_t>(ChallengeKind::SpellLimit)] = {"限用法术", "法术施放不超过 {target} 次"};
-    _challengeText[static_cast<size_t>(ChallengeKind::CommandFirst)] = {"斩首号令", "不让任何号令精英抵达城墙"};
 }
 
 const std::array<ModifierBalance::Limit, 15>& ModifierBalance::limits()
@@ -119,20 +117,6 @@ const ModifierText& ModifierBalance::text(BattleRule rule) const
     return _ruleText[static_cast<size_t>(rule) % BATTLE_RULE_COUNT];
 }
 
-const ModifierText& ModifierBalance::text(ChallengeKind kind) const
-{
-    return _challengeText[static_cast<size_t>(kind) % CHALLENGE_KIND_COUNT];
-}
-
-std::string ModifierBalance::challengeSummary(const ChallengeSpec& challenge) const
-{
-    std::string summary = text(challenge.kind).summary;
-    const std::string token = "{target}";
-    const auto at = summary.find(token);
-    if (at != std::string::npos) summary.replace(at, token.size(), std::to_string(challenge.target));
-    return summary;
-}
-
 bool ModifierBalance::loadFromJson(const std::string& json, std::string* error)
 {
     rapidjson::Document document;
@@ -145,21 +129,19 @@ bool ModifierBalance::loadFromJson(const std::string& json, std::string* error)
     for (auto it = document.MemberBegin(); it != document.MemberEnd(); ++it)
     {
         const std::string key = it->name.GetString();
-        if (key != "_comment" && key != "affixes" && key != "eliteCoinBonus" && key != "rules" && key != "challenges")
+        if (key != "_comment" && key != "affixes" && key != "eliteCoinBonus" && key != "rules")
             return fail(error, "unknown modifiers section: " + key);
     }
     if (!document.HasMember("affixes") || !document["affixes"].IsObject() || !document.HasMember("rules") ||
-        !document["rules"].IsObject() || !document.HasMember("challenges") || !document["challenges"].IsObject())
-        return fail(error, "modifiers config needs affixes, rules and challenges");
+        !document["rules"].IsObject())
+        return fail(error, "modifiers config needs affixes and rules");
     if (!readInt(document, "eliteCoinBonus", "eliteCoinBonus", parsed._eliteCoinBonus))
         return fail(error, "invalid eliteCoinBonus");
 
     const auto& affixes = document["affixes"];
     const auto& rules = document["rules"];
-    const auto& challenges = document["challenges"];
-    if (affixes.MemberCount() != ELITE_AFFIX_COUNT - 1 || rules.MemberCount() != BATTLE_RULE_COUNT - 1 ||
-        challenges.MemberCount() != CHALLENGE_KIND_COUNT - 1)
-        return fail(error, "modifiers config must define every affix, rule and challenge exactly once");
+    if (affixes.MemberCount() != ELITE_AFFIX_COUNT - 1 || rules.MemberCount() != BATTLE_RULE_COUNT - 1)
+        return fail(error, "modifiers config must define every affix and rule exactly once");
 
     const auto affix = [&](EliteAffix id, std::set<std::string> fields) -> const rapidjson::Value* {
         auto found = affixes.FindMember(std::string(eliteAffixId(id)).c_str());
@@ -208,18 +190,10 @@ bool ModifierBalance::loadFromJson(const std::string& json, std::string* error)
     const auto monster = reinforce->FindMember("monster");
     const auto reinforcement = monster->value.IsString() ? monsterTypeFromString(monster->value.GetString())
                                                          : std::nullopt;
-    if (!reinforcement || *reinforcement == MonsterType::Boss)
+    if (!reinforcement || isBossMonster(*reinforcement))
         return fail(error, "reinforce monster must be a known non-boss type");
     parsed._reinforce.monster = *reinforcement;
 
-    for (std::size_t i = 1; i < CHALLENGE_KIND_COUNT; ++i)
-    {
-        const std::string id{challengeKindId(static_cast<ChallengeKind>(i))};
-        auto found = challenges.FindMember(id.c_str());
-        if (found == challenges.MemberEnd() || !exactMembers(found->value, {"name", "summary"}) ||
-            !readText(found->value, parsed._challengeText[i]))
-            return fail(error, "invalid challenge definition: " + id);
-    }
     *this = std::move(parsed);
     if (error) error->clear();
     return true;

@@ -1,6 +1,8 @@
 #include "UI/SkillButtonView.h"
 
 #include "UI/HudFrames.h"
+#include "UI/KingdomArt.h"
+#include "UI/IconFrames.h"
 #include "UI/IconView.h"
 
 #include <algorithm>
@@ -34,6 +36,8 @@ bool SkillButtonView::init(const Color4F& runeColor)
 {
     if (!Node::init())
         return false;
+    setContentSize({SIZE, SIZE});
+    setAnchorPoint({.5f, .5f});
     const Vec2 center(SIZE * 0.5f, SIZE * 0.5f);
 
     auto* base = IconView::create();
@@ -83,13 +87,19 @@ bool SkillButtonView::init(const Color4F& runeColor)
 
 void SkillButtonView::setGlyph(const std::string& frame)
 {
-    if (frame.empty())
+    // 基础元素沿用城墙稿的圆形符文。进阶和自配法术仍使用各自的工坊图标。
+    const char* rune = frame == IconFrames::progression("fireball") ? "rune-0" :
+                       frame == IconFrames::progression("glacial_spike") ? "rune-1" :
+                       frame == IconFrames::progression("lightning_strike") ? "rune-2" : nullptr;
+    if (rune)
     {
-        _glyph->setVisible(false);
-        _glyphFrame.clear();
-        return;
+        if (!_rune) _rune = KingdomArt::place(this, rune, SIZE * .5f, SIZE * .5f, 1);
+        else KingdomArt::frame(_rune, rune);
+        _rune->setScale(SIZE / 118.f);
     }
-    _glyph->show(frame, HudArt::SKILL_GLYPH_RADIUS);
+    else if (_rune) _rune->setVisible(false);
+    if (rune || frame.empty()) _glyph->setVisible(false);
+    else _glyph->show(frame, HudArt::SKILL_GLYPH_RADIUS);
     _glyphFrame = frame;
 }
 

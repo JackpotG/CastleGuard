@@ -1,5 +1,5 @@
-// MainScene 里“关卡变化”这一块：精英词缀、战场规则、挑战目标。
-// 规则本身（数值、判定、计时）在 Battle/EliteRules、Battle/BattleRules、Campaign/ChallengeTracker，
+// MainScene 里“关卡变化”这一块：精英词缀、战场规则，以及开战前的关卡横幅。
+// 规则本身（数值、判定）在 Battle/EliteRules、Battle/BattleRules，
 // 都是不依赖 Axmol 的纯代码并有单元测试；这里只把它们接到具体的怪物、技能和界面上。
 #include "Scene/MainScene.h"
 
@@ -13,7 +13,6 @@ using namespace ax;
 
 namespace
 {
-constexpr float BRIEFING_HOLD_SECONDS = 3.0f;  // 开战前停顿：横幅亮着、还不出怪
 constexpr float AURA_BASE_OPACITY = 64.0f;
 constexpr float AURA_PULSE_OPACITY = 36.0f;
 }  // namespace
@@ -21,7 +20,6 @@ constexpr float AURA_PULSE_OPACITY = 36.0f;
 void MainScene::clearLevelModifiers()
 {
     _rule = BattleRule::None;
-    _challenge.begin({});
     _flankOrdinal = 0;
     _briefingHold = 0.0f;
     _skillResources.setRegenScale(1.0f);
@@ -35,62 +33,36 @@ void MainScene::applyLevelModifiers()
 
     const auto& level = currentLevel();
     _rule = level.rule;
-    _challenge.begin(level.challenge);
     if (_rule == BattleRule::ManaSurge) _skillResources.setRegenScale(_modifiers.manaSurge().regenScale);
 
+    // 每一关开战前都有横幅：关卡名、所在章节，有战场规则时再写明规则。
     LevelBriefingView::Briefing briefing;
+    briefing.levelName = level.name;
+    briefing.note = _tutorial.openingNote();
+    for (const auto& chapter : CampaignCatalog::shared().campaign().chapters())
+        if (chapter.id == level.chapterId) briefing.chapterName = chapter.name;
     if (_rule != BattleRule::None)
     {
         briefing.ruleName = _modifiers.text(_rule).name;
         briefing.ruleSummary = _modifiers.text(_rule).summary;
     }
-    if (_challenge.active())
-    {
-        briefing.challengeName = _modifiers.text(_challenge.spec().kind).name;
-        briefing.challengeSummary = _modifiers.challengeSummary(_challenge.spec());
-    }
-    if (briefing.empty()) return;
     _briefing.show(briefing);
-    _briefingHold = BRIEFING_HOLD_SECONDS;
-    AXLOGI("[Campaign][Modifiers] level briefing: stage={}, rule={}, challenge={}, target={}, arrowSpeedScale={}, "
-           "manaRegenScale={}", _levelIndex + 1, battleRuleId(_rule), challengeKindId(_challenge.spec().kind),
-           _challenge.spec().target, currentCombatStats().arrowSpeedScale,
+    _briefingHold = LevelBriefingView::BANNER_SECONDS;
+    AXLOGI("[Campaign][Briefing] level briefing: stage={}, id={}, rule={}, arrowSpeedScale={}, manaRegenScale={}",
+           _levelIndex + 1, level.id, battleRuleId(_rule), currentCombatStats().arrowSpeedScale,
            _rule == BattleRule::ManaSurge ? _modifiers.manaSurge().regenScale : 1.0f);
 }
 
 void MainScene::updateLevelModifiers(float delta)
 {
     _briefing.tick(delta);
-    if (_rule == BattleRule::None && !_challenge.active()) return;
     if (_briefingHold > 0.0f) _briefingHold = std::max(0.0f, _briefingHold - delta);
-    _briefing.setStatus(challengeStatusLine(), challengeFailed());
+    _briefing.setStatus(ruleStatusLine());
 }
 
-std::string MainScene::challengeStatusLine() const
+std::string MainScene::ruleStatusLine() const
 {
-    std::string line;
-    if (_rule != BattleRule::None) line = "规则 " + _modifiers.text(_rule).name;
-    if (!_challenge.active()) return line;
-    if (!line.empty()) line += "　";
-    const auto& spec = _challenge.spec();
-    line += "挑战 " + _modifiers.text(spec.kind).name + " ";
-    switch (spec.kind)
-    {
-    case ChallengeKind::SpellLimit:
-        line += StringUtils::format("%d/%d", _challenge.spellsCast(), spec.target);
-        break;
-    case ChallengeKind::CommandFirst:
-        line += _challenge.commanderReachedWall() ? "号令已抵达城墙" : "进行中";
-        break;
-    default:
-        break;
-    }
-    return line;
-}
-
-void MainScene::noteChallengeSpell()
-{
-    _challenge.recordSpell();
+    return _rule == BattleRule::None ? std::string() : "规则 " + _modifiers.text(_rule).name;
 }
 
 // 出生时挂词缀：数值修饰已在 setupMonster 里按 eliteModifiers 应用，这里只管状态和标记。

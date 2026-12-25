@@ -1,6 +1,6 @@
 #include "UI/UpgradeVisuals.h"
 
-#include "UI/PanelArt.h"
+#include "UI/KingdomPanel.h"
 #include "Progression/GameData.h"
 #include "UI/IconFrames.h"
 #include "UI/IconShapes.h"
@@ -90,18 +90,6 @@ std::string currencyFrame(Currency currency, int radius)
     return IconFrames::currency(currency == Currency::Coins ? "coins" : "crystals", radius);
 }
 
-void drawFrame(PanelArt* art, const Rect& bounds, const Color4F& fill)
-{
-    const Vec2 lo(bounds.getMinX(), bounds.getMinY()), hi(bounds.getMaxX(), bounds.getMaxY());
-    art->fill(lo + Vec2(0, -5), hi + Vec2(0, -5), Color4F(.025f, .035f, .03f, .65f));
-    art->fill(lo, hi, fill);
-    art->border(lo, hi, BRASS, 2);
-    art->border(lo + Vec2(5, 5), hi - Vec2(5, 5), Color4F(.28f, .30f, .25f, 1), 1);
-    for (float x : {lo.x + 10, hi.x - 10})
-        for (float y : {lo.y + 10, hi.y - 10})
-            art->stamp(panel_art::STUD, Vec2(x, y), BRASS);
-}
-
 void drawCurrency(DrawNode* art, Currency currency, const Vec2& center, float radius)
 {
     if (currency == Currency::Coins)
@@ -166,12 +154,28 @@ void drawStatus(DrawNode* art, StatusIcon icon, const Vec2& center, float radius
     }
 }
 
+Color4F drawNodeFrame(PanelArt* art, NodeState state, bool affordable, bool selected, Color4B& text)
+{
+    const bool locked = state == NodeState::Locked;
+    const bool available = state == NodeState::Available;
+    const bool ready = available && affordable;
+    const Color4F line = locked ? Color4F(.52f, .66f, .72f, 1) :
+                         ready ? Color4F(.54f, .96f, .80f, 1) : BRASS;
+    text = locked ? MUTED : ready ? GREEN : available ? WARNING : TEXT;
+    art->clear();
+    art->image(locked ? "tile-locked" : ready ? "tile-ready" : "tile-lit",
+               {-NODE_WIDTH * .5f, -NODE_HEIGHT * .5f, NODE_WIDTH, NODE_HEIGHT});
+    if (selected) art->image("tile-focus", {-74, -65, 148, 130});
+    const Vec2 badge = BADGE_POSITION;
+    art->stamp(panel_art::BADGE_BACK, badge, Color4F(.08f, .12f, .10f, 1));
+    art->stamp(panel_art::BADGE_RIM, badge, line);
+    return line;
+}
+
 void drawButton(PanelArt* art, const Size& size, bool enabled)
 {
     art->clear();
-    drawFrame(art, Rect(Vec2::ZERO, size), enabled ? Color4F(.22f, .38f, .29f, 1)
-                                                               : Color4F(.17f, .20f, .18f, 1));
-    art->line(Vec2(9, size.height - 8), Vec2(size.width - 9, size.height - 8),
-                  enabled ? Color4F(.47f, .60f, .39f, 1) : Color4F(.30f, .33f, .28f, 1), 1);
+    KingdomPanel::button(art, Rect(Vec2::ZERO, size),
+                         enabled ? KingdomPanel::Button::Primary : KingdomPanel::Button::Disabled);
 }
 }

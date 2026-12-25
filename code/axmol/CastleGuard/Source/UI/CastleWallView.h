@@ -14,7 +14,7 @@
 class CastleWallView : public ax::Node
 {
 public:
-    static CastleWallView* create();
+    static CastleWallView* create(bool illustrated = false);
 
     // 以“城内坐标”摆放，节点需放在 (0, -cityPanDistance) 处，见 MainScene。
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize);
@@ -24,6 +24,7 @@ private:
     bool init() override;
     void addPiece(const char* frame, float x, float y, float scaleX, float scaleY, int z);
 
+    ax::Sprite* _illustration = nullptr;
     ax::Node* _pieces = nullptr;  // 全部精灵部件的容器，每次布局重建
     ax::ui::Text* _plaque = nullptr;
     std::string _plaqueText;

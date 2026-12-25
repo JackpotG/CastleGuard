@@ -7,8 +7,8 @@
 #include <vector>
 
 // 战斗美术的矢量原稿：怪物、状态标记、弓箭、弹丸与特效部件。
-// 这是它们唯一的图形来源：开发版导出器把它们烘焙进图集（Content/atlas/game-art.*），
-// 运行时战斗对象只显示图集精灵；图集缺失时 IconView 退回这里的矢量绘制。
+// MonsterArt.cpp 负责怪物造型，BattleArt.cpp 负责其他部件与帧登记。
+// 开发版导出器把它们烘焙进 Content/atlas/{monsters,monster-action,game-art}.*，运行时战斗对象只显示图集精灵。
 // 改了任何绘制之后重新导出并提交图集，流程见 docs/18。
 namespace BattleArt
 {
@@ -17,8 +17,11 @@ inline constexpr float MONSTER_REFERENCE = 16.0f;
 // 状态标记当初是按 11 的体型半径设计的（见 drawSlowMark 等），烘焙时按参考半径等比放大。
 inline constexpr float MARK_DESIGN_RADIUS = 11.0f;
 
-// 以怪物身体中心为原点绘制；脚底在 (0, -r)。shielded 只对护符怪有意义：画上金色护盾环。
-void drawMonster(ax::DrawNode* art, MonsterType type, float r, bool shielded);
+// 立绘与战斗动作共用同一套原稿，动作页单独烘焙武器、关节与手持物。
+std::vector<IconSheet::Entry> monsterParts();
+
+// 以怪物身体中心为原点绘制；脚底在 (0, -r)。shielded 为带防护的造型，cracked 只用于受损的木盾。
+void drawMonster(ax::DrawNode* art, MonsterType type, float r, bool shielded, bool cracked = false);
 // 状态标记，同样以身体中心为原点，r 是体型半径。
 void drawSlowMark(ax::DrawNode* art, float r);
 void drawStunMark(ax::DrawNode* art, float r);

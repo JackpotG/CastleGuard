@@ -8,7 +8,8 @@
 // 绘制方（BattleArt）、显示方（怪物池、弹丸池、特效池）和测试都从这里取名字。
 namespace BattleFrames
 {
-// 怪物按类型一帧；护符怪另有一帧带金色护盾环，破盾后换回无环的那帧。
+// 护符、木盾、魔封各有未破/已破两帧，木盾另有受损帧。
+inline constexpr const char* BUCKLER_CRACKED = "monster/buckler-cracked";
 inline std::string monster(MonsterType type, bool shielded = false)
 {
     std::string name = "monster/";

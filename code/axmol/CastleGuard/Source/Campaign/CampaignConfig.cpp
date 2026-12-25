@@ -12,7 +12,7 @@ namespace
 {
 constexpr std::array<std::string_view, static_cast<size_t>(MonsterType::Count)> MONSTER_IDS = {{
     "normal", "fast", "ranged", "shield", "bomber", "flyer", "healer",
-    "splitter", "rager", "ghost", "summoner", "aegis", "boss",
+    "splitter", "rager", "ghost", "summoner", "aegis", "boss", "buckler",
 }};
 
 bool validSpawnSide(const std::string& value)
@@ -79,15 +79,6 @@ int LevelConfig::configuredEnemyCount() const
         }
     }
     return result;
-}
-
-bool LevelConfig::hasEliteAffix(EliteAffix affix) const
-{
-    for (const auto& wave : waves)
-        for (const auto& group : wave.groups)
-            if (group.elite.active() && group.elite.affix == affix)
-                return true;
-    return false;
 }
 
 bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
@@ -180,7 +171,7 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
                 {
                     const std::string_view key(field->name.GetString(), field->name.GetStringLength());
                     if (key != "maxHp" && key != "speedMultiplier" && key != "bodyScale" &&
-                        key != "actionPower" && key != "actionInterval" &&
+                        key != "actionPower" && key != "actionInterval" && key != "attackRange" &&
                         key != "knockbackFactor" && key != "coinDrop")
                         return fail(error, "unsupported monster override field");
                 }
@@ -200,6 +191,7 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
                     !read("bodyScale", .25, 5, stats.bodyScale) ||
                     !read("actionPower", 0, 999, stats.actionPower) ||
                     !read("actionInterval", .05, 60, stats.actionInterval) ||
+                    !read("attackRange", 0, 2000, stats.attackRange) ||
                     !read("knockbackFactor", 0, 2, stats.knockbackFactor) ||
                     !read("coinDrop", 1, 100, stats.coinDrop))
                     return fail(error, "invalid monster override value");
@@ -340,16 +332,14 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
                 {
                     return fail(error, "row formation must fit within the available lanes");
                 }
-                bool containsBoss = group.type == MonsterType::Boss;
-                for (const auto type : group.types) containsBoss = containsBoss || type == MonsterType::Boss;
+                bool containsBoss = isBossMonster(group.type);
+                for (const auto type : group.types) containsBoss = containsBoss || isBossMonster(type);
                 if (!parseEliteSpec(groupValue, group.count, containsBoss, group.elite, error)) return false;
                 wave.groups.push_back(std::move(group));
             }
             level.waves.push_back(std::move(wave));
         }
-        if (!parseBattleRule(levelValue, level.rule, error) ||
-            !parseChallenge(levelValue, level.hasEliteAffix(EliteAffix::Command), level.challenge, error))
-            return false;
+        if (!parseBattleRule(levelValue, level.rule, error)) return false;
         parsedLevels.push_back(std::move(level));
     }
 

@@ -160,12 +160,17 @@ def direct_gold(level, monsters, modifiers=None):
 
 def enemy_work(kind, level, monsters, world_multiplier, player, stage, scale=1.0):
     health = monster_stats(kind, level, monsters, world_multiplier)["maxHp"] * scale
+    # 魔法第一击既破封也伤及本体，剩余血量可以补箭。
+    seal_time = 0
     if kind == "shield":
-        return math.ceil(health / max(1, player.fireball["damage"])) * player.fireball["cooldown"]
+        health = max(0, health - player.fireball["damage"])
+        seal_time = player.fireball["cooldown"]
     hits = math.ceil(health / player.arrow - 1e-7)
+    if kind == "buckler":
+        hits += monsters[kind]["guardHits"]
     if kind == "aegis":
         hits += 1
-    return hits * player.interval / HIT_FRACTION
+    return seal_time + hits * player.interval / HIT_FRACTION
 
 
 def estimate_wave(level, spawns, monsters, world_multiplier, player, stage, modifiers=None):

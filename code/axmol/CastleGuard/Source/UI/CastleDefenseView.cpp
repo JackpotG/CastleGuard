@@ -33,14 +33,15 @@ bool isRuneTower(Kind kind)
 }
 }  // namespace
 
-void CastleDefenseView::init(Node* battleRoot, WallFacilityView* facilities)
+void CastleDefenseView::init(Node* battleRoot, Node* projectiles, WallFacilityView* facilities)
 {
     // 岩浆画在战场角色之后；魔法塔随城墙设施留在城墙所在的层。
     _facilities = facilities;
     _lava = LavaView::create();
     battleRoot->addChild(_lava, 1);
     _bolts = Node::create();
-    battleRoot->addChild(_bolts, 4);
+    projectiles->addChild(_bolts, 1);
+    placeDressing();
 }
 
 void CastleDefenseView::layout(const Rect& field, const Vec2& wall)
@@ -58,8 +59,14 @@ SpellPoint CastleDefenseView::towerMuzzle(int index) const
     return {core.x, core.y};
 }
 
-void CastleDefenseView::setFacilities(int towers, float lavaWidth)
+void CastleDefenseView::setFacilities(int towers, float lavaWidth, bool hasMachine)
 {
+    const bool equipped = hasMachine || towers > 0;
+    if (_equipped != equipped)
+    {
+        _equipped = equipped;
+        placeDressing();
+    }
     towers = std::clamp(towers, 0, 2);
     if (towers == _towerCount && lavaWidth == _lavaWidth) return;
     _towerCount = towers;
@@ -77,8 +84,22 @@ void CastleDefenseView::previewLava(float width)
 void CastleDefenseView::showGameFacilities()
 {
     _lavaPreview = -1.0f;
+    placeDressing();
     placeTowers();
     placeLava();
+}
+
+void CastleDefenseView::placeDressing()
+{
+    if (!_equipped)
+    {
+        for (const auto& ornament : wall_facility::defaultDressing())
+            _facilities->place(ornament.slot, ornament.kind);
+        return;
+    }
+    // 工匠进驻后步道换上弩炮、油锅，塔台仍按实际解锁数量单独布置。
+    for (const auto& ornament : wall_facility::showcase())
+        if (!isRuneTower(ornament.kind)) _facilities->place(ornament.slot, ornament.kind);
 }
 
 void CastleDefenseView::placeTowers()

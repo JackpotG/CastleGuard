@@ -14,7 +14,7 @@ class IconView;
 class WallFacilityView : public ax::Node
 {
 public:
-    static WallFacilityView* create();
+    static WallFacilityView* create(bool illustrated = false);
 
     // 告诉视图墙在哪里；已经放下的设施随之重新摆放。
     void layout(const ax::Rect& viewport, float wallTop);
@@ -33,6 +33,9 @@ private:
         wall_facility::Kind kind = wall_facility::Kind::None;
         IconView* icon = nullptr;
         FlameView* flame = nullptr;
+        ax::Node* plate = nullptr;
+        ax::Sprite* art = nullptr;
+        ax::Sprite* fire = nullptr;
     };
 
     bool init() override;
@@ -42,4 +45,6 @@ private:
     ax::Rect _viewport;
     float _wallTop = 0.0f;
     bool _laidOut = false;
+    bool _illustrated = false;
+    void refreshIllustration(wall_facility::Slot slot, Mount& mount);
 };

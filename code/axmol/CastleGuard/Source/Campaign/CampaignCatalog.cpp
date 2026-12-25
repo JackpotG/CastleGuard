@@ -29,6 +29,12 @@ bool CampaignCatalog::load()
         AXLOGW("[Campaign] config invalid, using fallback: {}", error);
     }
 
+    if (!_endless.loadFromJson(FileUtils::getInstance()->getStringFromFile("config/endless-waves.json"), &error))
+    {
+        _endless.useFallback();
+        AXLOGW("[Wave][GameModes][Endless] invalid template, using fallback: {}", error);
+    }
+
     for (size_t i = 0; i < _campaign.levels().size(); ++i)
     {
         const auto& level = _campaign.levels()[i];

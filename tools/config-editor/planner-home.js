@@ -24,7 +24,7 @@ const PlannerHome = (() => {
         ${card('chapters', 1, '章节配置', '安排章节与关卡顺序，组织每五关的设计节奏。', chapters, '个章节', ['稳定关卡 ID', '章节编排'], dirty.levels)}
         ${card('levels', 2, '关卡配置', '编排怪物与进攻队列，预览每一波战斗。', levels, '个关卡配置', ['出怪编排', '战场预览'], dirty.levels)}
         ${card('tree', 3, '技能树配置', '连接解锁条件，搭建武器、法术与城防的成长路线。', nodes, '个成长节点', ['多前置条件', '升级效果'], dirty.tree)}
-        ${card('balance', 4, '基础数值', '统一调整怪物属性，让每一次成长都有合适的分量。', monsters, '种怪物类型', ['怪物外形', '成长初始值', '词缀与规则'], dirty.monsters || dirty.tree || dirty.modifiers)}
+        ${card('balance', 4, '基础数值', '统一调整怪物属性，让每一次成长都有合适的分量。', monsters, '种怪物类型', ['怪物外形', '成长初始值', '词缀与规则', '守誓钟楼'], dirty.monsters || dirty.tree || dirty.modifiers || dirty.oath)}
       </div>
       <div class="planner-section-head shortcut-heading"><h2>成长体系快捷入口</h2><span>直接打开对应设施的技能树</span></div>
       <div class="shortcut-grid">

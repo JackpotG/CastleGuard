@@ -1,3 +1,4 @@
+#include "Progression/PurchaseCost.h"
 #include "Progression/ProgressionTypes.h"
 
 #include <algorithm>
@@ -17,10 +18,7 @@ bool UpgradeDefinition::canUpgrade(int level) const
 int UpgradeDefinition::costAtLevel(int level) const
 {
     if (costs.empty() || !canUpgrade(level)) return 0;
-    if (level < configuredLevels()) return costs[level];
-    const int64_t steps = static_cast<int64_t>(level) - configuredLevels() + 1;
-    return static_cast<int>(std::min<int64_t>(std::numeric_limits<int>::max(),
-        costs.back() + steps * costIncrement));
+    return purchaseCost(costs, costIncrement, level);
 }
 
 float UpgradeDefinition::effectValueAtLevel(const UpgradeEffect& effect, int level) const

@@ -70,7 +70,7 @@ float CastleDefenseModel::movementMultiplier(const DefenseTarget& target) const
         target.distanceToWall <= _stats.lavaWidth ? 1 - std::clamp(_stats.lavaSlow, 0.0f, .95f) : 1;
 }
 
-std::vector<DefenseHit> CastleDefenseModel::advance(float delta, const std::vector<DefenseTarget>& targets)
+std::vector<DefenseHit> CastleDefenseModel::advance(float delta, const std::vector<DefenseTarget>& targets, int busyTowers)
 {
     std::vector<DefenseHit> hits;
     if (!std::isfinite(delta) || delta <= 0) return hits;
@@ -130,14 +130,15 @@ std::vector<DefenseHit> CastleDefenseModel::advance(float delta, const std::vect
     {
         auto& cooldown = _cooldowns[tower];
         cooldown = std::max(0.0f, cooldown - delta);
-        if (cooldown > 0 || _bolts.size() >= MAX_BOLTS) continue;
+        if (tower < busyTowers || cooldown > 0 || _bolts.size() >= MAX_BOLTS) continue;
 
         const DefenseTarget* nearest = nullptr;
         for (const auto& candidate : targets)
         {
             if (!candidate.id || claimed.count(candidate.id)) continue;
-            if (!nearest || candidate.distanceToWall < nearest->distanceToWall ||
-                (candidate.distanceToWall == nearest->distanceToWall && candidate.id < nearest->id))
+            if (!nearest || candidate.priority > nearest->priority ||
+                (candidate.priority == nearest->priority && (candidate.distanceToWall < nearest->distanceToWall ||
+                 (candidate.distanceToWall == nearest->distanceToWall && candidate.id < nearest->id))))
                 nearest = &candidate;
         }
         if (!nearest) continue;
@@ -161,7 +162,7 @@ std::vector<DefenseHit> CastleDefenseModel::advance(float delta, const std::vect
         remainder += std::max(0.0f, _stats.lavaDamage) * delta;
         const int damage = static_cast<int>(std::min(99999.0f, std::floor(remainder)));
         remainder -= damage;
-        if (damage > 0) hits.push_back({target.id, damage});
+        if (damage > 0) hits.push_back({target.id, damage, DamageKind::Lava});
     }
     for (auto it = _lavaRemainders.begin(); it != _lavaRemainders.end();)
         if (!present.count(it->first)) it = _lavaRemainders.erase(it); else ++it;

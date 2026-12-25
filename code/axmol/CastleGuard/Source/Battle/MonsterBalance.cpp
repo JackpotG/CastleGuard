@@ -32,6 +32,25 @@ bool readInt(const rapidjson::Value& object, const char* key, int minimum, int m
 }
 }  // namespace
 
+MonsterReach MonsterReach::resolve(const MonsterParameters& p, float fieldDepth, float random01, bool airborne)
+{
+    const float ratio = p.stopRatioMin + (p.stopRatioMax - p.stopRatioMin) * std::clamp(random01, 0.f, 1.f);
+    const float preferred = std::max(0.f, fieldDepth) * ratio;
+    // 旧远程表用驻足线，旧游荡单位不受驻足线限制。近战旧表按脚底接触城墙处理。
+    const float range = p.attackRange.value_or(airborne ? 2000.f : preferred);
+    return {range, p.stopRatioMax > 0 ? std::min(preferred, range) : range};
+}
+
+float MonsterReach::travel(float distance) const
+{
+    return std::max(0.f, distance - stop);
+}
+
+bool MonsterReach::permits(float distance) const
+{
+    return distance <= limit + .001f;  // 斜向推进归一化后的浮点误差
+}
+
 bool MonsterBalance::loadFromJson(const std::string& json, std::string* error)
 {
     rapidjson::Document document;
@@ -69,6 +88,20 @@ bool MonsterBalance::loadFromJson(const std::string& json, std::string* error)
             !readFloat(value, "knockbackFactor", 0.0f, 2.0f, parameters.knockbackFactor) ||
             !readInt(value, "coinDrop", 1, 100, parameters.coinDrop))
             return fail(error, "invalid monster attributes: " + id);
+        if (static_cast<MonsterType>(i) == MonsterType::Buckler)
+        {
+            if (!readInt(value, "guardHits", 1, 20, parameters.guardHits))
+                return fail(error, "buckler.guardHits must be an integer in [1,20]");
+        }
+        else if (value.HasMember("guardHits"))
+            return fail(error, "only a buckler may have guardHits");
+        if (value.HasMember("attackRange"))
+        {
+            float range = 0;
+            if (!readFloat(value, "attackRange", 0, 2000, range))
+                return fail(error, "invalid monster attackRange: " + id);
+            parameters.attackRange = range;
+        }
         if (value.HasMember("campaignMaxHp"))
         {
             float campaignHp = 0;
@@ -121,7 +154,9 @@ const MonsterParameters& MonsterBalance::parameters(MonsterType type) const
 
 void MonsterBalance::setParameters(MonsterType type, const MonsterParameters& value)
 {
-    _parameters[indexOf(type)] = sanitize(value);
+    auto& attributes = _parameters[indexOf(type)];
+    attributes = sanitize(value);
+    attributes.guardHits = type == MonsterType::Buckler ? std::clamp(value.guardHits, 1, 20) : 0;
 }
 
 MonsterParameters MonsterBalance::parametersForLevel(MonsterType type, const LevelConfig* level,
@@ -139,6 +174,7 @@ MonsterParameters MonsterBalance::parametersForLevel(MonsterType type, const Lev
     result.bodyScale = stats.bodyScale.value_or(result.bodyScale);
     result.actionPower = stats.actionPower.value_or(result.actionPower);
     result.actionInterval = stats.actionInterval.value_or(result.actionInterval);
+    if (stats.attackRange) result.attackRange = stats.attackRange;
     result.knockbackFactor = stats.knockbackFactor.value_or(result.knockbackFactor);
     result.coinDrop = stats.coinDrop.value_or(result.coinDrop);
     return result;
@@ -195,6 +231,7 @@ MonsterParameters MonsterBalance::sanitize(const MonsterParameters& value)
     result.bodyScale         = std::clamp(result.bodyScale, 0.25f, 5.0f);
     result.actionPower       = std::clamp(result.actionPower, 0, 999);
     result.actionInterval    = std::clamp(result.actionInterval, 0.05f, 60.0f);
+    if (result.attackRange) result.attackRange = std::clamp(*result.attackRange, 0.f, 2000.f);
     result.stopRatioMin      = std::clamp(result.stopRatioMin, 0.0f, 0.95f);
     result.stopRatioMax      = std::clamp(result.stopRatioMax, result.stopRatioMin, 0.95f);
     result.knockbackFactor   = std::clamp(result.knockbackFactor, 0.0f, 2.0f);

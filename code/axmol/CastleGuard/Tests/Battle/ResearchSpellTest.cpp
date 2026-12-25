@@ -200,6 +200,7 @@ TEST_SUITE("OriginalResearchBattle")
         CHECK(model.advance(.1f, {inside,outside,flying}).empty());
         const auto hits=model.advance(.1f, {inside,outside,flying});
         REQUIRE_EQ(hits.size(),1); CHECK_EQ(hits[0].damage,1); CHECK_EQ(hits[0].id,1);
+        CHECK(hits[0].kind == DamageKind::Lava);
         model.reset({}, {}, {});
         CHECK(model.advance(10,{inside}).empty());
     }

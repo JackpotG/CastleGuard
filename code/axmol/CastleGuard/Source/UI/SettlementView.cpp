@@ -1,6 +1,7 @@
 #include "UI/SettlementView.h"
 
-#include "UI/PanelArt.h"
+#include "UI/KingdomPanel.h"
+#include "UI/KingdomArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 
@@ -36,65 +37,27 @@ void SettlementView::init(Scene* scene)
     constexpr const char* captions[] = {"击杀", "金币", "水晶"};
     for (size_t i = 0; i < _values.size(); ++i)
     {
-        _captions[i] = Label::createWithSystemFont(captions[i], "Arial", 24);
-        _captions[i]->setTextColor(Color4B(205, 215, 230, 255));
-        _layer->addChild(_captions[i], 3);
-        _values[i] = Label::createWithSystemFont("", "Arial", 32);
-        _values[i]->setTextColor(Color4B(250, 248, 232, 255));
-        _layer->addChild(_values[i], 3);
+        _captions[i] = KingdomArt::label(_layer, captions[i], 0, 0, 22, KingdomPanel::pale, 3);
+        _values[i] = KingdomArt::label(_layer, "", 0, 0, 31, KingdomPanel::ivory, 3);
     }
 
-    _title = Label::createWithSystemFont("", "Arial", 48);
-    _layer->addChild(_title, 2);
-    _rewards = Label::createWithSystemFont("", "Arial", 30);
+    _title = KingdomArt::label(_layer, "", 0, 0, 34);
+    _rewards = KingdomArt::label(_layer, "", 0, 0, 25);
     _rewards->setAlignment(TextHAlignment::CENTER);
-    _layer->addChild(_rewards, 2);
-    _totals = Label::createWithSystemFont("", "Arial", 25);
-    _totals->setTextColor(Color4B(205, 215, 230, 255));
-    _layer->addChild(_totals, 2);
-    _challenge = Label::createWithSystemFont("", "Arial", 24);
-    _layer->addChild(_challenge, 2);
+    _totals = KingdomArt::label(_layer, "", 0, 0, 22, KingdomPanel::pale);
 
-    _restartButton = Node::create();
-    auto restartBg = PanelArt::create();
-    restartBg->fill(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                             Color4F(0.18f, 0.58f, 0.36f, 1.0f));
-    restartBg->border(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                        Color4F(0.75f, 1.0f, 0.84f, 1.0f), 3.0f);
-    restartBg->stamp(panel_art::RESTART, Vec2(30.0f, 34.0f));
-    _restartButton->addChild(restartBg);
-    _restartLabel = Label::createWithSystemFont("再来一局", "Arial", 30);
-    _restartLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
-    _restartButton->addChild(_restartLabel, 1);
-    _layer->addChild(_restartButton, 2);
-
-
-    _nextButton = Node::create();
-    auto nextBg = PanelArt::create();
-    nextBg->fill(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                          Color4F(0.18f, 0.48f, 0.55f, 1.0f));
-    nextBg->border(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                     Color4F(0.64f, 0.91f, 0.94f, 1.0f), 3.0f);
-    nextBg->stamp(panel_art::NEXT, Vec2(32.0f, 34.0f));
-    _nextButton->addChild(nextBg);
-    _nextLabel = Label::createWithSystemFont("下一关", "Arial", 26);
-    _nextLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
-    _nextButton->addChild(_nextLabel, 1);
-    _layer->addChild(_nextButton, 2);
-
-    _homeButton = Node::create();
-    auto modeBg = PanelArt::create();
-    modeBg->fill(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                          Color4F(0.40f, 0.30f, 0.58f, 1.0f));
-    modeBg->border(Vec2::ZERO, Vec2(SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H),
-                     Color4F(0.88f, 0.82f, 1.0f, 1.0f), 3.0f);
-    modeBg->stamp(panel_art::HOME, Vec2(32.0f, 34.0f));
-    _homeButton->addChild(modeBg);
-    _homeLabel = Label::createWithSystemFont("王城", "Arial", 28);
-    _homeLabel->setPosition(Vec2(108.0f, SETTLEMENT_BUTTON_H * 0.5f));
-    _homeButton->addChild(_homeLabel, 1);
-    _layer->addChild(_homeButton, 2);
-
+    using Style = KingdomPanel::Button;
+    const auto makeButton = [&](Node*& node, Label*& label, const char* name, const char* icon, Style role) {
+        auto* art = PanelArt::create();
+        node = art;
+        _layer->addChild(node, 2);
+        KingdomPanel::button(art, {0, 0, SETTLEMENT_BUTTON_W, SETTLEMENT_BUTTON_H}, role);
+        art->stamp(icon, {42, 34}, Color4F(KingdomPanel::gold));
+        label = KingdomArt::label(node, name, 100, 34, 23);
+    };
+    makeButton(_restartButton, _restartLabel, "再来一局", panel_art::RESTART, Style::Secondary);
+    makeButton(_nextButton, _nextLabel, "下一关", panel_art::NEXT, Style::Primary);
+    makeButton(_homeButton, _homeLabel, "王城", panel_art::HOME, Style::Secondary);
 }
 
 void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
@@ -105,24 +68,28 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     const float panelW = std::min(campaign ? 600.0f : 560.0f,
                                   visibleSize.width * 0.90f);
     const bool showLoot = campaign && !_totals->getString().empty();
-    const bool showChallenge = campaign && _challenge->isVisible();  // 多一行挑战结果，面板相应加高
-    const float panelH = std::min(campaign ? (showChallenge ? 450.0f : showLoot ? 415.0f : 360.0f) : 520.0f,
+    const float panelH = std::min(campaign ? (showLoot ? 480.0f : 424.0f) : 520.0f,
                                   visibleSize.height * 0.76f);
     const Vec2 center(origin.x + visibleSize.width * 0.5f, origin.y + visibleSize.height * 0.5f);
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
 
     _backdrop->clear();
-    _backdrop->fill(origin, Vec2(right, top), Color4F(0.02f, 0.03f, 0.05f, 0.78f));
+    _backdrop->fill(origin, Vec2(right, top), KingdomPanel::shade);
     _panel->clear();
-    _panel->fill(panelMin, panelMax, Color4F(0.10f, 0.12f, 0.17f, 0.98f));
-    _panel->border(panelMin, panelMax, Color4F(0.68f, 0.74f, 0.84f, 1.0f), 3.0f);
-
-    _title->setPosition(Vec2(center.x, center.y + panelH * 0.34f));
+    KingdomPanel::frame(_panel, Rect(panelMin, {panelW, panelH}));
+    _title->setPosition(center.x, panelMax.y - 39);
+    KingdomArt::fit(_title, _title->getString(), panelW * .37f);
+    KingdomPanel::divider(_panel, {center.x, panelMax.y - 86}, panelW * .78f);
+    if (!campaign)
+    {
+        KingdomPanel::crest(_panel, {center.x, panelMax.y - 164}, .76f);
+        KingdomArt::fit(_rewards, _rewards->getString(), panelW - 68);
+    }
+    KingdomArt::fit(_totals, _totals->getString(), panelW - 72);
     _rewards->setVisible(!campaign);
-    _rewards->setPosition(Vec2(center.x, center.y + panelH * 0.10f));
-    _totals->setPosition(Vec2(center.x, center.y - panelH * (campaign ? 0.20f : 0.18f)));
-    _challenge->setPosition(Vec2(center.x, center.y + panelH * 0.25f));
+    _rewards->setPosition(Vec2(center.x, center.y - 11));
+    _totals->setPosition(Vec2(center.x, panelMin.y + 131));
     for (size_t i = 0; i < _values.size(); ++i)
     {
         _icons[i]->setVisible(campaign);
@@ -132,7 +99,7 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
 
     if (campaign)
     {
-        const float iconY = center.y + panelH * 0.145f;
+        const float iconY = panelMax.y - 164;
         const float spacing = std::min(165.0f, panelW * 0.28f);
         const Vec2 target(center.x - spacing, iconY);
         const Vec2 coin(center.x, iconY);
@@ -140,7 +107,10 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
         const Vec2 iconPositions[] = {target, coin, crystal};
         for (size_t i = 0; i < _values.size(); ++i)
         {
-            _icons[i]->setPosition(iconPositions[i]);
+            const auto pos = iconPositions[i];
+            KingdomPanel::inset(_panel, {pos.x - spacing * .46f, pos.y - 119, spacing * .92f, 176});
+            _icons[i]->setPosition(pos);
+            KingdomArt::fit(_values[i], _values[i]->getString(), spacing - 29.f);
             _captions[i]->setPosition(iconPositions[i] + Vec2(0.0f, -47.0f));
             _values[i]->setPosition(iconPositions[i] + Vec2(0.0f, -83.0f));
         }
@@ -171,13 +141,13 @@ void SettlementView::present(const Presentation& presentation)
         _mode == Mode::Core ? (presentation.victory ? "核心玩法验证完成" : "核心玩法验证失败")
         : _mode == Mode::Endless ? "无尽守城结束"
         : presentation.victory ? "守城成功" : "城墙失守");
-    _title->setTextColor(presentation.victory ? Color4B(120, 245, 160, 255) : Color4B(255, 125, 105, 255));
+    _title->setTextColor(presentation.victory ? KingdomPanel::gold : Color4B(255, 164, 129, 255));
     if (_mode == Mode::Core)
     {
         _rewards->setString(
-            StringUtils::format("本局击杀  %d\n练习局：不结算金币、水晶或关卡进度", presentation.result.kills));
+            StringUtils::format("本局击杀  %d\n练习局不结算金币、水晶或关卡进度", presentation.result.kills));
         _totals->setString(
-            StringUtils::format("永久数据未改变：金币 %d    水晶 %d", presentation.totalCoins,
+            StringUtils::format("现有金币 %d    水晶 %d", presentation.totalCoins,
                                 presentation.totalCrystals));
     }
     else if (_mode == Mode::Endless)
@@ -186,7 +156,7 @@ void SettlementView::present(const Presentation& presentation)
             StringUtils::format("守住 %d 波    击杀 %d\n金币 +%d", presentation.completedWaves,
                                 presentation.result.kills, presentation.result.coinsEarned));
         _totals->setString(
-            StringUtils::format("持有：金币 %d    水晶 %d", presentation.totalCoins,
+            StringUtils::format("现有金币 %d    水晶 %d", presentation.totalCoins,
                                 presentation.totalCrystals));
     }
     else
@@ -198,15 +168,7 @@ void SettlementView::present(const Presentation& presentation)
         _totals->setString(presentation.rewardName.empty()
                                          ? "" : "已领取  " + presentation.rewardName);
     }
-    const bool showChallenge = _mode == Mode::Campaign && !presentation.challengeText.empty();
-    _challenge->setVisible(showChallenge);
-    if (showChallenge)
-    {
-        _challenge->setString((presentation.challengeMet ? "挑战达成 · " : "挑战未达成 · ") + presentation.challengeText);
-        _challenge->setTextColor(presentation.challengeMet ? Color4B(130, 235, 170, 255)
-                                                           : Color4B(190, 196, 206, 255));
-    }
-    _restartLabel->setString(restartText());
+    KingdomArt::fit(_restartLabel, restartText(), 88);
     const bool campaign = _mode == Mode::Campaign;
     _homeButton->setVisible(_mode != Mode::Core);
     _nextButton->setVisible(campaign && presentation.victory && presentation.hasNextStage);

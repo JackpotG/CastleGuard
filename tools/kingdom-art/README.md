@@ -1,0 +1,32 @@
+# 王城与圣弓分层原稿
+
+`artwork.cjs` 以宽 720 的设计坐标绘制城防、王城、手记和战场。坐标从左上角向下递增。地面、住宅、城门、钟楼、圣弓、机架、光翼和光效可以分别出图。文字、资源、玩家指令和动画时序由游戏控制。怪物立绘和动作部件由游戏内 `Battle/MonsterArt.cpp`、`Battle/MonsterActionArt.cpp` 出图，魔封的光流和浮动咒印随本目录的图层生成。
+
+## 复现与核对
+
+使用 Node.js 和 `package.json` 指定的依赖。首次在本目录运行 `npm install`，随后按需执行下列命令。
+
+| 命令 | 用途 |
+|---|---|
+| `npm run check` | 在内存中重绘并与现有 PNG、图层索引、王城布局和三份射击音频逐字节比较，不写入游戏目录 |
+| `npm run build` | 生成 `code/axmol/CastleGuard/Content/kingdom` 下的 14 个图页、`layers.json`、`district.json` 和 `Content/audio` 下的三份射击音频 |
+
+`court-art.cjs` 复用王城画笔，绘制书阁、关卡匾、金色光球、指引与弹窗。图页 `court.png` 与 `light.png` 将大小悬殊的图层穿插排列。14 个图页共 170 层。
+
+- `gate-foot.cjs` 绘制城内墙脚、门槛、车道、灌木和投影。原点在城墙内沿，向上压住立面，向下接王城道路。活动闸门和车队画在其上。
+- `shot-art.cjs` 复用圣弓原画，拆分三对光羽、三帧空弦回振，绘制弦光、离弦光弧、箭尾和命中碎光。整翼 `wings` 原稿与九张拉弦帧均保留。城内墙脚与射击演出合用新增的 `light.png`。
+- `divine-shot.cjs` 用同一组气浪、低音和合声分别生成 `divine-shot.wav` 与 `divine-salvo.wav`。两份都是 32000 Hz 单声道 16 位 PCM。保留 `shot-sound.cjs` 及其生成的早期弦响 `bow-release.wav`，供单独调用。
+- `city-architecture.cjs` 画屋顶、进深、背光面和窗灯，`city-grove.cjs` 画树干、树冠与灌木。`district-art.cjs` 共用原有街道、河渠与广场，生成 `town-ground`、`district`、`town-vigil` 和布局。老版 `town`、`night` 与独立建筑仍可创建。
+- `district.json` 的 `pieces` 按脚底纵坐标从小到大排列。每项为 `[图层名, 脚底横坐标, 脚底纵坐标, 比例]`。夜景用相同顺序遮住后排窗光，`windows` 记录每户祈愿光点的位置。移房或移树时改 `district-art.cjs` 的摆放数据或它复用的原始坐标，再一起导出。
+
+撤下场景图标时保留画稿和索引。书本、太阳、月亮仍分别可由 `diary`、`sun`、`moon` 创建。导出前会比较已有索引，发现缺失图层时在写出图页前报出名称。
+
+重绘使用固定种子。改稿后请一起保留原稿、图页和索引。变更分组或移除图层时另查旧图页是否仍有引用，导出器不会主动删除文件。跨平台的字体光栅化和图像编码依赖可能导致字节差异，先确认依赖版本并查看实际出图。
+
+## 对齐原则
+
+- 单个图层保存为 `[图页, 左, 上, 宽, 高, 原点X, 原点Y, 密度]`。坐标和尺寸按图页像素记录。透明边缘在排版时被裁掉，原点可以落在裁剪矩形之外。
+- `Source/UI/KingdomArt.cpp` 还原锚点和缩放。替换色调、装饰或轮廓时保留对应的原点。切勿按裁剪后的图片中心重新定位。
+- 城墙上沿和弓心见 `Source/Scene/KingdomLayout.h`。弓身与光翼同向，舱门和底座固定。攻击起点见 `Source/Battle/BowPose.h` 和 `Source/Battle/ArrowAim.h`，改动后需复测满弦、侧射、接管和贴墙敌人。
+- `physicalBow` 中的弓梢、箭尾、拉距要与 `Battle/BowPose.h` 一致。每对光羽的原点距弓心 16 个设计单位，尾光的原点是箭尖，命中碎光沿本帧箭的实际飞行方向旋转。
+- 城墙边界与操作区测试见 `Tests/UI/KingdomLayoutTest.cpp`，实机对照见[守誓钟楼的实现记录](../../docs/24-守誓钟楼与神迹系统讨论稿.md#11-城门关牌与钟楼传令2026-12-25)。

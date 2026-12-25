@@ -1,0 +1,28 @@
+#include "Battle/MonsterGuard.h"
+#include <algorithm>
+
+void MonsterGuard::reset(MonsterType type, int guardHits)
+{
+    _kind = kindOf(type);
+    _initial = _remaining = _kind == Kind::Wood ? std::max(1, guardHits) : (_kind == Kind::Charm ? 1 : 0);
+}
+
+MonsterGuard::Impact MonsterGuard::intercept(DamageKind damage, bool dispel)
+{
+    const auto before = _kind;
+    switch (before)
+    {
+    case Kind::None: return {};
+    case Kind::Seal:
+        // 物理来袭没有次数上限。伤害法术或带驱散的神迹解除魔封，本次同时伤及本体。
+        if (damage != DamageKind::Magic && !dispel) return {before, true, false};
+        break;
+    case Kind::Wood:
+        if (damage != DamageKind::Attack) return {};  // 举盾只抵挡普通射击，持续灼伤不会一瞬耗光次数。
+        if (--_remaining > 0) return {before, true, false};
+        break;
+    case Kind::Charm: _remaining = 0; break;
+    }
+    _kind = Kind::None;
+    return {before, before != Kind::Seal, true};
+}

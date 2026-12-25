@@ -49,7 +49,7 @@ TEST_SUITE("CityArt")
 
     TEST_CASE("all building styles have a sprite frame")
     {
-        for (const Kind kind : {Kind::Workshop, Kind::Cottage, Kind::TownShop, Kind::Armory, Kind::Academy, Kind::Wallworks})
+        for (const Kind kind : {Kind::Workshop, Kind::OathTower, Kind::Cottage, Kind::TownShop, Kind::Armory, Kind::Academy, Kind::Wallworks})
         {
             REQUIRE(city_building_art::frameOf(kind) != nullptr);
             CHECK(IconSheet::find(city_building_art::frameOf(kind)) != nullptr);
@@ -79,19 +79,23 @@ TEST_SUITE("CityArt")
         {
             INFO(viewport.size.width << "x" << viewport.size.height);
             const auto workshop = city_layout::workshopBounds(viewport);
+            const auto tower = city_layout::oathTowerBounds(viewport);
+            CHECK(tower.getMinY() == doctest::Approx(workshop.getMinY()));
+            CHECK(tower.getMidX() + workshop.getMidX() == doctest::Approx(2*viewport.getMidX()));
             const auto cottage = city_layout::cottageBounds(viewport);
             const auto shop = city_layout::townShopBounds(viewport);
             const auto plotCenter = city_layout::futurePlotCenter(viewport);
             const auto plotHalf = city_layout::futurePlotHalfSize(viewport.size);
             const ax::Rect plot(plotCenter.x - plotHalf.width, plotCenter.y - plotHalf.height, plotHalf.width * 2,
                                 plotHalf.height * 2);
-            for (const auto& rect : {workshop, cottage, shop, plot})
+            for (const auto& rect : {workshop, tower, cottage, shop, plot})
             {
                 CHECK(rect.getMinX() >= viewport.getMinX());
                 CHECK(rect.getMaxX() <= viewport.getMaxX());
                 CHECK(rect.getMinY() >= viewport.getMinY());
                 CHECK(rect.getMaxY() <= viewport.getMaxY());
             }
+            for (const auto& other : {workshop, cottage, shop, plot}) CHECK(apart(tower, other));
             CHECK(apart(workshop, cottage));
             CHECK(apart(workshop, shop));
             CHECK(apart(workshop, plot));

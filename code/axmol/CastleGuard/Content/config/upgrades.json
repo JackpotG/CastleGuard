@@ -12,6 +12,7 @@
       "id": "arrow_damage",
       "name": "力量",
       "description": "提高每支箭的基础伤害",
+      "lore": "试弓那天，箭靶后头又砌了一堵墙。",
       "currency": "coins",
       "costs": [
         10,
@@ -450,6 +451,7 @@
       "id": "fire_rate",
       "name": "敏捷",
       "description": "提高敏捷面板点，缩短射击间隔",
+      "lore": "第一声弦响还没散，第三支箭已经走了。",
       "currency": "coins",
       "costs": [
         10,
@@ -575,6 +577,7 @@
       "id": "heavy_strike",
       "name": "强力射击",
       "description": "命中后将怪物向后击退",
+      "lore": "它又踩回了刚才那个脚印里。",
       "lockedDescription": "研习击退技巧，让箭矢命中时能够推开敌人",
       "currency": "coins",
       "costs": [
@@ -627,6 +630,7 @@
       "id": "poisoned_arrow",
       "name": "毒箭",
       "description": "命中后暂时降低怪物的攻击速度",
+      "lore": "箭只擦破了皮。那柄斧子却沉了十倍。",
       "currency": "coins",
       "costs": [
         10,
@@ -682,6 +686,7 @@
       "id": "precision",
       "name": "致命一击",
       "description": "概率造成双倍箭矢伤害",
+      "lore": "他等了一整夜，只等头盔偏了半寸。",
       "currency": "coins",
       "costs": [
         10,
@@ -745,6 +750,7 @@
       "id": "multi_shot",
       "name": "多重箭",
       "description": "增加齐射箭数，每支箭使用独立伤害倍率",
+      "lore": "我只松了一次弦，林子里惊起了三群鸟。",
       "lockedDescription": "研习齐射技巧，解锁一次发射多支箭矢的能力",
       "currency": "coins",
       "costs": [
@@ -880,6 +886,7 @@
       "id": "senior_hunter",
       "name": "老练猎手",
       "description": "增加战斗结算时获得的经验",
+      "lore": "老猎手却指了指那片没飞出鸟的林子。",
       "currency": "coins",
       "costs": [
         10,
@@ -935,6 +942,7 @@
       "id": "mana_research",
       "name": "法力研究",
       "description": "提高每局法力容量",
+      "lore": "泉水只盛满一杯，杯底却映着整片天。",
       "currency": "crystals",
       "costs": [
         5,
@@ -1023,6 +1031,7 @@
       "id": "fireball",
       "name": "火球",
       "description": "火球爆炸并使目标燃烧",
+      "lore": "学徒借走一盏灯，傍晚还来一轮落日。",
       "currency": "crystals",
       "costs": [
         3,
@@ -1172,6 +1181,7 @@
       "id": "glacial_spike",
       "name": "冰刺",
       "description": "冻结范围内的敌人",
+      "lore": "脚步声齐齐断了。冰层里还悬着半片叶子。",
       "currency": "crystals",
       "costs": [
         3,
@@ -1321,6 +1331,7 @@
       "id": "lightning_strike",
       "name": "闪电击",
       "description": "伤害并降低敌人的移动和攻击速度",
+      "lore": "雷声赶到时，举斧的手还悬在半空。",
       "currency": "crystals",
       "costs": [
         3,
@@ -1470,6 +1481,7 @@
       "id": "meteor",
       "name": "陨石",
       "description": "多次陨石爆炸并留下燃烧",
+      "lore": "观星人划掉一颗星。城外多了一个坑。",
       "currency": "crystals",
       "costs": [
         6,
@@ -1619,6 +1631,7 @@
       "id": "frost_nova",
       "name": "冰霜新星",
       "description": "更大范围的冻结冲击",
+      "lore": "一朵霜花开在脚边，眨眼就开到了林梢。",
       "currency": "crystals",
       "costs": [
         6,
@@ -1768,6 +1781,7 @@
       "id": "thunder_storm",
       "name": "雷暴",
       "description": "连续雷击并减缓行动",
+      "lore": "守钟人松开了绳。天上还在一声声地敲。",
       "currency": "crystals",
       "costs": [
         6,
@@ -1917,6 +1931,7 @@
       "id": "armageddon",
       "name": "末日审判",
       "description": "覆盖全场的多次火焰冲击",
+      "lore": "城门没开，守门人的影子却投进了城里。",
       "currency": "crystals",
       "costs": [
         9,
@@ -2318,6 +2333,7 @@
       "id": "ice_age",
       "name": "冰河世纪",
       "description": "冻结全场敌人",
+      "lore": "那一夜，整条山谷都屏住了呼吸。",
       "currency": "crystals",
       "costs": [
         9,
@@ -2719,6 +2735,7 @@
       "id": "ragnarok",
       "name": "诸神黄昏",
       "description": "连续全场雷击并减缓行动",
+      "lore": "天亮了七次，东方还没泛白。",
       "currency": "crystals",
       "costs": [
         9,
@@ -3120,6 +3137,7 @@
       "id": "wall_health",
       "name": "城墙",
       "description": "提高城墙生命上限",
+      "lore": "拆下那块旧砖，背面刻着我祖父的姓。",
       "currency": "coins",
       "costs": [
         10,
@@ -3208,6 +3226,7 @@
       "id": "magic_tower",
       "name": "魔法塔",
       "description": "自动锁定不同敌人，发射单体魔法弹，并额外供给法力",
+      "lore": "西塔亮了一下，东塔便把目光移向别处。",
       "currency": "crystals",
       "costs": [
         10,
@@ -3254,6 +3273,7 @@
       "id": "lava_moat",
       "name": "熔岩护城河",
       "description": "建造并加宽熔岩，伤害经过的地面敌人",
+      "lore": "铁匠铺熄了炉，城外那条河还红着。",
       "currency": "crystals",
       "costs": [
         5,
@@ -3293,6 +3313,7 @@
       "id": "magic_power",
       "name": "魔法威力",
       "description": "提高魔法塔每发魔法弹的伤害",
+      "lore": "换过塔芯，试射的石头只扫回来半筐。",
       "currency": "coins",
       "costs": [
         10,
@@ -3524,6 +3545,7 @@
       "id": "splash",
       "name": "追迹",
       "description": "魔法弹失去目标后继续前飞。提高在飞行路线两侧搜寻新目标的宽度",
+      "lore": "猎物倒下了，那点蓝光又拐了个弯。",
       "currency": "coins",
       "costs": [
         10,
@@ -3597,6 +3619,7 @@
       "id": "burn",
       "name": "灼烧",
       "description": "提高熔岩区域的每秒伤害",
+      "lore": "铁靴还没拔出来，靴扣先化成了两滴火。",
       "currency": "coins",
       "costs": [
         10,
@@ -3828,6 +3851,7 @@
       "id": "entangling_lava",
       "name": "缠绕熔岩",
       "description": "降低熔岩区域内地面敌人的移动速度",
+      "lore": "它拔起一只脚，另一只却陷得更深了。",
       "currency": "coins",
       "costs": [
         10,
@@ -3903,6 +3927,7 @@
       "id": "fireball",
       "name": "火球",
       "description": "火球命中时爆炸，对附近的敌人造成伤害",
+      "lore": "城头落下一粒火，荒草亮到了路那头。",
       "lockedDescription": "解锁后可投掷火球，攻击一片区域内的敌人",
       "unlockCost": 0,
       "defaultUnlocked": false,
@@ -3915,6 +3940,7 @@
       "id": "freeze",
       "name": "冰冻",
       "description": "施放寒霜，暂时降低范围内敌人的移动速度",
+      "lore": "霜爬上靴面。这一步，它走了半天。",
       "lockedDescription": "解锁后可用寒霜减缓敌人的推进",
       "unlockCost": 0,
       "defaultUnlocked": false,
@@ -3932,6 +3958,7 @@
       "id": "arrow_rain",
       "name": "箭雨",
       "description": "在指定区域持续落箭，对范围内的敌人造成伤害",
+      "lore": "那天没下雨，屋檐下却站满了人。",
       "lockedDescription": "解锁后可召来箭雨，持续攻击一片区域",
       "unlockCost": 0,
       "defaultUnlocked": false,
@@ -3949,6 +3976,7 @@
       "id": "lightning",
       "name": "闪电",
       "description": "雷电直击中心目标，附近的敌人有概率被麻痹",
+      "lore": "先是一道白光，随后，满谷的铁甲一齐响。",
       "lockedDescription": "解锁后可召唤闪电，打击单个目标并控制附近敌人",
       "unlockCost": 5,
       "defaultUnlocked": false,
@@ -3962,5 +3990,11 @@
         }
       ]
     }
-  ]
+  ],
+  "runBuffLore": {
+    "multi_shot": "同一声弦响，两处箭痕。",
+    "rapid_fire": "守钟人敲一下，弓弦答三声。",
+    "critical": "它一抬头，喉甲就露了缝。",
+    "elemental_arrow": "箭已拔走，伤口还亮着。"
+  }
 }

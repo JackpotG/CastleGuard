@@ -7,7 +7,7 @@ const ModifierEditor = (() => {
     every: "每隔几只有一只从侧翼入场", regenScale: "魔力回复倍率", arrowSpeedScale: "箭矢速度倍率",
     perWave: "每波增援数量", monster: "增援怪物类型",
   };
-  const sectionTitles = {affixes: "精英词缀", rules: "战场规则", challenges: "挑战目标"};
+  const sectionTitles = {affixes: "精英词缀", rules: "战场规则"};
   const textLabels = {name: "名称", summary: "说明"};
 
   const isInteger = (value) => Number.isInteger(value);
@@ -15,12 +15,11 @@ const ModifierEditor = (() => {
     typeof value !== "number" || !Number.isFinite(value) || value < limit.min || value > limit.max || (limit.integer && !isInteger(value));
   const rangeText = (limit) => `须在 ${limit.min} 至 ${limit.max} 之间${limit.integer ? "的整数" : ""}`;
 
-  // Sidebar entries in display order: every affix, rule and challenge, then the one global value.
+  // Sidebar entries in display order: every affix and rule, then the one global value.
   function entries(info) {
     return [
       ...info.affixes.map((id) => ({section: "affixes", id})),
       ...info.rules.map((id) => ({section: "rules", id})),
-      ...Object.keys(info.challenges).map((id) => ({section: "challenges", id})),
       {section: "global", id: "eliteCoinBonus"},
     ];
   }
@@ -35,7 +34,7 @@ const ModifierEditor = (() => {
 
   // Document-wide check, mirroring modifier_schema.validate_modifiers; returns "" when fine.
   function validate(data, info, monsterIds) {
-    for (const [section, ids] of [["affixes", info.affixes], ["rules", info.rules], ["challenges", Object.keys(info.challenges)]]) {
+    for (const [section, ids] of [["affixes", info.affixes], ["rules", info.rules]]) {
       if (typeof data[section] !== "object" || !data[section]) return `缺少 ${section}`;
       for (const id of ids) {
         const entry = data[section][id];
@@ -96,23 +95,7 @@ const ModifierEditor = (() => {
 
   function levelError(level, info) {
     if ("rule" in level && !info.rules.includes(level.rule)) return "未知的战场规则";
-    if (!("challenge" in level)) return "";
-    const challenge = level.challenge;
-    const limit = info.challenges[challenge?.kind];
-    if (!limit) return "未知的挑战目标";
-    if (Object.keys(challenge).some((key) => key !== "kind" && key !== "target")) return "挑战目标含有不认识的字段";
-    const fixed = limit.min === limit.max;
-    if (!("target" in challenge) && !fixed) return "该挑战目标必须设置目标值";
-    const target = "target" in challenge ? challenge.target : limit.min;
-    if (!isInteger(target) || target < limit.min || target > limit.max)
-      return fixed ? "该挑战目标不需要目标值" : `挑战目标值须在 ${limit.min} 至 ${limit.max} 之间的整数`;
-    if (challenge.kind === "commandFirst" && !commandElites(level))
-      return "斩首号令需要本关至少有一组带号令词缀";
     return "";
-  }
-
-  function commandElites(level) {
-    return level.waves.some((wave) => wave.groups.some((group) => group.elite?.affix === "command"));
   }
 
   // Form edits. An empty affix removes the elite; the count is kept inside the group's size.
@@ -135,42 +118,18 @@ const ModifierEditor = (() => {
     if (rule) level.rule = rule; else delete level.rule;
   }
 
-  function setChallengeKind(level, kind, info) {
-    if (!kind) { delete level.challenge; return; }
-    const limit = info.challenges[kind];
-    if (limit.min === limit.max) { level.challenge = {kind}; return; }
-    const previous = level.challenge?.target;  // keep the designer's number when switching between targeted kinds
-    level.challenge = {kind, target: isInteger(previous) ? Math.min(Math.max(previous, limit.min), limit.max) : limit.min};
-  }
-
-  function setChallengeTarget(level, raw, info) {
-    const limit = info.challenges[level.challenge?.kind];
-    if (!limit || limit.min === limit.max) return "该挑战目标不需要目标值";
-    const value = String(raw).trim() === "" ? NaN : Number(raw);  // a cleared box is not 0
-    if (!isInteger(value) || value < limit.min || value > limit.max) return `目标值须在 ${limit.min} 至 ${limit.max} 之间的整数`;
-    level.challenge.target = value;
-    return "";
-  }
-
   const names = (data, section) => Object.fromEntries(Object.entries(data[section]).map(([id, entry]) => [id, entry.name]));
 
   function eliteLabel(group, data) {
     return group.elite ? `${data.affixes[group.elite.affix]?.name ?? group.elite.affix} ×${group.elite.count}` : "";
   }
 
-  // The level's rule and challenge in one line, as shown in the level list and preview.
+  // The level's battlefield rule name, as shown in the level list; empty when the level has none.
   function levelSummary(level, data) {
-    const parts = [];
-    if (level.rule) parts.push(data.rules[level.rule]?.name ?? level.rule);
-    if (level.challenge) {
-      const text = data.challenges[level.challenge.kind];
-      parts.push(text ? text.summary.replace("{target}", level.challenge.target ?? "") : level.challenge.kind);
-    }
-    return parts.join(" · ");
+    return level.rule ? data.rules[level.rule]?.name ?? level.rule : "";
   }
 
   return {fieldLabels, sectionTitles, textLabels, entries, numericFields, validate, setValue, groupSize, groupError,
-    levelError, commandElites, setElite, setEliteCount, setRule, setChallengeKind, setChallengeTarget, names,
-    eliteLabel, levelSummary};
+    levelError, setElite, setEliteCount, setRule, names, eliteLabel, levelSummary};
 })();
 if (typeof module !== "undefined") module.exports = ModifierEditor;

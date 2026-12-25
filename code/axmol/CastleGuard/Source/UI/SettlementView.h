@@ -27,9 +27,6 @@ public:
         int totalCoins = 0;
         int totalCrystals = 0;
         std::string rewardName;
-        // 关卡专属挑战的结果；没有挑战时 text 为空，不显示。挑战是可选目标，不影响通关。
-        std::string challengeText;
-        bool challengeMet = false;
     };
 
     void init(ax::Scene* scene);
@@ -57,7 +54,6 @@ private:
     ax::Label* _title = nullptr;
     ax::Label* _rewards = nullptr;
     ax::Label* _totals = nullptr;
-    ax::Label* _challenge = nullptr;
     ax::Rect _restartRect;
     ax::Rect _homeRect;
     ax::Rect _nextRect;

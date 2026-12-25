@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Campaign/CampaignProgressionModel.h"
+#include "Oath/OathProgress.h"
 #include "Campaign/CampaignReward.h"
 #include "Battle/CombatDamage.h"
 #include "Battle/CastleDefenseModel.h"
@@ -51,12 +52,20 @@ public:
     bool recordKill(int coins = EconomyModel::COINS_PER_KILL);
     void checkpointRun();
     void rewindToCheckpoint();
-    SettlementSummary settleRun(bool victory, int stage, int clearCrystalReward);
+    SettlementSummary settleRun(bool victory, int stage, int clearCrystalReward, oath::Outcome outcome = {});
+    const oath::Progress& tower() const { return _tower; }
+    bool towerAction(oath::Action action, int index = 0);
+    bool dispatch(oath::Order order, int64_t now, int repeatStage = 0);
+    void recall(oath::Stop reason);
+    void delayExpedition(int64_t delay);
+    void takeCommand(bool summon);
+    int expeditionStage() const;
     SettlementSummary settleEndlessRun();
     SettlementSummary settlePracticeRun(bool victory);
     std::vector<SkillId> beginStage(int stage);
     int nextStage() const { return _campaign.nextStage(); }
     bool hasUnclearedStages() const { return _campaign.hasUnclearedStages(); }
+    bool hasClearedLevel(const std::string& id) const { return _campaign.state().cleared.count(id) != 0; }
     int highestClearedStage() const { return _campaign.highestClearedStage(); }
     int pendingCampaignRewardStage() const { return _campaign.pendingRewardStage(); }
     CampaignRewardContext campaignRewardContext(int stage) const;
@@ -117,6 +126,8 @@ private:
     float upgradeValue(UpgradeId id) const;
 
     void restoreResearchLoadout();
+    void loadTower(const std::string& saved);
+    oath::Progress _tower;
     EconomyModel _economy;
     ExperienceRules _experienceRules;
     ExperienceModel _experience;

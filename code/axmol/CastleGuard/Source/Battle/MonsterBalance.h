@@ -17,8 +17,21 @@ struct MonsterParameters
     float stopRatioMax       = 0.0f;
     float knockbackFactor    = 1.0f;
     int coinDrop             = 1;
+    int guardHits            = 0;  // 持盾兵的木盾可格挡几次物理命中
     CombatAbilities abilities;
     std::optional<float> campaignMaxHp;
+    std::optional<float> attackRange;  // 从脚底到攻城目标的最大距离，0 表示贴墙。旧表沿用驻足线。
+};
+
+// 驻足位置是首选站位，攻击距离是硬上限。推进、击退和射箭预判共用同一停止点。
+struct MonsterReach
+{
+    float limit = 0;
+    float stop = 0;
+
+    static MonsterReach resolve(const MonsterParameters& params, float fieldDepth, float random01, bool airborne);
+    float travel(float distance) const;
+    bool permits(float distance) const;
 };
 
 // 游戏从 monsters.json 加载默认值；开发者工具只修改当前进程，重置恢复配表值。

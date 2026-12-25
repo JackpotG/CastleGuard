@@ -2,9 +2,11 @@
 
 #include "axmol.h"
 
-// 一条横向进度条（城墙血条、Boss 血条、法力条）：底色 + 填充 + 四边描边，全部是纯色的精灵方块。
-// 节点原点是条的左下角。只在比例、颜色或尺寸变化时才改精灵，所以每帧调用 setFill 也不产生任何绘制开销，
-// 方块取自面板页图集的白色贴片（PanelArt::createSolid），同一条条的方块共用一张纹理，连续的方块合并成一次绘制。
+// 城墙与首领的生命条、法力条共用这一组件，原点在左下角。
+// 底色和填充复用面板白色贴片。普通边框用四条贴片，金属包边用王城图集。
+// 包边只随尺寸重排，比例或颜色变化时仅更新填充。
+class PanelArt;
+
 class HudBar : public ax::Node
 {
 public:
@@ -14,6 +16,7 @@ public:
         ax::Color4F border;          // 描边色
         float borderWidth = 1.0f;    // 描边宽度，居中压在条的边缘上
         float fillInset = 0.0f;      // 填充距条边缘的内缩
+        bool gilded = false;         // 金属包边从王城图集取样
     };
 
     static HudBar* create(const Style& style);
@@ -33,5 +36,6 @@ private:
     ax::Color4F _fillColor = ax::Color4F::WHITE;
     ax::Sprite* _back = nullptr;
     ax::Sprite* _fill = nullptr;
+    PanelArt* _rim = nullptr;
     ax::Sprite* _edges[4] = {};  // 下、上、左、右
 };

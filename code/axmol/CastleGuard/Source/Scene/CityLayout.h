@@ -22,6 +22,14 @@ inline ax::Rect workshopBounds(const ax::Rect& viewport)
             viewport.getMinY() + viewport.size.height * 0.67f - size.height * 0.5f, size.width, size.height};
 }
 
+// 钟楼与工坊分列城门大道两侧，基线和文字区对齐。
+inline ax::Rect oathTowerBounds(const ax::Rect& viewport)
+{
+    auto bounds = workshopBounds(viewport);
+    bounds.origin.x = viewport.getMaxX() - (bounds.getMaxX() - viewport.getMinX());
+    return bounds;
+}
+
 // 民居与商铺：城门前广场两侧的小房子
 inline ax::Size houseSize(const ax::Size& visible)
 {

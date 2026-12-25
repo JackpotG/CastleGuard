@@ -8,6 +8,7 @@
 #include <vector>
 
 class HudBar;
+class NumberView;
 class IconView;
 class SkillButtonView;
 
@@ -26,21 +27,24 @@ public:
 
     void showHint(const std::string& text, float duration);
     void hideHint();
-    void tickHint(float delta, bool aiming);
+    void tickHint(float delta);
+    const std::string& hint() const { return _hintTimer > 0 ? _notice : _aimHint; }
     void showIndicator(int skill, const ax::Vec2& position, float radius, float directRadius);
     void hideIndicator();
 
 private:
     int _count = SkillResources::COUNT;
+    float _buttonScale = 1.f;
     bool _controlsVisible = true;
-    ax::Label* _manaText = nullptr;
+    NumberView* _manaText = nullptr;
     SkillButtonView* _buttons[SkillResources::COUNT] = {nullptr};
     ax::Rect _buttonRects[SkillResources::COUNT];
     HudBar* _manaBar = nullptr;
     ax::Rect _manaBarRect;
     int _manaShown = -1;
     int _manaMaximumShown = -1;
-    ax::Label* _hint = nullptr;
+    // 暂时的冷却/解锁消息结束后恢复瞄准说明。文字由战场共用的引导层呈现。
+    std::string _aimHint, _notice;
     float _hintTimer = 0.0f;
     // 瞄准范围指示圈：填充圆盘、外圈、可选的直击圈和中心点，全是图集精灵。
     ax::Node* _indicator = nullptr;

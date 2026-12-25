@@ -24,8 +24,12 @@ enum class MonsterType
     Summoner,
     Aegis,
     Boss,
+    Buckler,
     Count,
 };
+
+// 战斗、守城委托与手记共用分类，不能用枚举顺序推断首领。
+constexpr bool isBossMonster(MonsterType type) { return type == MonsterType::Boss; }
 
 std::optional<MonsterType> monsterTypeFromString(std::string_view value);
 std::string_view monsterTypeId(MonsterType type);
@@ -75,6 +79,7 @@ struct MonsterStatOverride
     std::optional<float> bodyScale;
     std::optional<int> actionPower;
     std::optional<float> actionInterval;
+    std::optional<float> attackRange;
     std::optional<float> knockbackFactor;
     std::optional<int> coinDrop;
 };
@@ -89,10 +94,8 @@ struct LevelConfig
     bool locked = false;
     std::map<MonsterType, MonsterStatOverride> monsterOverrides;
     BattleRule rule = BattleRule::None;  // 每关最多一个战场规则，开战前展示
-    ChallengeSpec challenge;             // 可选的关卡专属挑战，不阻塞通关
 
     int configuredEnemyCount() const;
-    bool hasEliteAffix(EliteAffix affix) const;
 };
 
 struct ChapterConfig

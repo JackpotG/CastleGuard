@@ -55,11 +55,16 @@ test("invalid stable ids and dangling references cannot be saved", () => {
 
 test("stage-specific numeric overrides validate and copy independently", () => {
   const data = fixture();
-  data.levels[0].monsterOverrides = {boss: {maxHp: 800, coinDrop: 25}};
+  data.levels[0].monsterOverrides = {boss: {maxHp: 800, coinDrop: 25, attackRange: 0}};
   assert.equal(ChapterEditor.validate(data), "");
   const copy = ChapterEditor.copyLevel(data, 0, "copy-id");
   copy.monsterOverrides.boss.maxHp = 900;
   assert.equal(data.levels[0].monsterOverrides.boss.maxHp, 800);
+  assert.equal(copy.monsterOverrides.boss.attackRange, 0);
+  copy.monsterOverrides.boss.attackRange = -1;
+  assert.match(ChapterEditor.validate(data), /attackRange/);
+  copy.monsterOverrides.boss.attackRange = 525.5;
+  assert.equal(ChapterEditor.validate(data), "");
   copy.monsterOverrides.boss.coinDrop = 2.5;
   assert.match(ChapterEditor.validate(data), /coinDrop/);
 });

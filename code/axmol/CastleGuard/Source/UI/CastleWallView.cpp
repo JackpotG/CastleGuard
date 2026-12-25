@@ -1,4 +1,6 @@
 #include "UI/CastleWallView.h"
+#include "Scene/KingdomLayout.h"
+#include "UI/KingdomArt.h"
 
 #include "Scene/CastleWallArt.h"
 #include "Scene/CastleWorldLayout.h"
@@ -23,11 +25,16 @@ constexpr int Z_FLAME = 5;
 constexpr int Z_PLAQUE = 6;
 }  // namespace
 
-CastleWallView* CastleWallView::create()
+CastleWallView* CastleWallView::create(bool illustrated)
 {
     auto* view = new CastleWallView();
     if (view->init())
     {
+        if (illustrated)
+        {
+            view->_illustration = KingdomArt::place(view, "wall");
+            view->_plaque->setVisible(false);  // 关数在战场页眉及王城入口显示
+        }
         view->autorelease();
         return view;
     }
@@ -72,6 +79,13 @@ void CastleWallView::addPiece(const char* frame, float x, float y, float scaleX,
 // 所有部件的位置和比例都与旧版矢量城墙的几何一一对应（见 castle_world_layout），只是换了画法、加了细节。
 void CastleWallView::layout(const Vec2& origin, const Size& visibleSize)
 {
+    if (_illustration)
+    {
+        _illustration->setPosition(origin.x, origin.y + visibleSize.height);
+        _illustration->setScale(visibleSize.width / _illustration->getContentSize().width,
+            castle_world_layout::obliqueWallTop(visibleSize) / _illustration->getContentSize().height);
+        return;
+    }
     _pieces->removeAllChildren();
 
     const float left = origin.x;

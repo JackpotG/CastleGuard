@@ -20,7 +20,7 @@ TEST_SUITE("CampaignConfig")
         CHECK_EQ(campaign.chapters()[1].id, "c2");
         MonsterBalance balance;
         REQUIRE(balance.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/monsters.json")));
-        const std::array<int, 10> earlyCounts = {10, 9, 10, 9, 28, 7, 10, 13, 9, 32};
+        const std::array<int, 10> earlyCounts = {11, 7, 10, 7, 20, 6, 10, 13, 9, 32};
         float previousHealth = 0;
         for (size_t i = 0; i < 100; ++i)
         {
@@ -32,12 +32,22 @@ TEST_SUITE("CampaignConfig")
             CHECK_EQ(level.id, i % 10 < 5 ? originalId : "stretch-" + originalId);
             CHECK_EQ(level.chapterId, i < 50 ? "c1" : "c2");
             CHECK(level.locked);
-            CHECK(level.monsterOverrides.empty());
+            if (stage >= 2 && stage <= 5)
+                CHECK_EQ(balance.parametersForLevel(MonsterType::Normal, &level, 1).coinDrop, 2);
+            if (stage <= 5)
+                for (const auto& wave : level.waves)
+                    for (const auto& group : wave.groups)
+                    {
+                        CHECK_EQ(group.from, "spawn");
+                        CHECK_GE(group.lane, 0);
+                        for (int k = 0; k < group.count; ++k)
+                            CHECK_EQ(group.monsterTypeAt(k), MonsterType::Normal);
+                    }
             const bool bossStage = stage % 25 == 0;
             const bool resourceHorde = stage % 5 == 0 && !bossStage;
             if (resourceHorde)
             {
-                const int expected = stage <= 20 ? 24 + 4 * (stage / 5) :
+                const int expected = stage == 5 ? 20 : stage <= 20 ? 24 + 4 * (stage / 5) :
                     stage <= 50 ? 40 : stage <= 75 ? 44 : 48;
                 CHECK_EQ(level.configuredEnemyCount(), expected);
             }
@@ -151,7 +161,7 @@ TEST_SUITE("CampaignConfig")
         CHECK_EQ(campaign.levels()[1].waves[1].groups[1].pattern, SpawnPattern::Row);
         CHECK_EQ(campaign.levels()[3].waves[1].groups[0].pattern, SpawnPattern::Row);
 
-        const auto& mixedColumn = campaign.levels()[10].waves[1].groups[0];
+        const auto& mixedColumn = campaign.levels()[10].waves[2].groups[0];
         CHECK_EQ(mixedColumn.pattern, SpawnPattern::Column);
         REQUIRE_EQ(mixedColumn.count, 2);
         CHECK_EQ(mixedColumn.monsterTypeAt(0), MonsterType::Normal);
@@ -168,26 +178,38 @@ TEST_SUITE("CampaignConfig")
         CHECK_FALSE(campaign.levels()[0].waves[0].groups[0].useConfiguredSpeed);
     }
 
-    TEST_CASE("stage two introduces one fast enemy per flank with staggered arrivals")
+    TEST_CASE("first two targets use adjacent central lanes, flanks wait until stage fourteen")
     {
         CampaignConfig campaign;
-        std::string error;
-        const auto json = ax::FileUtils::getInstance()->getStringFromFile("config/waves.json");
-        REQUIRE(campaign.loadFromJson(json, &error));
+        REQUIRE(campaign.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/waves.json")));
+        const auto& levels = campaign.levels();
+        REQUIRE_GE(levels.size(), 14);
+        const auto& targets = levels.front().waves.front().groups;
+        REQUIRE_GE(targets.size(), 2);
+        CHECK_EQ(targets[0].lane, 5);
+        CHECK_EQ(targets[1].lane, 6);
+        CHECK_GE(targets[1].delay, 3);
+        for (int i = 0; i < 13; ++i)
+            for (const auto& wave : levels[i].waves)
+                for (const auto& group : wave.groups) CHECK_EQ(group.from, "spawn");
+        const auto& flank = levels[13].waves.front().groups;
+        REQUIRE_EQ(flank.size(), 1);
+        CHECK_EQ(flank[0].from, "left");
+        CHECK_EQ(flank[0].count, 1);
+        CHECK_EQ(flank[0].type, MonsterType::Fast);
+        CHECK_EQ(levels[13].waves[1].groups[1].from, "right");
+    }
 
-        const auto& groups = campaign.levels()[1].waves[0].groups;
-        REQUIRE_EQ(groups.size(), 3);
-        CHECK_EQ(groups[0].type, MonsterType::Fast);
-        CHECK_EQ(groups[0].from, "left");
-        CHECK_EQ(groups[0].count, 1);
-        CHECK_EQ(groups[1].type, MonsterType::Fast);
-        CHECK_EQ(groups[1].from, "right");
-        CHECK_EQ(groups[1].count, 1);
-        CHECK_EQ(groups[1].delay, doctest::Approx(4.5f));
-        CHECK_EQ(groups[2].type, MonsterType::Normal);
-        CHECK_EQ(groups[2].count, 3);
-        CHECK_EQ(groups[2].delay, doctest::Approx(5.05f));
-        CHECK_EQ(groups[2].interval, doctest::Approx(1.7f));
+    TEST_CASE("endless retains the pre-tutorial thirteen-wave cycle")
+    {
+        CampaignConfig endless;
+        REQUIRE(endless.loadFromJson(ax::FileUtils::getInstance()->getStringFromFile("config/endless-waves.json")));
+        REQUIRE_EQ(endless.levels().size(), 1);
+        const auto& level = endless.levels().front();
+        REQUIRE_EQ(level.waves.size(), 13);
+        CHECK_EQ(level.configuredEnemyCount(), 66);
+        CHECK_EQ(level.waves[2].groups[0].from, "left");
+        CHECK_EQ(level.waves[7].groups[0].type, MonsterType::Flyer);
     }
 
     TEST_CASE("core battle keeps the committed twelve-wave baseline")
@@ -208,11 +230,15 @@ TEST_SUITE("CampaignConfig")
         const std::string prefix = R"({"levels":[{"name":"test","clearCrystals":0,)";
         const std::string suffix = R"("waves":[{"name":"wave","groups":[{"type":"normal","count":1}]}]}]})";
         CampaignConfig campaign;
-        REQUIRE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"maxHp":800,"actionPower":9,"coinDrop":25,"speedMultiplier":1.2},"normal":{"maxHp":14}},)" + suffix));
+        REQUIRE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"maxHp":800,"actionPower":9,"coinDrop":25,"speedMultiplier":1.2,"attackRange":670.5},"normal":{"maxHp":14,"attackRange":0}},)" + suffix));
         const auto& level = campaign.levels().front();
         CHECK_EQ(*level.monsterOverrides.at(MonsterType::Boss).maxHp, 800);
         CHECK_EQ(*level.monsterOverrides.at(MonsterType::Boss).coinDrop, 25);
         CHECK_EQ(*level.monsterOverrides.at(MonsterType::Normal).maxHp, 14);
+        CHECK_EQ(*level.monsterOverrides.at(MonsterType::Normal).attackRange, 0);
+        CHECK_EQ(*level.monsterOverrides.at(MonsterType::Boss).attackRange, 670.5f);
+        CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"attackRange":-1}},)" + suffix));
+        CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"attackRange":2001}},)" + suffix));
         CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"maxHp":0}},)" + suffix));
         CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"unknown":{"maxHp":20}},)" + suffix));
         CHECK_FALSE(campaign.loadFromJson(prefix + R"("monsterOverrides":{"boss":{"coinDrop":2.5}},)" + suffix));

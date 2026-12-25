@@ -81,9 +81,6 @@ public:
 
     const ModifierText& text(EliteAffix affix) const;
     const ModifierText& text(BattleRule rule) const;
-    const ModifierText& text(ChallengeKind kind) const;
-    // 挑战文案里的 {target} 换成关卡配置的目标值。
-    std::string challengeSummary(const ChallengeSpec& challenge) const;
 
     // 策划工具镜像的数值范围；key 是该数值在 modifiers.json 里的路径，如 "affixes.giant.hpScale"。
     struct Limit
@@ -106,5 +103,4 @@ private:
     ReinforceParameters _reinforce;
     std::array<ModifierText, ELITE_AFFIX_COUNT> _affixText;
     std::array<ModifierText, BATTLE_RULE_COUNT> _ruleText;
-    std::array<ModifierText, CHALLENGE_KIND_COUNT> _challengeText;
 };

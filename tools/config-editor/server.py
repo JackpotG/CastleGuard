@@ -5,11 +5,15 @@ import hashlib
 import json
 import math
 import os
+import plistlib
+import re
 import subprocess
 import signal
 from build_tree_router import runtime_path
 from campaign_schema import validate_campaign, MONSTER_TYPES
 from modifier_schema import describe as describe_modifiers, validate_modifiers
+from oath_schema import validate_oath
+from growth_lore import BUFFS, validate_caption, validate_captions
 from campaign_generator import describe
 from campaign_service import preview, review
 from game_launcher import GameLauncher, GameLaunchError
@@ -21,6 +25,7 @@ from tempfile import NamedTemporaryFile
 EDITOR_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = EDITOR_DIR.parent.parent
 CONFIG_PATHS = {
+    "oath": Path("code/axmol/CastleGuard/Content/config/oath.json"),
     "levels": Path("code/axmol/CastleGuard/Content/config/waves.json"),
     "tree": Path("code/axmol/CastleGuard/Content/config/upgrades.json"),
     "monsters": Path("code/axmol/CastleGuard/Content/config/monsters.json"),
@@ -47,6 +52,8 @@ STATIC_FILES = {
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/research-spells.js": ("research-spells.js", "text/javascript; charset=utf-8"),
+    "/growth-lore.js": ("growth-lore.js", "text/javascript; charset=utf-8"),
+    "/oath-editor.js": ("oath-editor.js", "text/javascript; charset=utf-8"),
     "/upgrade-editor.js": ("upgrade-editor.js", "text/javascript; charset=utf-8"),
     "/progression-icons.js": ("progression-icons.js", "text/javascript; charset=utf-8"),
     "/combat-abilities.js": ("combat-abilities.js", "text/javascript; charset=utf-8"),
@@ -139,13 +146,20 @@ def validate_monsters(data, definitions):
         raise ValueError("基础体型半径须在 4–48 之间")
     monsters = data.get("monsters")
     if not isinstance(monsters, dict) or set(monsters) != MONSTER_TYPES:
-        raise ValueError("怪物类型必须与游戏内的 13 种类型完全一致")
+        raise ValueError(f"怪物类型必须与游戏内的 {len(MONSTER_TYPES)} 种类型完全一致")
     for monster_id, attributes in monsters.items():
         if not isinstance(attributes, dict):
             raise ValueError(f"{monster_id} 属性格式无效")
+        if monster_id == "buckler":
+            if not valid_number(attributes.get("guardHits"), 1, 20, True):
+                raise ValueError("持盾兵的木盾格挡次数必须是 1–20 的整数")
+        elif "guardHits" in attributes:
+            raise ValueError("只有持盾兵可以配置木盾格挡次数")
         for field, limits in MONSTER_FIELD_LIMITS.items():
             if not valid_number(attributes.get(field), *limits):
                 raise ValueError(f"{monster_id} 的 {field} 超出游戏允许范围")
+        if "attackRange" in attributes and not valid_number(attributes["attackRange"], 0, 2000):
+            raise ValueError(f"{monster_id} 的攻击距离须在 0–2000 之间")
         if "campaignMaxHp" in attributes and not valid_number(attributes["campaignMaxHp"], 1, 99999):
             raise ValueError(f"{monster_id} 的闯关默认生命无效")
         validate_combat_abilities(attributes, definitions)
@@ -280,6 +294,29 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 path = project_root / "code/axmol/CastleGuard/Content/config/progression-icons.json"
                 self.send_json(200, {"data": json.loads(path.read_text(encoding="utf-8"))})
                 return
+            if self.path in ("/api/monster-art", "/monster-art.png", "/monster-veil.png"):
+                # 固定资源白名单。手记和工作台都从游戏的实际图集取帧。
+                content = (project_root / MONSTER_CONFIG_PATH).parent.parent
+                try:
+                    if self.path == "/api/monster-art":
+                        frames = plistlib.loads((content / "atlas/monsters.plist").read_bytes())["frames"]
+                        layers = json.loads((content / "kingdom/layers.json").read_text(encoding="utf-8"))
+                        cells = {name.removeprefix("monster/"): [int(n) for n in re.findall(r"\d+", frame["textureRect"])]
+                                 for name, frame in frames.items() if name.startswith("monster/")}
+                        self.send_json(200, {"cells": cells, "veil": [layers["veil"], layers["veil-rune"]]})
+                        return
+                    file = "atlas/monsters.png" if self.path == "/monster-art.png" else "kingdom/parapet.png"
+                    body = (content / file).read_bytes()
+                except (OSError, ValueError, KeyError, plistlib.InvalidFileException):
+                    self.send_json(404, {"error": "怪物图集缺失或未烘焙"})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path == "/api/monster-speeds":
                 try:
                     self.send_json(200, monster_speeds(project_root))
@@ -336,6 +373,8 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     not isinstance(data.get("upgrades"), list) or not isinstance(data.get("skills"), list)
                 ):
                     raise ValueError("Missing upgrades or skills")
+                if self.path == "/api/oath":
+                    validate_oath(data)
                 if self.path == "/api/modifiers":
                     validate_modifiers(data, MONSTER_TYPES)
                 if self.path == "/api/monsters":
@@ -343,10 +382,12 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     validate_monsters(data, schema["abilities"])
                 if self.path == "/api/tree":
                     validate_research(data)
+                    validate_captions(data.get("runBuffLore", {}), BUFFS)
                     schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
                     for node in data["upgrades"] + data["skills"]:
                         if not isinstance(node, dict) or not isinstance(node.get("lockedDescription", ""), str):
                             raise ValueError("未解锁说明必须是文本")
+                        validate_caption(node.get("lore", ""))
                     for node in data["upgrades"]:
                         validate_combat_abilities(node, schema["abilities"], upgrade=True)
                 body = (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")

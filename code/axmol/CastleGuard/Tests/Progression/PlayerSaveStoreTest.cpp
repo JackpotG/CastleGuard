@@ -99,6 +99,7 @@ TEST_SUITE("PlayerSaveStore")
         upgrade.costs = {8, 18};
         const auto skills = skillDefinitions();
         PlayerSaveSnapshot saved;
+        saved.oath = R"({"v":1,"player":42,"tier":1})";
         saved.coins = 39;
         saved.crystals = 7;
         saved.highestClearedStage = 5;
@@ -114,6 +115,9 @@ TEST_SUITE("PlayerSaveStore")
         const auto loaded = store.load({upgrade}, skills);
 
         CHECK_EQ(storage.values.at("cg.save.version"), 7);
+        CHECK_EQ(loaded.oath, saved.oath);
+        storage.texts.erase("cg.save.oath");
+        CHECK(store.load({upgrade},skills).oath.empty());
         CHECK(loaded.campaign.cleared == saved.campaign.cleared);
         CHECK(loaded.campaign.rewarded == saved.campaign.rewarded);
         CHECK_EQ(loaded.campaign.currentLevelId, "c1-06");

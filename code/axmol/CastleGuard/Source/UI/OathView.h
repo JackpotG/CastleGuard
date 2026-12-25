@@ -1,0 +1,57 @@
+#pragma once
+#include "Oath/OathBattle.h"
+#include "UI/UpgradeVisuals.h"
+
+class IconView;
+class PanelArt;
+class UpgradeDetailPanel;
+struct DetailContent;
+
+class OathView
+{
+public:
+    enum class Command { None, Close, Edit, Advance, Repeat, Watch, Stop, Toggle, Invoke, Monitor,
+                         Page, Part, Branch, Miracle, Stage, Prayer };
+    struct Input
+    {
+        Command command;
+        oath::Action action = oath::Action::Auto;
+        int item = 0;
+    };
+    void init(ax::Scene* scene, std::function<void(Input)> callback);
+    void layout(ax::Rect viewport);
+    void open(const oath::Progress& p, const EconomyModel& wallet, int next);
+    void show(const oath::Progress& p, const EconomyModel& wallet, int next, const std::string& note = "", bool report = false, bool success = false);
+    static std::string feedback(oath::Action action);
+    void close();
+    void monitor(const oath::Progress& p, int stage, int wave, int wall, int behind);
+    bool monitoring() const { return _monitor; }
+    bool opened() const { return _panel->isVisible(); }
+    Input touch(ax::Vec2 point) const;
+    void hud(bool playing, const oath::Progress& p, const oath::Battle& battle, bool crisis);
+
+private:
+    using State = UpgradeVisuals::NodeState;
+    struct Control { ax::Node* root; IconView* icon; ax::Label* text; Command action; };
+    std::array<Control,3> _controls{};
+    ax::Node *_panel = nullptr, *_pageRoot = nullptr, *_hud = nullptr;
+    PanelArt* _frame = nullptr;
+    UpgradeDetailPanel* _details = nullptr;
+    ax::Label *_status = nullptr, *_progress = nullptr;
+    std::function<void(Input)> _send;
+    int _page = 0, _branch = 0, _part = oath::PartCount, _node = 0, _repeat = 0;
+    bool _monitor = false, _prayer = false;
+    void activate(Input input);
+    void target(ax::Vec2 center, ax::Size size, Input input);
+    void label(const std::string& text, float x, float y, int size, ax::Color4B color = UpgradeVisuals::TEXT);
+    void button(const std::string& text, float x, float y, float w, Input input,
+                const std::string& icon = "", bool enabled = true);
+    void card(ax::Vec2 center, const std::string& name, const std::string& frame, Input input, bool selected,
+              State state, bool affordable, const std::string& badge = "");
+    void link(ax::Vec2 a, ax::Vec2 b, bool active);
+    void orders(const oath::Progress& p, const EconomyModel& wallet, int next);
+    void machine(const oath::Progress& p, const EconomyModel& wallet);
+    void miracles(const oath::Progress& p, const EconomyModel& wallet);
+    void report(const oath::Progress& p);
+    void purchase(const oath::Progress& p, const EconomyModel& wallet, DetailContent content, oath::Action action, int item);
+};

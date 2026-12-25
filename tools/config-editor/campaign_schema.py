@@ -6,12 +6,12 @@ import math
 from campaign_generator import normalize_generator
 from modifier_schema import iter_groups, validate_group_elite, validate_level_modifiers
 
-MONSTER_TYPES = frozenset(("normal", "fast", "ranged", "shield", "bomber", "flyer", "healer",
+MONSTER_TYPES = frozenset(("normal", "fast", "ranged", "buckler", "shield", "bomber", "flyer", "healer",
                            "splitter", "rager", "ghost", "summoner", "aegis", "boss"))
 OVERRIDE_LIMITS = {
     "maxHp": (1, 99999, False), "speedMultiplier": (.1, 10, False),
     "bodyScale": (.25, 5, False), "actionPower": (0, 999, True),
-    "actionInterval": (.05, 60, False), "knockbackFactor": (0, 2, False),
+    "actionInterval": (.05, 60, False), "attackRange": (0, 2000, False), "knockbackFactor": (0, 2, False),
     "coinDrop": (1, 100, True),
 }
 

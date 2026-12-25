@@ -108,6 +108,7 @@ void GameData::load()
         _upgrades, _skills, std::max(50, static_cast<int>(catalog.levels().size())));
     _economy = EconomyModel(snapshot.coins, snapshot.crystals);
     _campaign = CampaignProgressionModel(catalog.levelIds(), snapshot.campaign);
+    loadTower(snapshot.oath);
     _wallKitStock = snapshot.wallKitStock;
     _manaCharmStock = snapshot.manaCharmStock;
     _experience = ExperienceModel(snapshot.experience, _experienceRules);
@@ -120,6 +121,7 @@ void GameData::load()
     AXLOGI("[Progression][Save] loaded: version={}, highestClearedStage={}, highestRewardedStage={}, "
            "coins={}, crystals={}", snapshot.version, _campaign.highestClearedStage(),
            _campaign.highestRewardedStage(), _economy.totalCoins(), _economy.totalCrystals());
+    if (snapshot.version >= 7 && snapshot.oath != _tower.encode()) save();
     if (snapshot.version < 7)
     {
         AXLOGI("[Campaign][Save] migrated from v{}: current={}, clears={}", snapshot.version,
@@ -137,6 +139,7 @@ void GameData::load()
 void GameData::save() const
 {
     PlayerSaveSnapshot snapshot;
+    snapshot.oath = _tower.encode();
     snapshot.experience = _experience.total();
     snapshot.researchLoadout = _researchLoadout.slots();
     snapshot.coins = _economy.totalCoins();
@@ -431,6 +434,7 @@ void GameData::debugApplyPlayerData(const DebugPlayerData& data)
 void GameData::debugResetPlayerData()
 {
     _campaign = CampaignProgressionModel(CampaignCatalog::shared().campaign().levelIds());
+    loadTower({});
     DebugPlayerData defaults;
     defaults.upgradeLevels.resize(_upgrades.size());
     for (size_t i = 0; i < _upgrades.size(); ++i) defaults.upgradeLevels[i] = _upgrades[i].initialLevel;
@@ -478,13 +482,31 @@ void GameData::rewindToCheckpoint()
     _economy.rewindToCheckpoint();
 }
 
-SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalReward)
+SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalReward, oath::Outcome outcome)
 {
-    auto result = _economy.settle(victory, clearCrystalReward);
+    const bool away = _tower.trip.active();
+    outcome.gross = _economy.runCoins();
+    auto result = away ? _economy.discardRun(victory) : _economy.settle(victory, clearCrystalReward);
     if (result.committed)
     {
         const bool advanced = victory && _campaign.completeStage(stage, FIRST_CLEAR_LOOT_ENABLED);
         result.stageAdvanced = advanced;
+        if (away && advanced)
+        {
+            result.crystalsEarned = std::max(0, clearCrystalReward);
+            _economy.grantCrystals(result.crystalsEarned);
+            result.totalCrystals = _economy.totalCrystals();
+        }
+        _tower.settle(_economy, result, stage, outcome, CampaignCatalog::shared().campaign().levels(),
+                      nextStage(), _campaign.state());
+        if (away)
+        {
+            result.coinsEarned = _economy.totalCoins() - result.totalCoins;
+            result.totalCoins = _economy.totalCoins();
+            AXLOGI("[OathTower] stage={}, victory={}, wins={}, transit={}, delivered={}, lost={}, raided={}, stop={}",
+                   stage, victory, _tower.report.wins, _tower.trip.transit, _tower.report.delivered,
+                   _tower.report.lost, _tower.report.raided, int(_tower.report.stop));
+        }
         _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
         save();
         AXLOGI("[Progression][Campaign][Economy] run settled: stage={}, current={}, victory={}, advanced={}, kills={}, "

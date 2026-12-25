@@ -98,12 +98,6 @@ TEST_SUITE("ModifierBalance")
             CHECK_EQ(loaded.text(id).name, defaults.text(id).name);
             CHECK_EQ(loaded.text(id).summary, defaults.text(id).summary);
         }
-        for (std::size_t i = 1; i < CHALLENGE_KIND_COUNT; ++i)
-        {
-            const auto id = static_cast<ChallengeKind>(i);
-            CHECK_EQ(loaded.text(id).name, defaults.text(id).name);
-            CHECK_EQ(loaded.text(id).summary, defaults.text(id).summary);
-        }
     }
 
     TEST_CASE("every numeric field rejects values just outside its range and accepts the edges")
@@ -159,7 +153,7 @@ TEST_SUITE("ModifierBalance")
         };
         expectRefused([](auto& d) { d["affixes"].RemoveMember("swift"); });
         expectRefused([](auto& d) { d["rules"].RemoveMember("flank"); });
-        expectRefused([](auto& d) { d["challenges"].RemoveMember("commandFirst"); });
+        expectRefused([](auto& d) { d.AddMember("challenges", rapidjson::Value(rapidjson::kObjectType), d.GetAllocator()); });
         expectRefused([](auto& d) { d.RemoveMember("eliteCoinBonus"); });
         expectRefused([](auto& d) { d["affixes"]["giant"].AddMember("typo", 1, d.GetAllocator()); });
         expectRefused([](auto& d) { d["affixes"]["giant"].RemoveMember("hpScale"); });
@@ -169,14 +163,13 @@ TEST_SUITE("ModifierBalance")
         expectRefused([](auto& d) { d["rules"]["reinforce"]["monster"].SetString("dragon", d.GetAllocator()); });
         expectRefused([](auto& d) { d["rules"]["flank"]["every"].SetDouble(2.5); });
         expectRefused([](auto& d) { d.AddMember("bonus", 1, d.GetAllocator()); });
-        expectRefused([](auto& d) { d["challenges"]["spellLimit"].AddMember("max", 5, d.GetAllocator()); });
         CHECK_FALSE(balance.loadFromJson(""));
         CHECK_FALSE(balance.loadFromJson("[]"));
         CHECK_FALSE(balance.loadFromJson("{not json"));
         CHECK_EQ(balance.giant().hpScale, before);
     }
 
-    TEST_CASE("loading replaces values and the challenge summary fills in its target")
+    TEST_CASE("loading replaces values")
     {
         auto document = parsed();
         document["affixes"]["giant"]["hpScale"].SetDouble(4.0);
@@ -185,8 +178,6 @@ TEST_SUITE("ModifierBalance")
         REQUIRE(balance.loadFromJson(toJson(document)));
         CHECK_EQ(balance.giant().hpScale, 4.0f);
         CHECK_EQ(balance.reinforce().monster, MonsterType::Shield);
-        CHECK_EQ(balance.challengeSummary({ChallengeKind::SpellLimit, 3}), "法术施放不超过 3 次");
-        CHECK_EQ(balance.challengeSummary({ChallengeKind::CommandFirst, 0}), "不让任何号令精英抵达城墙");
     }
 }
 

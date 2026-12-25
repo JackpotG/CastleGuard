@@ -1,11 +1,12 @@
 const ChapterEditor = (() => {
   const rhythmNames = ["引入·轻松", "检验·常规", "组合·挑战", "变体·轻松", "阶段挑战"];
-  const monsterTypes = ["normal", "fast", "ranged", "shield", "bomber", "flyer", "healer", "splitter", "rager", "ghost", "summoner", "aegis", "boss"];
+  const monsterTypes = ["normal", "fast", "ranged", "buckler", "shield", "bomber", "flyer", "healer", "splitter", "rager", "ghost", "summoner", "aegis", "boss"];
   const overrideFields = {
     maxHp: {label: "实际生命", min: 1, max: 99999},
     speedMultiplier: {label: "移速倍率", min: .1, max: 10},
     actionPower: {label: "行动强度", min: 0, max: 999, integer: true},
     actionInterval: {label: "行动间隔（秒）", min: .05, max: 60},
+    attackRange: {label: "攻击距离（像素）", min: 0, max: 2000},
     coinDrop: {label: "击杀金币", min: 1, max: 100, integer: true},
     bodyScale: {label: "体型倍率", min: .25, max: 5},
     knockbackFactor: {label: "受击退倍率", min: 0, max: 2}

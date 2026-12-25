@@ -5,7 +5,8 @@ bool ContinuousFireGesture::begin(int touchId, const ax::Vec2& target)
     if (_active) return false;
     _active = true;
     _touchId = touchId;
-    _target = target;
+    _start = _target = target;
+    _volleys = 0;
     AXLOGD("[ContinuousFire] hold started: touchId={}, target=({:.1f}, {:.1f})",
            _touchId, _target.x, _target.y);
     return true;

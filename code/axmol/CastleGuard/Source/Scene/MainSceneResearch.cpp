@@ -1,4 +1,5 @@
 #include "Scene/MainScene.h"
+#include "Scene/KingdomLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,7 +17,7 @@ void MainScene::refreshCampaignFacilities()
     if (!isCampaignCityMenuOpen()) return;
     const auto& data = GameData::getInstance();
     const auto stats = data.usesResearchTree() ? data.castleDefenseStats() : CastleDefenseStats{};
-    _castleDefenseView.setFacilities(stats.towers, stats.lavaWidth);
+    _castleDefenseView.setFacilities(stats.towers, stats.lavaWidth, data.tower().machine.tier > 0);
 }
 
 void MainScene::configureResearchBattle()
@@ -54,8 +55,10 @@ void MainScene::configureResearchBattle()
     const auto size = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
     _skillHud.layout(origin, size);
+    _tutorialView.layout(Rect(origin, size));
     const auto& defense = _castleDefense.stats();
-    _castleDefenseView.setFacilities(defense.towers, defense.lavaWidth);
+    _castleDefenseView.setFacilities(defense.towers, defense.lavaWidth,
+                                     _mode->mode == GameMode::Campaign && data.tower().machine.tier > 0);
     AXLOGI("[Progression] battle configured: research={}, towers={}, lavaWidth={}, manaCapacity={}",
         _researchBattle, _castleDefense.stats().towers, _castleDefense.stats().lavaWidth, _skillResources.maximumMana());
 }
@@ -77,7 +80,7 @@ void MainScene::resolveResearchBurst(const SpellBurst& burst)
         if (!monster.active || monster.state == MonsterState::Dead) continue;
         const Vec2 center = monster.node->getPosition() + Vec2(0, monster.bodyR);
         if ((center - point).lengthSquared() > radius2) continue;
-        if (!damageMonster(monster, static_cast<int>(std::ceil(burst.stats.damage))) || monster.state == MonsterState::Dead) continue;
+        if (!damageMonster(monster, static_cast<int>(std::ceil(burst.stats.damage)), DamageKind::Magic) || monster.state == MonsterState::Dead) continue;
         if (element == SpellElement::Ice) monster.researchStatus.freeze(burst.stats.duration);
         else if (element == SpellElement::Lightning) monster.researchStatus.lightning(burst.stats.duration);
         else monster.researchStatus.burn(burst.stats.secondaryDamage, burst.stats.duration);
@@ -97,9 +100,13 @@ void MainScene::updateResearchBattle(float delta)
         const Vec2 p = monster.node->getPosition() + Vec2(0, monster.bodyR);
         targets.push_back({monster.instanceId, {p.x, p.y},
             (monster.targetPos - monster.node->getPosition()).length(),
-            monster.type != MonsterType::Flyer && monster.type != MonsterType::Boss});
+            monster.type != MonsterType::Flyer && !isBossMonster(monster.type)});
     }
-    for (const auto& hit : _castleDefense.advance(delta, targets))
+    if (_oath.coordinates(GameData::getInstance().tower()))
+        for (auto& target : targets)
+            if (auto* m = livingMonster(target.id))
+                target.priority = m->guard.needsMagic() ? 2 : (target.id == _oath.commanded ? 0 : 1);
+    for (const auto& hit : _castleDefense.advance(delta, targets, _oath.rite.busyTower() ? 1 : 0))
     {
         if (auto* monster = livingMonster(hit.id))
             damageMonster(*monster, hit.damage, hit.kind);

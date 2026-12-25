@@ -15,9 +15,9 @@ class CastleDefenseView
 {
 public:
     // facilities：城墙设施视图，魔法塔作为设施放进它的塔台挂点；视图由调用方创建和布局，先于本类的 layout。
-    void init(ax::Node* battleRoot, WallFacilityView* facilities);
+    void init(ax::Node* battleRoot, ax::Node* projectiles, WallFacilityView* facilities);
     void layout(const ax::Rect& field, const ax::Vec2& wall);
-    void setFacilities(int towers, float lavaWidth);
+    void setFacilities(int towers, float lavaWidth, bool hasMachine = false);
     // 调试预览：不管城防成长，直接按这个宽度显示熔岩带（只改画面，不改伤害）。负数表示回到跟随游戏。
     void previewLava(float width);
     // 回到游戏本来的状态：熔岩跟随城防成长，魔法塔按成长数量重新放回塔台（盖掉塔台上手摆的设施）。
@@ -31,8 +31,10 @@ public:
     void setBandListener(std::function<void(const ax::Rect&)> listener) { _bandListener = std::move(listener); }
 
 private:
+    void placeDressing();
     void placeTowers();
     void placeLava();
+    bool _equipped = false;
     WallFacilityView* _facilities = nullptr;
     LavaView* _lava = nullptr;  // 岩浆带：动画由它自己驱动，这里只管摆在哪、多宽
     // 魔法弹：图集精灵池，每帧只更新位置和朝向，用不到的隐藏。

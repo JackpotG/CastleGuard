@@ -18,9 +18,11 @@ enum class Kind
     Wallworks,
     Cottage,
     TownShop,
-    Workshop
+    Workshop,
+    OathTower
 };
 
+inline constexpr char FRAME_OATH_TOWER[] = "city/oath-tower";
 inline constexpr char FRAME_ARMORY[] = "city/armory";
 inline constexpr char FRAME_ACADEMY[] = "city/academy";
 inline constexpr char FRAME_WALLWORKS[] = "city/wallworks";

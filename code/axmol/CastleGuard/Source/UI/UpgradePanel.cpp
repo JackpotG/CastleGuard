@@ -1,6 +1,7 @@
 #include "UI/UpgradePanel.h"
 
-#include "UI/PanelArt.h"
+#include "UI/KingdomPanel.h"
+#include "UI/KingdomArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 #include "UI/UpgradeDetailPanel.h"
@@ -17,16 +18,16 @@ namespace
 {
 constexpr float PANEL_PADDING         = 24.0f;
 constexpr float SECTION_HEIGHT        = 40.0f;
-constexpr float NODE_WIDTH            = 122.0f;
-constexpr float NODE_HEIGHT           = 108.0f;
+using UpgradeVisuals::NODE_WIDTH;
+using UpgradeVisuals::NODE_HEIGHT;
 constexpr float NODE_ROW_HEIGHT       = 168.0f;
 constexpr Vec2 ICON_POSITION(-3, 14);
-constexpr Vec2 BADGE_POSITION(43, 31);  // 卡片右上角的等级／状态角标
+using UpgradeVisuals::BADGE_POSITION;
 constexpr float CLOSE_BUTTON_SIZE     = 64.0f;
 
 ui::Text* addText(Node* parent, const std::string& text, float fontSize, const Vec2& anchor, int z = 2)
 {
-    auto* label = ui::Text::create(text, "Arial", fontSize);
+    auto* label = ui::Text::create(text, KingdomArt::fontName(), fontSize);
     label->setAnchorPoint(anchor);
     parent->addChild(label, z);
     return label;
@@ -46,7 +47,7 @@ bool UpgradePanel::init()
     _panel = PanelArt::create();
     addChild(_panel, 1);
 
-    _title = ui::Text::create("城堡工坊", "Arial", 34);
+    _title = ui::Text::create("城堡工坊", KingdomArt::fontName(), 30);
     _title->setTextColor(UpgradeVisuals::TEXT);
     addChild(_title, 2);
     _details = UpgradeDetailPanel::create();
@@ -63,7 +64,7 @@ bool UpgradePanel::init()
     {
         _tabs[i] = ui::Button::create();
         _tabs[i]->ignoreContentAdaptWithSize(false);
-        _tabs[i]->setTitleFontName("Arial");
+        _tabs[i]->setTitleFontName(KingdomArt::fontName());
         _tabs[i]->setTitleFontSize(20);
         _tabs[i]->setTitleColor(Color3B(UpgradeVisuals::TEXT));
         _tabs[i]->setTitleText(tabNames[i]);
@@ -82,7 +83,7 @@ bool UpgradePanel::init()
         label = addText(this, "", 21, Vec2(0, .5f));
         label->setTextColor(UpgradeVisuals::TEXT);
     }
-    _feedback = ui::Text::create("", "Arial", 21);
+    _feedback = ui::Text::create("", KingdomArt::fontName(), 21);
     _feedback->setTextColor(Color4B(255, 220, 120, 255));
     addChild(_feedback, 2);
 
@@ -102,7 +103,7 @@ bool UpgradePanel::init()
     _startButton->ignoreContentAdaptWithSize(false);
     _startButton->setContentSize(Size(250.0f, 66.0f));
     _startButton->setTitleText("开始下一局");
-    _startButton->setTitleFontName("Arial");
+    _startButton->setTitleFontName(KingdomArt::fontName());
     _startButton->setTitleFontSize(27.0f);
     _startButtonBg = PanelArt::create();
     UpgradeVisuals::drawButton(_startButtonBg, _startButton->getContentSize(), true);
@@ -119,10 +120,8 @@ bool UpgradePanel::init()
     _closeButton->ignoreContentAdaptWithSize(false);
     _closeButton->setContentSize(Size(CLOSE_BUTTON_SIZE, CLOSE_BUTTON_SIZE));
     _closeButton->setAnchorPoint(Vec2(0.5f, 0.5f));
-    auto* closeIcon = IconView::create();
-    closeIcon->setPosition(Vec2(CLOSE_BUTTON_SIZE * 0.5f, CLOSE_BUTTON_SIZE * 0.5f));
-    closeIcon->show(IconFrames::UI_CLOSE);
-    _closeButton->addChild(closeIcon);
+    auto* closeIcon = KingdomArt::place(_closeButton, "close", CLOSE_BUTTON_SIZE * .5f, CLOSE_BUTTON_SIZE * .5f);
+    closeIcon->setScale(.47f);
     _closeButton->addClickEventListener([this](Object*) {
         setVisible(false);
         if (_closeCallback) _closeCallback();
@@ -173,9 +172,8 @@ void UpgradePanel::layout(const Vec2& origin, const Size& visibleSize)
     _backdrop->fill(origin, origin + Vec2(visibleSize.width, visibleSize.height),
                              Color4F(0.02f, 0.03f, 0.05f, facility ? 0.60f : 0.90f));
     _panel->clear();
-    UpgradeVisuals::drawFrame(_panel, Rect(panelMin, Size(panelW, panelH)), Color4F(.075f, .105f, .095f, 1));
-    _panel->fill(panelMin + Vec2(8, panelH - 100), panelMax - Vec2(8, 8), Color4F(.12f, .16f, .135f, 1));
-    _title->setPosition(Vec2(center.x, panelMax.y - 34));
+    KingdomPanel::frame(_panel, Rect(panelMin, Size(panelW, panelH)));
+    _title->setPosition(Vec2(center.x, panelMax.y - 37));
     for (size_t i = 0; i < _wallet.size(); ++i)
     {
         const Vec2 position(center.x - 112 + i * 132, panelMax.y - 78);
@@ -191,10 +189,11 @@ void UpgradePanel::layout(const Vec2& origin, const Size& visibleSize)
         _tabs[i]->setPosition(Vec2(panelMin.x + 18 + tabW * (i + .5f) + i * 4, panelMax.y - 123));
         _tabArt[i]->clear();
         const bool selected = _section == sections[i];
-        _tabArt[i]->fill(Vec2::ZERO, Vec2(tabW, 43), selected ? Color4F(.26f, .31f, .23f, 1) : Color4F(.12f, .16f, .14f, 1));
-        _tabArt[i]->line(Vec2(0, 1), Vec2(tabW, 1), selected ? UpgradeVisuals::BRASS : Color4F(.25f, .29f, .25f, 1), selected ? 3 : 1);
+        KingdomPanel::tab(_tabArt[i], Rect(0, 0, tabW, 43), selected);
+        _tabs[i]->setTitleColor(Color3B(selected ? KingdomPanel::ink : KingdomPanel::pale));
     }
-    const float maxDetailH = std::clamp(panelH * .23f, 190.0f, 236.0f);
+    // 详情按实际内容收缩。最长的法术有七行对比和一排携带位，树本身可继续滚动。
+    const float maxDetailH = std::clamp(panelH * .38f, 212.0f, 388.0f);
     const float footerH = facility ? 36.0f : 106.0f;
     _details->layout(panelMin + Vec2(16, footerH), panelW - 32, maxDetailH);
     _treeTop = panelMax.y - 155;
@@ -395,7 +394,7 @@ void UpgradePanel::refresh()
 {
     layoutTreeViewport();
     const auto& economy = GameData::getInstance().economy();
-    _title->setString(StringUtils::format("城堡工坊 · Lv.%d", GameData::getInstance().experience().level()));
+    _title->setString(StringUtils::format("城堡工坊 · %d级", GameData::getInstance().experience().level()));
     _wallet[0]->setString(std::to_string(economy.totalCoins()));
     _wallet[1]->setString(std::to_string(economy.totalCrystals()));
     for (auto& track : _tracks)
@@ -526,48 +525,14 @@ void UpgradePanel::refreshSkillNode(TreeNodeView& node)
 
 void UpgradePanel::drawNode(TreeNodeView& node, NodeState state, bool affordable)
 {
-    Color4F fill;
-    Color4F line;
     Color4B text;
-    switch (state)
-    {
-    case NodeState::Completed:
-        fill = Color4F(.23f, .32f, .22f, 1);
-        line = UpgradeVisuals::BRASS;
-        text = Color4B(255, 246, 205, 255);
-        break;
-    case NodeState::Available:
-        fill = affordable ? Color4F(.18f, .34f, .27f, 1)
-                          : Color4F(0.36f, 0.28f, 0.22f, 1.0f);
-        line = affordable ? Color4F(.53f, .76f, .60f, 1)
-                          : Color4F(0.74f, 0.48f, 0.35f, 1.0f);
-        text = affordable ? Color4B(225, 248, 255, 255) : Color4B(255, 178, 150, 255);
-        break;
-    case NodeState::Locked:
-    default:
-        fill = Color4F(.14f, .18f, .16f, 1);
-        line = Color4F(.34f, .40f, .35f, 1);
-        text = Color4B(159, 173, 160, 255);
-        break;
-    }
-
-    node.graphic->clear();
-    const Vec2 lo(-NODE_WIDTH * .5f, -NODE_HEIGHT * .5f), hi(NODE_WIDTH * .5f, NODE_HEIGHT * .5f);
-    node.graphic->fill(lo + Vec2(0,-3), hi + Vec2(0,-3), Color4F(.025f, .04f, .03f, 1));
-    node.graphic->fill(lo, hi, fill);
-    node.graphic->border(lo, hi, line, 1.5f);
-    if (_details->isSelected(node.id, node.skill))
-    {
-        node.graphic->border(lo - Vec2(4,4), hi + Vec2(4,4), UpgradeVisuals::BRASS, 2);
-    }
+    const auto line = UpgradeVisuals::drawNodeFrame(node.graphic, state, affordable,
+                                                    _details->isSelected(node.id, node.skill), text);
     node.icon->clear();
     node.icon->stamp(panel_art::ICON_BACK, Vec2::ZERO, Color4F(.08f, .13f, .11f, 1));
     node.glyph->show(UpgradeVisuals::iconFrame(node.id, node.skill), panel_art::ICON_RADIUS);
     node.rim->show(panel_art::ICON_RIM, 0.0f, line);
     node.title->setTextColor(text);
-    const Vec2 badge = BADGE_POSITION;
-    node.graphic->stamp(panel_art::BADGE_BACK, badge, Color4F(.08f, .12f, .10f, 1));
-    node.graphic->stamp(panel_art::BADGE_RIM, badge, line);
     if (state == NodeState::Locked || node.skill || state == NodeState::Completed)
     {
         node.level->setVisible(false);

@@ -40,6 +40,7 @@ struct PlayerCombatStats
 class RunBuffModel
 {
 public:
+    static constexpr int WAVES_PER_OFFER = 3;
     static constexpr size_t BUFF_COUNT = static_cast<size_t>(RunBuffId::Count);
     static constexpr size_t CHOICE_COUNT = 3;
     using Choices = std::array<RunBuffId, CHOICE_COUNT>;

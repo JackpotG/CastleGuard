@@ -9,7 +9,7 @@ class IconView;
 class BattlefieldGround : public ax::Node
 {
 public:
-    static BattlefieldGround* create();
+    static BattlefieldGround* create(bool illustrated = false);
     bool init() override;
 
     // 按战场矩形布局；moat 是熔岩带矩形（空矩形表示没有熔岩）。
@@ -20,6 +20,7 @@ public:
 private:
     void layoutMoat();
 
+    ax::Sprite* _forest = nullptr;
     IconView* _terrain = nullptr;
     IconView* _haze = nullptr;
     ax::Sprite* _bank = nullptr;

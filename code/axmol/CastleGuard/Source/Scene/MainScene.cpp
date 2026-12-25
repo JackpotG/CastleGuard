@@ -24,6 +24,12 @@
  ****************************************************************************/
 
 #include "Scene/MainScene.h"
+#include "Battle/MonsterCatalog.h"
+#include "Scene/KingdomLayout.h"
+#include "UI/KingdomArt.h"
+#include "UI/GrowthLore.h"
+#include "UI/KingdomWallet.h"
+#include "UI/KingdomCity.h"
 #include "UI/PanelArt.h"
 
 #include "Battle/BattleFrames.h"
@@ -34,7 +40,6 @@
 #include "Scene/CastleWorldLayout.h"
 #include "UI/CastleWallView.h"
 #include "UI/IconView.h"
-#include "UI/NumberView.h"
 #include "UI/WallFacilityView.h"
 #if CG_DEBUG_TOOLS
 #    include "App/PlannerWorkbench.h"
@@ -46,7 +51,6 @@
 #include "UI/ThreeChoicePanel.h"
 #include "UI/UpgradePanel.h"
 #include "Scene/WallSupplyArt.h"
-#include "UI/SupplyCrateView.h"
 
 #if CG_DEBUG_TOOLS
 #    include "ImGui/ImGuiPresenter.h"  // 引擎扩展：手感调优面板（正式包剔除）
@@ -102,13 +106,6 @@ constexpr float MONSTER_BREATH_SPEED_MAX = 3.0f;  // 呼吸相位速度上限
 constexpr float KNOCKBACK_TRAVEL_SPEED = 480.0f;  // 击退平滑位移速度，避免命中瞬移
 constexpr float MAX_QUEUED_KNOCKBACK   = 120.0f;  // 高频连射时限制待结算位移，防止推出战场
 constexpr float BOMBER_FX_RADIUS      = 60.0f;  // 自爆特效半径（纯表现，伤害只打城墙）
-// 飞行怪：游击手——进场后在远区空域持续游荡（航点随机+正弦摆动出曲线），
-// 攻击严格按间隔计时，移动不打断计时——频率稳定，走位飘忽
-constexpr float FLYER_SWAY_AMP         = 55.0f;  // 游荡正弦摆动幅度（像素/秒，越大轨迹越飘）
-constexpr float FLYER_SWAY_FREQ        = 4.0f;   // 摆动频率（弧度/秒）
-constexpr float FLYER_WINDUP           = 0.5f;   // 攻击前摇（秒）：悬停蓄力，看得见的前摇提示
-// 治疗怪：跟在怪群后方，周期性给周围友军回血——逼玩家越过前排点杀后排
-constexpr float HEALER_RADIUS          = 110.0f; // 治疗半径
 // 分裂怪：死后分裂成两只小快怪——克单点箭，怕 AOE（火球一锅端）
 constexpr float SPLIT_CHILD_OFFSET     = 28.0f;  // 子体出生横向偏移
 // 狂暴怪：血越少跑得越快——要么集火秒掉，要么留到最后处理
@@ -116,14 +113,6 @@ constexpr float RAGER_SPEED_BOOST      = 1.2f;   // 空血时额外加速比例�
 // 幽灵怪：周期性隐身，隐身时箭打不中（AOE 技能照吃）——逼玩家掐时机或留蓝
 constexpr float GHOST_SHOW_TIME        = 2.5f;   // 显形时长（秒）
 constexpr float GHOST_HIDE_TIME        = 1.8f;   // 隐身时长（秒）
-// 召唤怪：站远区周期性召唤小怪——不集火就越打越多
-// 护符怪：一次性全能护盾（挡任何攻击一次）+ 高速——必须优先处理的冲锋手
-// Boss：自由飞（游荡复用飞行怪机制）、厚血、前摇后扇形三连发
-constexpr float BOSS_WINDUP            = 1.2f;   // 大招前摇（秒，长前摇=玩家的输出窗口）
-constexpr int   BOSS_BOLT_COUNT        = 3;      // 扇形弹丸数
-constexpr float BOSS_BOLT_SPREAD       = 90.0f;  // 扇形横向间距（像素）
-// ---- 敌方弹丸 ----
-
 // ---- 技能系统（M1）----
 // 技能效果数值；法力与冷却由 SkillResources 管理。
 // 火球
@@ -145,18 +134,6 @@ constexpr float STUN_SLOW          = 0.15f;   // 麻痹时移速比例：大幅�
 float obliqueWallTop(const Vec2& origin, const Size& visibleSize)
 {
     return origin.y + castle_world_layout::obliqueWallTop(visibleSize);
-}
-
-std::array<Rect, 2> wallSupplyRects(const Vec2& origin, const Size& visibleSize)
-{
-    const float supplyW = std::min(88.0f, visibleSize.width * 0.125f);
-    const float supplyH = std::min(34.0f, castle_world_layout::platformDepth(visibleSize) * 0.40f);
-    const float supplyY = obliqueWallTop(origin, visibleSize) -
-                          castle_world_layout::platformDepth(visibleSize) + 26.0f;
-    const float edgeInset = std::min(4.0f, visibleSize.width * 0.006f);
-    return {Rect(origin.x + edgeInset, supplyY, supplyW, supplyH),
-            Rect(origin.x + visibleSize.width - edgeInset - supplyW,
-                 supplyY, supplyW, supplyH)};
 }
 
 }  // namespace
@@ -194,12 +171,12 @@ bool MainScene::init()
     addChild(_worldRoot, 0);
     _battleRoot = Node::create();
     _worldRoot->addChild(_battleRoot, 1);
+    _projectiles = Node::create();
+    _worldRoot->addChild(_projectiles, 6);
     // 城墙设施（战场坐标，画在战场之上、弓之下）：魔法塔由城防成长放上去，火盆、战旗是默认陈设。
-    _wallFacilities = WallFacilityView::create();
-    _worldRoot->addChild(_wallFacilities, 2);
-    for (const auto& dressing : wall_facility::defaultDressing())
-        _wallFacilities->place(dressing.slot, dressing.kind);
-    _castleDefenseView.init(_battleRoot, _wallFacilities);
+    _wallFacilities = WallFacilityView::create(true);
+    _worldRoot->addChild(_wallFacilities, 3);
+    _castleDefenseView.init(_battleRoot, _projectiles, _wallFacilities);
     // 熔岩带变了（升级、布局、展台预览），背景要跟着为河道留位置、重画河岸。
     _castleDefenseView.setBandListener([this](const Rect& band) {
         if (_ground) _ground->setMoat(band);
@@ -209,12 +186,18 @@ bool MainScene::init()
 #endif
     initEconomyUI();
     // 三种玩法共用的城墙：放在主城面板之后，画在它上面；战斗时主城面板隐藏，城墙仍在。
-    _castleWall = CastleWallView::create();
-    _worldRoot->addChild(_castleWall, 0);
+    _castleWall = CastleWallView::create(true);
+    _castleWall->setCascadeColorEnabled(true);
+    _worldRoot->addChild(_castleWall, 2);
+    _wallImpacts.init(_worldRoot);
     _coinPickups.init(_battleRoot);
     _combatHud.init(this);
     _briefing.init(this);
+    _archeryView.init(_battleRoot);
+    _tutorialView.init(this, _battleRoot);
     _battleSettings.init(this);
+    _oathBow.init(_worldRoot);
+    _oathView.init(this, [this](OathView::Input input) { handleOathInput(input); });
     // 技能栏同理：必须先于 buildBattlefield 创建（布局重排在重建战场时统一做）
     _skillHud.init(this, _battleRoot);
 
@@ -224,11 +207,12 @@ bool MainScene::init()
 
     /////////////////////////////
     // 4. 射箭系统 + 怪物系统：对象池都在 init 时一次性建好（第一天就上，别后补）
-    _archer.init(_battleRoot);
+    _archer.init(_projectiles);
+    _archer.setSacred(true);
     _archer.refreshLoaded(currentCombatStats());
     initMonsterPool();
     _enemyBolts.init(_battleRoot);
-    _fireballs.init(_battleRoot);
+    _fireballs.init(_projectiles);
     _effects.init(_battleRoot);
     srand((unsigned int)time(nullptr));  // 随机车道用（真随机源，调试期足够）
 
@@ -257,7 +241,8 @@ bool MainScene::init()
     // scheduleUpdate() is required to ensure update(float) is called on every loop
     scheduleUpdate();
 
-    showEntryMenu();
+    if (GameData::getInstance().expeditionStage()) launchExpedition();
+    else showEntryMenu();
 
     return true;
 }
@@ -273,9 +258,6 @@ void MainScene::buildBattlefield()
     // 已装填的真实箭属于旧弓的子节点；先取回场景池，再销毁旧战场。
     _archer.clear();
     _archer.removeBow();
-    if (_wallBowStation)
-        _wallBowStation->removeFromParent();
-    _wallBowStation = nullptr;
 #if CG_DEBUG_TOOLS
     _debugLaneLines = nullptr;
     _debugDepthLines = nullptr;
@@ -313,6 +295,7 @@ void MainScene::buildBattlefield()
         m.node->setVisible(false);
     }
     _enemyBolts.clear();
+    _wallImpacts.clear();
     // 技能侧：飞行中火球/特效/待落箭雨一并回收（蓝量、冷却保留）
     _fireballs.clear();
     _researchCasts.clear();
@@ -323,6 +306,7 @@ void MainScene::buildBattlefield()
     _aimingSkill = -1;
     _aimDragging = false;
     _skillHud.hideIndicator();
+    _skillHud.hideHint();
 
     // ==================== 伪 2.5D 斜俯视（原作构图） ====================
     // 城墙在底（横条），地面在上；怪物从顶缘按车道推进
@@ -334,7 +318,7 @@ void MainScene::buildBattlefield()
     // 地形只负责视觉；怪物仍按原战斗坐标移动与排序。
     // 背景层包办地面、远处的雾、装饰和熔岩河的河岸：有熔岩时背景为河道留出位置并画好河岸，
     // 熔岩带变化时由下面登记的回调重画（见 init 里的 setBandListener）。
-    _ground = BattlefieldGround::create();
+    _ground = BattlefieldGround::create(true);
     _ground->layout(origin, visibleSize, wallTop, _castleDefenseView.lavaBand());
     _battlefield->addChild(_ground, 0);
 
@@ -368,20 +352,14 @@ void MainScene::buildBattlefield()
     // 它的坐标是“城内坐标”，节点放在 -cityPanDistance 处，墙顶平台正好落在战场底部。
     _castleWall->layout(origin, visibleSize);
     _castleWall->setPosition(Vec2(0.0f, -castle_world_layout::cityPanDistance(visibleSize)));
-    const float platformBase = wallTop - castle_world_layout::platformDepth(visibleSize);
-    const float centerX = (origin.x + right) * 0.5f;
-
     // 墙顶的设施挂点随可见区域和墙的远端边缘摆放；必须先于 layoutResearchBattle（它要用塔台上的发射点）。
     _wallFacilities->layout(Rect(origin, visibleSize), wallTop);
 
-    // 低矮石座落在墙顶平面上，与内侧墙垛留出间距。
-    const float mountY = platformBase + 54.0f;
-    const float baseY = platformBase + 44.0f;
-    _wallBowStation = IconView::create();
-    _wallBowStation->show(castle_wall_art::FRAME_BOW_STATION);
-    _wallBowStation->setPosition(Vec2(centerX, baseY));
-    _worldRoot->addChild(_wallBowStation, 2);
-    _archer.placeBow(_worldRoot, Vec2(centerX, mountY), 0.0f, 1.45f, 3);
+    const auto mount = kingdom_layout::bowPivot(Rect(origin, visibleSize), wallTop);
+    const float scale = kingdom_layout::wallScale(visibleSize);
+    _archer.placeBow(_worldRoot, mount, 0.f, scale, 5);
+    _oathBow.layout(mount, scale);
+    _oathView.layout(Rect(origin, visibleSize));
 
 #if CG_DEBUG_TOOLS
     // 出怪线（顶）：横向红色虚线，贯穿全宽
@@ -401,12 +379,16 @@ void MainScene::buildBattlefield()
     _skillHud.layout(origin, visibleSize);
     layoutResearchBattle(origin, visibleSize);
     layoutEconomyUI(origin, right, top);
-    _combatHud.layout(origin, visibleSize, wallSupplyRects(origin, visibleSize));
+    const auto counters = kingdom_layout::wallets(Rect(origin, visibleSize));
+    _combatHud.layout(origin, visibleSize, counters);
+    _battleWallet->layout(counters);
     _briefing.layout(origin, visibleSize);
+    _archeryView.layout(Rect(origin, visibleSize));
+    _tutorialView.layout(Rect(origin, visibleSize));
     _battleSettings.layout(origin, visibleSize);
     if (_campaignMenuPanel && _campaignMenuPanel->isVisible())
         _campaignMenuPanel->setPosition(Vec2(0.0f, -ModeHomePanel::cityPanDistance(visibleSize)));
-    if (isCampaignCityMenuOpen())
+    if (isCampaignCityMenuOpen() || _oathView.monitoring())
     {
         if (_campaignTransitioning)
         {
@@ -447,27 +429,32 @@ void MainScene::buildBattlefield()
 
 // ---------------------------------------------------------------------------
 // 共享战斗血条：只读取本局战斗状态，不持有生命规则。
-// 缩小的城墙血条与蓝条在屏幕左下角；Boss 条留在战场上沿。
+// 墙体与法力在左上，首领条在波次下方。
 // ---------------------------------------------------------------------------
 bool MainScene::isCombatHudPoint(const Vec2& point) const
 {
-    return _combatHud.containsPoint(point, _skillHud.manaRect());
+    return _skillHud.buttonAt(point) >= 0 || _combatHud.containsPoint(point, _skillHud.manaRect());
 }
 
 void MainScene::refreshCombatHUD()
 {
-    const bool battleVisible = _gameState == GameState::update || _battleSettings.isVisible();
-    _battleSettings.setButtonVisible(_gameState == GameState::update && !_battleSettings.isVisible());
+    const bool battleVisible = !_oathView.monitoring() && (_gameState == GameState::update || _battleSettings.isVisible());
+    setCombatControlsVisible(battleVisible);
+    _battleSettings.setButtonVisible(battleVisible && !_battleSettings.isVisible());
     BossHealthSummary boss;
     for (const auto& monster : _monsterPool)
     {
-        if (monster.active && monster.state != MonsterState::Dead && monster.type == MonsterType::Boss)
+        if (monster.active && monster.state != MonsterState::Dead && isBossMonster(monster.type))
         {
+            if (!boss.count) boss.name = monsterEntry(monster.type).name;
             ++boss.count;
             boss.current += std::max(0.0f, monster.hp);
             boss.maximum += monster.maxHp;
         }
     }
+    _battleWallet->setVisible(battleVisible);
+    _runBuffLabel->setVisible(battleVisible && _mode->appliesRunBuffs && !_runBuffLabel->getString().empty());
+    if (battleVisible) _combatHud.setWave(int(_waveDirector.index()), int(_waveDirector.waves().size()));
     _combatHud.refresh(battleVisible, _wallHP, _wallMaxHP, boss);
 }
 
@@ -478,7 +465,9 @@ void MainScene::openBattleSettings()
     _aimDragging = false;
     _aimingSkill = -1;
     _skillHud.hideIndicator();
+    _skillHud.hideHint();
     _battleSettings.setHomeName(_mode->homeName);
+    if (GameData::getInstance().tower().trip.startMs) pauseExpedition();
     _battleSettings.show();
     _gameState = GameState::pause;
     AXLOGI("[Battle] settings opened: mode={}", _mode->id);
@@ -486,6 +475,7 @@ void MainScene::openBattleSettings()
 
 void MainScene::closeBattleSettings()
 {
+    resumeExpedition();
     _battleSettings.hide();
     _gameState = GameState::update;
     AXLOGI("[Battle] settings closed: mode={}", _mode->id);
@@ -501,7 +491,8 @@ void MainScene::returnHome()
     _skillHud.hideIndicator();
     _battleSettings.hide();
     clearLevelModifiers();
-    GameData::getInstance().abandonRun();
+    if (GameData::getInstance().tower().trip.active()) GameData::getInstance().recall(oath::Stop::Manual);
+    else GameData::getInstance().abandonRun();
     refreshEconomyHUD();
     if (_mode->home == HomeKind::CampaignCity)
         showCampaignMenu(true);
@@ -534,6 +525,7 @@ void MainScene::onExit()
 
 void MainScene::onImGuiDraw()
 {
+    if (_debugPanelHidden) return;
     const ImVec2 viewport = ImGui::GetIO().DisplaySize;
     const ImVec2 initialSize(std::min(460.0f, viewport.x - 32.0f),
                              std::min(350.0f, viewport.y - 32.0f));
@@ -541,22 +533,28 @@ void MainScene::onImGuiDraw()
                                    viewport.y - initialSize.y - 16.0f),
                             ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(initialSize, ImGuiCond_FirstUseEver);
-    const bool upgradeOpen = _upgradePanel && _upgradePanel->isVisible();
-    if (upgradeOpen != _debugPanelParked)
+    // 开发工具在正式界面下沿收起，避免默认盖住第三个玩法入口和弹窗按钮。
+    const bool parkTools = (_developmentMenuPanel && _developmentMenuPanel->isVisible()) ||
+        (_modeSelectPanel && _modeSelectPanel->isVisible()) || (_roguelikeMenuPanel && _roguelikeMenuPanel->isVisible()) ||
+        (_choicePanel && _choicePanel->isVisible()) || _battleSettings.isVisible() || _settlementView.isVisible() ||
+        (_upgradePanel && _upgradePanel->isVisible()) || _oathView.opened() || isCampaignCityMenuOpen() ||
+        (_mode->mode == GameMode::Campaign && _gameState == GameState::update);
+    if (parkTools != _debugPanelParked)
     {
-        ImGui::SetNextWindowCollapsed(upgradeOpen, ImGuiCond_Always);
-        const ImVec2 position = upgradeOpen
-            ? ImVec2(viewport.x - initialSize.x - 16.0f, viewport.y - 42.0f)
-            : ImVec2(_debugPanelSavedPos.x, _debugPanelSavedPos.y);
+        ImGui::SetNextWindowCollapsed(parkTools, ImGuiCond_Always);
+        const ImVec2 position = parkTools
+            ? ImVec2(viewport.x - initialSize.x - 16.0f, viewport.y - 28.0f)
+            : (_debugPanelSavedPos.isZero() ? ImVec2(viewport.x - initialSize.x - 16.f, viewport.y - initialSize.y - 16.f)
+                                             : ImVec2(_debugPanelSavedPos.x, _debugPanelSavedPos.y));
         ImGui::SetNextWindowPos(position, ImGuiCond_Always);
-        _debugPanelParked = upgradeOpen;
+        _debugPanelParked = parkTools;
     }
     if (!ImGui::Begin("开发者工具"))
     {
         ImGui::End();
         return;
     }
-    if (!upgradeOpen)
+    if (!parkTools)
     {
         const ImVec2 position = ImGui::GetWindowPos();
         _debugPanelSavedPos = Vec2(position.x, position.y);
@@ -663,6 +661,11 @@ void MainScene::drawDevelopmentControlTab()
 void MainScene::drawTuningTab()
 {
     ImGui::SeparatorText("射箭");
+    auto& tuning = _archer.tuning();
+    const bool changedAssist = ImGui::Checkbox("辅助瞄准与移动预判", &tuning.assist);
+    const bool changedGuide = ImGui::Checkbox("瞄准辅助线", &tuning.guide);
+    if (changedAssist || changedGuide)
+        AXLOGI("[ContinuousFire] assist={}, guide={}", tuning.assist, tuning.guide);
     // 允许归零：箭从弓上脱离后停在发射点，便于逐帧检查单箭/多重箭表现。
     ImGui::SliderFloat("箭矢速度", &_archer.tuning().arrowSpeed, 0.0f, 2000.0f, "%.0f 像素/秒");
     if (_mode->fireRate == FireRateSource::Campaign)
@@ -696,12 +699,15 @@ void MainScene::drawTuningTab()
 
 void MainScene::drawMonsterTuningTab()
 {
-    static const char* monsterNames[] = {"普通怪", "快速怪", "远程怪", "护盾怪", "自爆怪",
-                                         "飞行怪", "治疗怪", "分裂怪", "狂暴怪", "幽灵怪",
-                                         "召唤怪", "护符怪", "Boss"};
+    static const auto monsterNames = [] {
+        std::array<const char*, MonsterBalance::TYPE_COUNT> names{};
+        for (size_t i = 0; i < names.size(); ++i) names[i] = monsterEntry(static_cast<MonsterType>(i)).name;
+        return names;
+    }();
     static const char* powerLabels[] = {"啃墙伤害", "啃墙伤害", "弹丸伤害", "啃墙伤害", "自爆伤害",
                                         "弹丸伤害", "治疗量", "啃墙伤害", "啃墙伤害", "啃墙伤害",
-                                        "召唤数量", "啃墙伤害", "单发伤害"};
+                                        "召唤数量", "啃墙伤害", "单发伤害", "啃墙伤害"};
+    static_assert(std::size(powerLabels) == MonsterBalance::TYPE_COUNT);
 
     ImGui::SeparatorText("全局");
     float baseSpeed = _monsterBalance.baseSpeed();
@@ -718,7 +724,7 @@ void MainScene::drawMonsterTuningTab()
     }
 
     ImGui::SeparatorText("类型参数");
-    ImGui::Combo("怪物类型", &_monsterTuningType, monsterNames,
+    ImGui::Combo("怪物类型", &_monsterTuningType, monsterNames.data(),
                  static_cast<int>(MonsterBalance::TYPE_COUNT));
     const auto type = static_cast<MonsterType>(_monsterTuningType);
     auto value      = _monsterBalance.parameters(type);
@@ -736,6 +742,8 @@ void MainScene::drawMonsterTuningTab()
     {
         changed |= ImGui::SliderFloat("生命上限", &value.maxHp, 1.0f, 100.0f, "%.1f");
     }
+    if (type == MonsterType::Buckler)
+        changed |= ImGui::SliderInt("木盾格挡次数", &value.guardHits, 1, 20);
     changed |= ImGui::SliderInt("金币掉落", &value.coinDrop, 1, 20);
     changed |= ImGui::SliderFloat("速度倍率", &value.speedMultiplier, 0.1f, 4.0f, "%.2f 倍");
     changed |= ImGui::SliderFloat("体型倍率", &value.bodyScale, 0.4f, 3.0f, "%.2f 倍");
@@ -746,9 +754,15 @@ void MainScene::drawMonsterTuningTab()
         changed |= ImGui::SliderFloat("行为间隔", &value.actionInterval, 0.1f, 10.0f, "%.2f 秒");
     }
 
+    float range = value.attackRange.value_or(0.f);
+    if (ImGui::DragFloat("攻击距离", &range, 1.f, 0.f, 2000.f, "%.1f 像素"))
+    {
+        value.attackRange = range;
+        changed = true;
+    }
     const bool usesStopRatio = type == MonsterType::Ranged || type == MonsterType::Flyer ||
                                type == MonsterType::Healer || type == MonsterType::Summoner ||
-                               type == MonsterType::Boss;
+                               isBossMonster(type);
     if (usesStopRatio)
     {
         changed |= ImGui::SliderFloat("驻足位置下限", &value.stopRatioMin, 0.05f, 0.90f, "%.2f 纵深");
@@ -765,12 +779,12 @@ void MainScene::drawMonsterTuningTab()
         const auto loggedType  = static_cast<MonsterType>(_monsterTuningDirtyType);
         const auto& loggedData = _monsterBalance.parameters(loggedType);
         AXLOGI("[CampaignBalance][MonsterTuning] updated: type={}, baseSpeed={}, baseBodyRadius={}, hp={}, coins={}, speedMul={}, "
-               "bodyScale={}, knockbackFactor={}, power={}, interval={}, stop=[{},{}]",
+               "bodyScale={}, knockbackFactor={}, power={}, interval={}, range={}, stop=[{},{}]",
                monsterNames[_monsterTuningDirtyType], _monsterBalance.baseSpeed(),
                _monsterBalance.baseBodyRadius(), loggedData.maxHp, loggedData.coinDrop,
                loggedData.speedMultiplier,
                loggedData.bodyScale, loggedData.knockbackFactor, loggedData.actionPower,
-               loggedData.actionInterval,
+               loggedData.actionInterval, loggedData.attackRange.value_or(-1.f),
                loggedData.stopRatioMin, loggedData.stopRatioMax);
         _monsterTuningDirtyType = -1;
     }
@@ -812,6 +826,7 @@ void MainScene::sandboxKillAllMonsters()
         }
     }
     _enemyBolts.clear();
+    _wallImpacts.clear();
     AXLOGI("[Sandbox] battlefield cleared: killed={}, enemyBoltsRecycled=true", killed);
 }
 
@@ -1025,7 +1040,7 @@ PlayerCombatStats MainScene::currentCombatStats() const
     base.multiShotDamage = data.attributeValue("multi_shot_damage");
     base.poisonSlow = data.attributeValue("poison_attack_slow");
     base.poisonDuration = data.attributeValue("poison_duration");
-    if (_rule == BattleRule::Headwind) base.arrowSpeedScale = _modifiers.headwind().arrowSpeedScale;
+    if (_rule == BattleRule::Headwind) base.arrowSpeedScale *= _modifiers.headwind().arrowSpeedScale;
     return _mode->appliesRunBuffs ? _runBuffs.resolve(base) : base;
 }
 
@@ -1036,12 +1051,14 @@ void MainScene::beginContinuousFire(ax::Touch* touch)
     {
         return;
     }
-    _archer.fireAt(_continuousFire.target(), currentCombatStats());
+    takeCommand();
+    aimAndFire();
 }
 
 void MainScene::stopContinuousFire(int touchId)
 {
     _continuousFire.stop(touchId);
+    if (!_continuousFire.active()) _archeryView.hideGuide();
 }
 
 // ---------------------------------------------------------------------------
@@ -1055,12 +1072,13 @@ void MainScene::killMonster(Monster& m)
         return;
     }
     m.state = MonsterState::Dead;
+    onOathKill(m.instanceId, m.type);
     auto& data = GameData::getInstance();
     const int coinsBefore = data.economy().runCoins();
     if (data.recordKill(m.coinDrop))
     {
         const int earned = data.economy().runCoins() - coinsBefore;
-        if (earned > 0)
+        if (earned > 0 && !data.tower().trip.active())
             _coinPickups.spawn(m.node->getPosition() + Vec2(0.0f, m.bodyR + 14.0f), earned);
     }
     refreshEconomyHUD();
@@ -1082,15 +1100,22 @@ bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
     {
         return false;
     }
-    // 护符怪的一次性全能护盾：挡【任何】伤害（箭和技能都挡）。挡下后重画皮，
-    // 金环消失——"盾破了"必须有即时视觉反馈，玩家才知道下一击能杀
-    if (m.shieldCharges > 0)
+    const auto guard = m.guard.intercept(kind, kind == DamageKind::Attack && _oath.miracles.breaksShield(m.instanceId));
+    if (guard.kind != MonsterGuard::Kind::None)
     {
-        m.shieldCharges--;
-        _effects.spawn(0, m.node->getPosition() + Vec2(0, m.bodyR), m.bodyR + 10.0f, 0.2f);  // 碎盾闪光
-        applyMonsterSkin(m);
-        return false;
+        if (guard.broken || kind == DamageKind::Attack)
+        {
+            const float x = guard.kind == MonsterGuard::Kind::Wood ? .43f * m.bodyR : 0;
+            _archeryView.guardImpact(guard, m.node->getPosition() + Vec2(x, m.bodyR * .45f), m.bodyR);
+#if CG_DEBUG_TOOLS
+            AXLOGD("[Guard] type={} blocked={} broken={} left={}", monsterTypeId(m.type), guard.blocked,
+                   guard.broken, m.guard.remaining());
+#endif
+        }
+        if (guard.broken || m.guard.cracked()) applyMonsterSkin(m);
+        if (guard.blocked) return false;
     }
+    if (_oath.miracles.marked(m.instanceId) && kind == DamageKind::Attack) dmg += std::max(1, dmg / 2);
     const auto result = resolveCombatDamage(m.hp, dmg, 0, m.abilities.reflection(), kind);
     m.hp = result.remainingHealth;
     if (result.applied > 0) m.sinceDamage = 0.0f;  // 再生：受伤后重新计时
@@ -1122,11 +1147,10 @@ void MainScene::applyKnockback(Monster& m, float sourceDistance)
     }
     const float distance = std::max(0.0f, sourceDistance) * m.knockbackFactor;
     Vec2 away = m.node->getPosition() - m.targetPos;
-    if (distance <= 0.0f || away.lengthSquared() < 1.0f)
-    {
-        return;
-    }
-    away.normalize();
+    if (distance <= 0.0f) return;
+    // 敌人脚底已经与攻城目标重合时，墙外法线仍给出有效的击退方向。
+    if (away.lengthSquared() < 1.0f) away = Vec2(0, 1);
+    else away.normalize();
     m.knockbackDirection = away;
     m.knockbackRemaining = std::min(MAX_QUEUED_KNOCKBACK,
                                     m.knockbackRemaining + distance);
@@ -1134,27 +1158,33 @@ void MainScene::applyKnockback(Monster& m, float sourceDistance)
 
 bool MainScene::hitMonsterWithArrow(const PlayerArcher::ArrowHit& arrow)
 {
+    // Both bodies move during one frame. Resolve the first contact along the
+    // segment so a fast arrow cannot skip a shield or a small target.
+    Monster* first = nullptr;
+    float earliest = 1.0f;
     for (auto& monster : _monsterPool)
     {
-        if (!monster.active || monster.state == MonsterState::Dead ||
-            (monster.type == MonsterType::Ghost && monster.ghostHidden))
-            continue;
-
-        const float hitRadius = monster.bodyR + 6.0f;
-        const Vec2 center = monster.node->getPosition() + Vec2(0, monster.bodyR);
-        if ((arrow.position - center).lengthSquared() >= hitRadius * hitRadius)
-            continue;
-
-        if (monster.type == MonsterType::Shield)
-            _effects.spawn(0, center, monster.bodyR + 8.0f, 0.18f);
-        else if (damageMonster(monster, arrow.damage) && monster.state != MonsterState::Dead)
-        {
-            applyKnockback(monster, arrow.knockbackDistance);
-            monster.researchStatus.poison(arrow.poisonSlow, arrow.poisonDuration);
-        }
-        return true;
+        if (!monster.interceptsArrows()) continue;
+        const Vec2 offset(0, monster.bodyR);
+        const float fraction = ArrowAim::contactFraction(
+            monster.previousPosition + offset - arrow.previous,
+            monster.node->getPosition() + offset - arrow.position, monster.bodyR);
+        if (fraction > earliest || (first && fraction == earliest)) continue;
+        earliest = fraction;
+        first = &monster;
     }
-    return false;
+    if (!first) return false;
+    if (damageMonster(*first, arrow.damage))
+    {
+        if (_oath.automatic) ++_oath.result.hits;
+        const bool killed = first->state == MonsterState::Dead;
+        const Vec2 travel = arrow.position - arrow.previous;
+        _archeryView.impact(first->instanceId, arrow.previous + travel * earliest, travel, first->bodyR, killed);
+        if (killed) return true;
+        applyKnockback(*first, arrow.knockbackDistance);
+        first->researchStatus.poison(arrow.poisonSlow, arrow.poisonDuration);
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1203,21 +1233,16 @@ void MainScene::initMonsterPool()
     for (int i = 0; i < MONSTER_POOL_SIZE; ++i)
     {
         Monster m;
-        m.node = IconView::create();  // 空壳：外观推迟到出生时按类型选帧（槽位与外观分离）
+        m.node = MonsterView::create();  // 空壳：外观推迟到出生时按类型选帧（槽位与外观分离）
         m.node->setVisible(false);
         _battleRoot->addChild(m.node, 2);  // zOrder 2：战场之上、箭矢（3）之下
-        // 三个状态标记都是怪物节点的子精灵，状态持续期间才显示，位置与怪物同为脚底原点。
-        // 冰冻：蓝色圆环；麻痹：黄色锯齿电纹（闪电技能的 stun 视觉）；蓄力：橙色光环（飞行怪攻击前摇的提示）。
-        // 具体帧和大小在 setupMonster 里按体型设置。
+        // 减速环衬在身后，电纹放在头顶。蓄力预警由 MonsterMotion 随招式驱动。
         m.slowMark = IconView::create();
         m.slowMark->setVisible(false);
-        m.node->addChild(m.slowMark, 1);
+        m.node->addChild(m.slowMark, -1);
         m.stunMark = IconView::create();
         m.stunMark->setVisible(false);
         m.node->addChild(m.stunMark, 1);
-        m.windupMark = IconView::create();
-        m.windupMark->setVisible(false);
-        m.node->addChild(m.windupMark, 1);
         // 精英词缀标记和号令光环：出生时按词缀决定显隐。光环放在怪物身体下面，不遮挡身体。
         m.affixMark = IconView::create();
         m.affixMark->setVisible(false);
@@ -1232,14 +1257,10 @@ void MainScene::initMonsterPool()
            MONSTER_BREATH_SPEED_MIN, MONSTER_BREATH_SPEED_MAX);
 }
 
-// 按类型选皮。读图识怪原则：每种怪都有专属的"零件"（盾环/引信/翅膀/十字…），
-// 玩家不用记颜色，看零件就知道威胁类型和应对方式。图形原稿在 Battle/BattleArt::drawMonster，
-// 开发版导出器把它烘焙成图集帧；这里只选帧并按体型缩放。
-// 护符怪带金环的那一帧只在 shieldCharges>0 时用，破盾后再调一次本函数就换成无环帧。
+// 只按当前防御状态选帧。木盾裂纹、破盾后的空手造型与魔封的独立光幕都由 MonsterView 显示。
 void MainScene::applyMonsterSkin(Monster& m)
 {
-    const bool shielded = m.type == MonsterType::Aegis && m.shieldCharges > 0;
-    m.node->show(BattleFrames::monster(m.type, shielded), m.bodyR);
+    m.node->show(m.type, m.bodyR, m.guard.active(), m.guard.cracked(), true);
 }
 
 // 出生点按出生方向算：spawn=出怪线（默认）；left/right=侧翼，从屏外滑入
@@ -1293,19 +1314,16 @@ void MainScene::spawnMinion(MonsterType type, const Vec2& pos)
 void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos, const Vec2& targetPos,
                              float configuredSpeed, EliteAffix affix)
 {
-    if (type == MonsterType::Boss) affix = EliteAffix::None;  // Boss 用独立的阶段规则，不套词缀
+    if (isBossMonster(type)) affix = EliteAffix::None;  // Boss 用独立的阶段规则，不套词缀
     m.active        = true;
     m.instanceId    = ++_nextMonsterInstanceId;
     m.state         = MonsterState::Walk;
-    m.attackTimer   = 0.0f;
     m.slowTimer     = 0.0f;   // 技能状态复位（池化复用，上一局的减速/麻痹不能带过来）
     m.stunTimer     = 0.0f;
     m.researchStatus.reset();
     m.knockbackDirection = Vec2::ZERO;
     m.knockbackRemaining = 0.0f;
-    m.windupTimer   = 0.0f;   // 攻击前摇复位（飞行怪/Boss）
     m.hp            = 1.0f;
-    m.shieldCharges = 0;      // 一次性护盾复位（护符怪在类型表里给 1 层）
     m.ghostHidden   = false;  // 幽灵状态复位
     m.ghostTimer    = GHOST_SHOW_TIME;
     m.type          = type;
@@ -1329,37 +1347,23 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     m.breathSpeed = MONSTER_BREATH_SPEED_MIN +
                     breathSpeedSeed * (MONSTER_BREATH_SPEED_MAX - MONSTER_BREATH_SPEED_MIN);
     m.node->setScale(1.0f);  // 对象池复用时清掉上一只怪停留的呼吸缩放
-    if (type == MonsterType::Aegis)
-    {
-        m.shieldCharges = 1;
-    }
+    m.guard.reset(type, parameters.guardHits);
     // 状态标记按体型缩放；show 会顺手把节点设为可见，所以紧跟着隐藏，之后由 updateMonsters 按状态显隐
     m.slowMark->show(BattleFrames::MARK_SLOW, m.bodyR);
     m.slowMark->setVisible(false);
-    m.stunMark->show(BattleFrames::MARK_STUN, m.bodyR);
+    m.stunMark->show(BattleFrames::MARK_STUN, m.bodyR * .83f);
+    m.stunMark->setPositionY(m.bodyR * 1.82f);
     m.stunMark->setVisible(false);
-    m.windupMark->show(BattleFrames::MARK_WINDUP, m.bodyR);
-    m.windupMark->setVisible(false);
-    // 开火距离与攻击间隔：近战贴墙啃；远程/治疗/召唤按战场纵深比例停在各自的
-    // 功能位（比例而非写死像素，横竖屏都成立）；飞行怪/Boss 进场后开始游荡
+    m.attack.reset(type, parameters.actionInterval * elite.intervalScale);
     const auto visibleSize = _director->getVisibleSize();
     const auto origin = _director->getVisibleOrigin();
-    const float fieldDepth = origin.y + visibleSize.height * SPAWN_RATIO -
-                             obliqueWallTop(origin, visibleSize);
-    if (parameters.stopRatioMax > 0.0f)
-    {
-        const float t = static_cast<float>(rand()) / RAND_MAX;
-        const float stopRatio = parameters.stopRatioMin +
-                                t * (parameters.stopRatioMax - parameters.stopRatioMin);
-        m.attackRange = fieldDepth * stopRatio;
-    }
-    else
-    {
-        m.attackRange = 6.0f;
-    }
-    m.attackInterval = parameters.actionInterval * elite.intervalScale;
-    m.targetPos = targetPos;
-    if (type == MonsterType::Flyer || type == MonsterType::Boss)
+    const float fieldDepth = origin.y + visibleSize.height * SPAWN_RATIO - obliqueWallTop(origin, visibleSize);
+    const float station = parameters.stopRatioMax > 0 ? static_cast<float>(rand()) / static_cast<float>(RAND_MAX) : 0.f;
+    m.reach = MonsterReach::resolve(parameters, fieldDepth, station, m.attack.airborne());
+    m.targetPos = m.attack.airborne() ? laneWallPos(m.lane) : targetPos;
+    m.previousPosition = spawnPos;
+    m.velocity = (m.targetPos - spawnPos).getNormalized() * m.speed;
+    if (type == MonsterType::Flyer || isBossMonster(type))
     {
         m.wanderTarget = pickFlyerWaypoint();  // 进场后的第一个游荡航点
         // 相位随机错开，避免所有飞行怪整齐划一地摆（集体同频摆动看着很假）
@@ -1370,7 +1374,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     setupElite(m, affix);
     applyMonsterSkin(m);
     m.node->setVisible(true);
-    if (type == MonsterType::Boss)
+    if (isBossMonster(type))
     {
         AXLOGI("[Campaign][CombatCore] boss spawned: hp={}, knockbackFactor={}", m.maxHp,
                parameters.knockbackFactor);
@@ -1399,6 +1403,7 @@ void MainScene::spawnMonster(MonsterType type, int lane, const std::string& from
     }
     setupMonster(*m, type, groupSpawnPos(from, m->lane) + jitter, laneWallPos(m->lane) + jitter,
                  configuredSpeed, affix);
+    _tutorial.spawned(type, from != "spawn");
 }
 
 // ---------------------------------------------------------------------------
@@ -1428,16 +1433,7 @@ void MainScene::activateLevel(size_t index, bool announceUnlocks)
 
 void MainScene::prepareEndlessWave(int waveNumber)
 {
-    std::vector<const WaveConfig*> templates;
-    const auto& levels = CampaignCatalog::shared().campaign().levels();
-    const size_t templateLevelCount = std::min<size_t>(5, levels.size());
-    for (size_t i = 0; i < templateLevelCount; ++i)
-    {
-        for (const auto& wave : levels[i].waves)
-        {
-            templates.push_back(&wave);
-        }
-    }
+    const auto& templates = CampaignCatalog::shared().endless().levels().front().waves;
     if (templates.empty())
     {
         _waveDirector.clear();
@@ -1447,7 +1443,7 @@ void MainScene::prepareEndlessWave(int waveNumber)
     const int safeWave = std::max(1, waveNumber);
     const size_t templateIndex = static_cast<size_t>(safeWave - 1) % templates.size();
     const int cycle = (safeWave - 1) / static_cast<int>(templates.size());
-    WaveConfig wave = *templates[templateIndex];
+    WaveConfig wave = templates[templateIndex];
     wave.name = StringUtils::format("无尽第 %d 波", safeWave);
     wave.restAfter = 2.0f;
     const float intervalScale = std::pow(0.93f, static_cast<float>(cycle));
@@ -1480,7 +1476,7 @@ void MainScene::showSkillUnlocks(const std::vector<SkillId>& skills)
         if (!names.empty()) names += "、";
         names += GameData::getInstance().skillDefinition(id).name;
     }
-    _skillHud.showHint("新技能解锁：" + names + "！", 4.0f);
+    _skillHud.showHint("已学会" + names + "！", 4.0f);
 }
 
 void MainScene::beginWave(size_t index)
@@ -1520,7 +1516,7 @@ void MainScene::updateWaves(float delta)
             std::string from = spawn.from;
             bool aligned = spawn.fixedLane;
             // 双翼夹击：出生线上的普通出怪每隔几只改走一翼，左右轮流；Boss 不参与。
-            if (_rule == BattleRule::Flank && from == "spawn" && spawn.type != MonsterType::Boss)
+            if (_rule == BattleRule::Flank && from == "spawn" && !isBossMonster(spawn.type))
             {
                 const auto side = flankSide(_flankOrdinal++, _modifiers.flank().every);
                 if (side != FlankSide::None)
@@ -1543,7 +1539,7 @@ void MainScene::updateWaves(float delta)
         AXLOGI("[Wave][{}] wave cleared: wave={}, completed={}, kills={}", _mode->logTag,
                _endlessWaveNumber, _endlessCompletedWaves,
                GameData::getInstance().economy().runKills());
-        if (_endlessCompletedWaves % 3 == 0) offerRunBuff();
+        if (_endlessCompletedWaves % RunBuffModel::WAVES_PER_OFFER == 0) offerRunBuff();
         else advanceEndlessWave();
         return;
     }
@@ -1553,9 +1549,8 @@ void MainScene::updateWaves(float delta)
 }
 
 // ---------------------------------------------------------------------------
-// 怪物状态机驱动：Walk → 沿车道向城墙移动；Attack → 每秒啃一口扣墙血；
-// Dead → 回收归池。状态机是游戏 AI 的入门结构：任何时刻怪物只在一个状态里，
-// 每个状态只做自己的事，跳转条件写在状态内部，清晰不易乱。
+// Walk 进入各自的驻足位置后才起手，Attack 在出手帧结算。击退出射程会重新接近。
+// Dead 由怪物池回收。
 // ---------------------------------------------------------------------------
 void MainScene::updateMonsters(float delta)
 {
@@ -1571,10 +1566,11 @@ void MainScene::updateMonsters(float delta)
         if (m.state != MonsterState::Dead)
         {
             const int burnDamage = m.researchStatus.advance(delta);
-            if (burnDamage > 0) damageMonster(m, burnDamage);
+            if (burnDamage > 0) damageMonster(m, burnDamage, DamageKind::Magic);
         }
+        m.previousPosition = m.node->getPosition();
         const DefenseTarget defenseTarget{m.instanceId, {}, (m.targetPos - m.node->getPosition()).length(),
-            m.type != MonsterType::Flyer && m.type != MonsterType::Boss};
+            m.type != MonsterType::Flyer && !isBossMonster(m.type)};
         const float researchMove = m.researchStatus.movementMultiplier() *
             (_researchBattle ? _castleDefense.movementMultiplier(defenseTarget) : 1);
         const float researchAttack = m.researchStatus.attackMultiplier();
@@ -1586,6 +1582,7 @@ void MainScene::updateMonsters(float delta)
             m.breathPhase -= 6.2831853f;
         }
         const float breath = sinf(m.breathPhase);
+        if (m.guard.needsMagic()) m.node->animateVeil(m.breathPhase);
         m.node->setScale(1.0f - MONSTER_BREATH_SCALE_X * breath,
                          1.0f + MONSTER_BREATH_SCALE_Y * breath);
         // 冰冻减速（技能系统）：计时衰减 + 蓝环标记显隐
@@ -1606,11 +1603,6 @@ void MainScene::updateMonsters(float delta)
         {
             m.stunMark->setVisible(m.stunTimer > 0.0f || m.researchStatus.poisoned() || m.researchStatus.shocked());
         }
-        // 攻击前摇标记（飞行怪）：橙环亮起 = "它要出手了"
-        if (m.windupMark)
-        {
-            m.windupMark->setVisible(m.windupTimer > 0.0f);
-        }
         // 击退是独立于 Walk/Attack 的短位移层：每帧先向远离城墙方向结算一小段，
         // 再让原状态机继续行动。这样不会瞬移，也不会额外制造一套 AI 状态。
         if (m.knockbackRemaining > 0.0f)
@@ -1623,16 +1615,11 @@ void MainScene::updateMonsters(float delta)
                                   origin.y + visibleSize.height - m.bodyR * 2.0f);
             m.node->setPosition(pushed);
             m.knockbackRemaining -= step;
-
-            // 贴墙/驻足单位被推离自己的攻击距离后，需要重新走回阵位。
-            // 飞行怪与 Boss 的 Attack 本身包含自由游荡，不切回 Walk。
-            if (m.state == MonsterState::Attack && m.type != MonsterType::Flyer &&
-                m.type != MonsterType::Boss &&
-                (m.targetPos - pushed).length() > m.attackRange + 2.0f)
-            {
-                m.state = MonsterState::Walk;
-                m.attackTimer = 0.0f;
-            }
+        }
+        if (m.state == MonsterState::Attack && !m.reach.permits((m.targetPos - m.node->getPosition()).length()))
+        {
+            m.attack.leaveRange();
+            m.state = MonsterState::Walk;
         }
         // 幽灵怪：显形/隐身周期轮转。隐身时半透明（看得见打不中，给玩家预判的线索），
         // 箭矢命中判定在 hitMonsterWithArrow 里跳过隐身个体
@@ -1646,6 +1633,8 @@ void MainScene::updateMonsters(float delta)
                 m.node->setOpacity(m.ghostHidden ? 70 : 255);  // 半透明而非全隐：保留威胁可读性
             }
         }
+        const Vec2 beforeMove = m.node->getPosition();
+        float approach = 60.f;
         switch (m.state)
         {
         case MonsterState::Walk:
@@ -1654,24 +1643,25 @@ void MainScene::updateMonsters(float delta)
             Vec2 pos    = m.node->getPosition();
             Vec2 target = m.targetPos;  // 出生时已含车道偏移，直线推进不纠偏
             Vec2 dir    = target - pos;
-            // 进入开火距离就停下：近战 6px（贴墙），远程 320px（停火线）
-            if (dir.length() <= m.attackRange)
+            const float travel = m.reach.travel(dir.length());
+            if (travel <= .001f)
             {
-                if (m.affix == EliteAffix::Command) _challenge.recordCommanderAtWall();
                 if (m.type == MonsterType::Bomber)
                 {
                     // 自爆怪：不啃墙，到站直接爆——一次性大伤害 + 爆炸特效。
                     // 被箭/技能提前点死走不到这里（killMonster 直接进 Dead），
                     // 所以"提前点杀不爆"的策略空间天然成立
                     _effects.spawn(0, pos + Vec2(0, m.bodyR), BOMBER_FX_RADIUS, 0.35f);
-                    damageWall(attackPower(m), m.instanceId);
+                    resolveWallStrike({m.targetPos, attackPower(m), m.instanceId, m.attack.action()});
                     killMonster(m);
                     break;
                 }
                 m.state = MonsterState::Attack;
-                // 近战/远程到站立刻来一发，不白等一拍；飞行怪不加速——
-                // 它的攻击频率严格按间隔走（规格：移动不影响攻击节奏）
-                m.attackTimer = m.type == MonsterType::Flyer ? 0.0f : m.attackInterval;
+                m.attack.arrive();
+#if CG_DEBUG_TOOLS
+                AXLOGD("[MonsterAttack] ready type={} distance={:.2f} limit={} lead={:.2f}",
+                       monsterTypeId(m.type), dir.length(), m.reach.limit, m.attack.cue().until);
+#endif
                 break;
             }
             dir.normalize();
@@ -1685,158 +1675,22 @@ void MainScene::updateMonsters(float delta)
             // 减速不打断状态机，只在移动这一步打折——麻痹（15%）优先于冰冻（35%）
             const float effSpeed = m.stunTimer > 0.0f ? spd * STUN_SLOW
                                  : m.slowTimer > 0.0f ? spd * FREEZE_SLOW : spd;
-            m.node->setPosition(pos + dir * effSpeed * researchMove * delta);
+            const float velocity = effSpeed * researchMove;
+            const float step = std::min(travel, velocity * delta);
+            // 在任意帧率下都精确停在驻足点，零距离怪不会越过城墙再折返。
+            m.node->setPosition(step >= travel ? target - dir * m.reach.stop : pos + dir * step);
+            if (velocity > 0) approach = (travel - step) / velocity;
             break;
         }
         case MonsterState::Attack:
         {
             if (m.stunTimer > 0.0f || m.researchStatus.frozen())
             {
-                break;  // 麻痹中：不能攻击也不能动（计时器也不走，解除后重新起手）
+                break;  // 暂停同一条出手时间轴，解除控制后接着播放
             }
-            // 飞行怪：游荡 ↔ 蓄力停滞 ↔ 发射 的循环。移动与攻击互斥——
-            // 要出手就得悬停（前摇看得见，玩家才有"快打断它"的反应窗口）
-            if (m.type == MonsterType::Flyer)
-            {
-                if (m.windupTimer > 0.0f)
-                {
-                    // 前摇中：悬停不动，计时走完才发射
-                    m.windupTimer -= delta * researchAttack;
-                    if (m.windupTimer <= 0.0f)
-                    {
-                        _enemyBolts.fire(m.node->getPosition() + Vec2(0, m.bodyR), laneWallPos(m.lane),
-                                      attackPower(m), m.instanceId);
-                        m.attackTimer = 0.0f;  // 从发射这一刻重新计下一发，频率恒定
-                    }
-                    break;
-                }
-                // 游荡：朝航点飞，叠加垂直正弦摆动让轨迹带弧度；到航点换下一个
-                Vec2 pos = m.node->getPosition();
-                Vec2 dir = m.wanderTarget - pos;
-                if (dir.length() < 14.0f)
-                {
-                    m.wanderTarget = pickFlyerWaypoint();  // 到航点，换下一个
-                    dir            = m.wanderTarget - pos;
-                }
-                if (dir.lengthSquared() > 1.0f)
-                {
-                    dir.normalize();
-                    m.wanderPhase += FLYER_SWAY_FREQ * delta;
-                    // 曲线轨迹：直线速度 + 垂直方向正弦摆动（steering 的雏形）
-                    Vec2 sway(-dir.y * sinf(m.wanderPhase) * FLYER_SWAY_AMP,
-                              dir.x * sinf(m.wanderPhase) * FLYER_SWAY_AMP);
-                    const float effSpeed = (m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed) * movementScale(m);
-                    m.node->setPosition(pos + (dir * effSpeed + sway) * researchMove * delta);
-                }
-                m.attackTimer += delta * researchAttack;
-                if (m.attackTimer >= m.attackInterval)
-                {
-                    m.attackTimer = m.attackInterval;  // 钳住不溢出，前摇结束才清零
-                    m.windupTimer = FLYER_WINDUP;      // 进入前摇：悬停蓄力
-                }
-                break;
-            }
-            // Boss：游荡（复用飞行怪的航点机制）+ 长前摇 + 扇形三连发。
-            // 长前摇是玩家的集火窗口——看到橙环亮 1.2 秒，所有技能都该招呼上去
-            if (m.type == MonsterType::Boss)
-            {
-                if (m.windupTimer > 0.0f)
-                {
-                    m.windupTimer -= delta * researchAttack;
-                    if (m.windupTimer <= 0.0f)
-                    {
-                        // 扇形三连发：以正对城墙点为轴横向散开
-                        const Vec2 from = m.node->getPosition() + Vec2(0, m.bodyR);
-                        for (int i = 0; i < BOSS_BOLT_COUNT; ++i)
-                        {
-                            const float off = (i - (BOSS_BOLT_COUNT - 1) / 2.0f) * BOSS_BOLT_SPREAD;
-                            _enemyBolts.fire(from, laneWallPos(m.lane) + Vec2(off, 0), attackPower(m), m.instanceId);
-                        }
-                        m.attackTimer = 0.0f;
-                    }
-                    break;
-                }
-                Vec2 pos = m.node->getPosition();
-                Vec2 dir = m.wanderTarget - pos;
-                if (dir.length() < 20.0f)
-                {
-                    m.wanderTarget = pickFlyerWaypoint();  // 到航点换下一个（全场自由飞）
-                    dir            = m.wanderTarget - pos;
-                }
-                if (dir.lengthSquared() > 1.0f)
-                {
-                    dir.normalize();
-                    m.wanderPhase += FLYER_SWAY_FREQ * 0.6f * delta;  // Boss 体重大，摆动更沉稳
-                    Vec2 sway(-dir.y * sinf(m.wanderPhase) * FLYER_SWAY_AMP * 0.7f,
-                              dir.x * sinf(m.wanderPhase) * FLYER_SWAY_AMP * 0.7f);
-                    const float effSpeed = (m.slowTimer > 0.0f ? m.speed * FREEZE_SLOW : m.speed) * movementScale(m);
-                    m.node->setPosition(pos + (dir * effSpeed + sway) * researchMove * delta);
-                }
-                m.attackTimer += delta * researchAttack;
-                if (m.attackTimer >= m.attackInterval)
-                {
-                    m.attackTimer = m.attackInterval;
-                    m.windupTimer = BOSS_WINDUP;  // 进入大招前摇
-                }
-                break;
-            }
-            // 治疗怪：不打城墙，攻击计时复用为治疗脉冲——给半径内友军回血。
-            // 阵型克制的核心：它站在怪群后方，逼玩家越过前排点杀后排
-            if (m.type == MonsterType::Healer)
-            {
-                m.attackTimer += delta * researchAttack;
-                if (m.attackTimer >= m.attackInterval)
-                {
-                    m.attackTimer -= m.attackInterval;
-                    const Vec2 c  = m.node->getPosition();
-                    const float r2 = HEALER_RADIUS * HEALER_RADIUS;
-                    for (auto& o : _monsterPool)
-                    {
-                        if (!o.active || o.state == MonsterState::Dead || &o == &m)
-                        {
-                            continue;
-                        }
-                        if ((o.node->getPosition() - c).lengthSquared() < r2 && o.hp < o.maxHp)
-                        {
-                            o.hp = std::min(o.maxHp, o.hp + m.actionPower);
-                        }
-                    }
-                    _effects.spawn(4, c + Vec2(0, m.bodyR), HEALER_RADIUS, 0.5f);  // 绿环治疗波
-                }
-                break;
-            }
-            // 召唤怪：不打城墙，攻击计时复用为召唤计时——在身边造普通怪。
-            // 不集火就越打越多；池容量是召唤通胀的天然刹车
-            if (m.type == MonsterType::Summoner)
-            {
-                m.attackTimer += delta * researchAttack;
-                if (m.attackTimer >= m.attackInterval)
-                {
-                    m.attackTimer -= m.attackInterval;
-                    const Vec2 at = m.node->getPosition() + Vec2(20.0f, 10.0f);
-                    for (int i = 0; i < m.actionPower; ++i)
-                    {
-                        spawnMinion(MonsterType::Normal, at + Vec2(8.0f * i, 0.0f));
-                    }
-                    _effects.spawn(0, at, 30.0f, 0.25f);  // 召唤出现的小爆光
-                }
-                break;
-            }
-            m.attackTimer += delta * researchAttack;
-            if (m.attackTimer >= m.attackInterval)
-            {
-                m.attackTimer -= m.attackInterval;
-                if (m.type == MonsterType::Ranged)
-                {
-                    // 远程：发射弹丸，伤害在弹丸命中城墙时结算
-                    _enemyBolts.fire(m.node->getPosition() + Vec2(0, m.bodyR), laneWallPos(m.lane),
-                                  attackPower(m), m.instanceId);
-                }
-                else
-                {
-                    damageWall(attackPower(m), m.instanceId);  // 近战：直接啃
-                }
-            }
+            if (m.attack.airborne() && !m.attack.charging())
+                advanceAirborne(m, delta, researchMove * (m.slowTimer > 0.f ? FREEZE_SLOW : 1.f));
+            if (m.attack.advance(delta * researchAttack)) releaseMonsterAction(m);
             break;
         }
         case MonsterState::Dead:
@@ -1844,6 +1698,12 @@ void MainScene::updateMonsters(float delta)
             m.node->setVisible(false);
             break;
         }
+        if (delta > 0) m.velocity = (m.node->getPosition() - beforeMove) / delta;
+        if (m.state == MonsterState::Dead) continue;
+        if (m.state == MonsterState::Attack && (m.stunTimer > 0 || m.researchStatus.frozen())) continue;
+        const auto cue = m.attack.cue(m.state == MonsterState::Walk ? approach : -1.f);
+        const Vec2 shot = m.targetPos - m.node->getPosition() - Vec2(0, m.bodyR);
+        m.node->pose(cue, shot, m.breathPhase);
     }
 }
 
@@ -1857,6 +1717,8 @@ void MainScene::clearField()
     stopContinuousFire();
     clearCoinPickups();
     _archer.clear();
+    _archeryView.clear();
+    _tutorialView.show("");
     for (auto& m : _monsterPool)
     {
         m.active = false;
@@ -1864,6 +1726,7 @@ void MainScene::clearField()
         m.node->setVisible(false);
     }
     _enemyBolts.clear();
+    _wallImpacts.clear();
     // 技能侧同步清场：火球/特效/待落箭雨
     _fireballs.clear();
     _researchCasts.clear();
@@ -1946,7 +1809,10 @@ void MainScene::showCampaignMenu(bool animateReturn)
 #if CG_DEBUG_TOOLS
     _developmentMenuPanel->setVisible(false);
 #endif
+    _oathView.close();
+    _oathBow.silence();
     _campaignMenuPanel->open();
+    _campaignMenuPanel->city()->setGuardHits(_monsterBalance.parameters(MonsterType::Buckler).guardHits);
     _archer.resetAim();
     _archer.resetCooldown();
     _archer.refreshLoaded(currentCombatStats());
@@ -2015,6 +1881,8 @@ void MainScene::showCurrentModeMenu()
 #if CG_DEBUG_TOOLS
 void MainScene::showDevelopmentMenu()
 {
+    GameData::getInstance().recall(oath::Stop::Manual);
+    _oathView.close();
     stopContinuousFire();
     _battleSettings.hide();
     clearField();
@@ -2122,7 +1990,12 @@ void MainScene::launchRun()
     _runBuffs.reset();
     resetBattleForRun();
     configureWaves();
+    _tutorial = {};
+    if (_mode->waveSource == WaveSource::CampaignLevel &&
+        !GameData::getInstance().hasClearedLevel(currentLevel().id))
+        _tutorial.begin(CampaignCatalog::shared().campaign().levels(), _levelIndex);
     applyLevelModifiers();
+    resetOath();
     refreshRunBuffHUD();
     AXLOGI("[{}] run started: stage={}, waves={}, wallHP={}, arrowDamage={}, multiShot={}, fireInterval={:.3f}",
            _mode->logTag, _levelIndex + 1, _waveDirector.waves().size(), _wallHP,
@@ -2167,12 +2040,14 @@ void MainScene::refreshWallPlaque()
     if (!_castleWall) return;
     if (_mode->plaque)
     {
+        _combatHud.setStage(_mode->plaque);
         _castleWall->setPlaque(_mode->plaque);
         return;
     }
     const int stage = _gameState == GameState::menu1
         ? GameData::getInstance().nextStage()
         : static_cast<int>(_levelIndex) + 1;
+    _combatHud.setStage(StringUtils::format("第 %d 关", stage));
     _castleWall->setPlaque(StringUtils::format("%d", stage));
 }
 
@@ -2181,7 +2056,7 @@ void MainScene::resetBattleForRun()
     stopContinuousFire();
     _battleSettings.hide();
     clearField();
-    const CampaignBattleSupplies supplies = _mode->consumesCampaignSupplies
+    const CampaignBattleSupplies supplies = _mode->consumesCampaignSupplies && !GameData::getInstance().tower().trip.active()
         ? GameData::getInstance().consumeCampaignSupplies() : CampaignBattleSupplies{};
     _wallMaxHP = GameData::getInstance().wallMaxHealth() + (supplies.wallKit ? 20 : 0);
     _wallHP    = _wallMaxHP;
@@ -2252,7 +2127,12 @@ void MainScene::damageWall(int dmg, MonsterInstanceId source, DamageKind kind)
     }
 #endif
     auto& data = GameData::getInstance();
+    if (const auto* attacker = livingMonster(source)) _oath.result.cause = attacker->type;
+    dmg = _oath.miracles.absorb(dmg, _wallHP);
+    if (dmg <= 0) return;
     const auto result = resolveCombatDamage(static_cast<float>(_wallHP), dmg, data.wallArmor(), data.wallReflection(), kind);
+    if (_oath.automatic && _wallHP > .3f * _wallMaxHP && result.remainingHealth <= .3f * _wallMaxHP)
+        _oath.alarm = true;
     _wallHP = static_cast<int>(result.remainingHealth);
     // 先完成本次攻击的反伤和击杀奖励，再结算城破；死亡/回收后的弹丸来源不接收反伤。
     if (result.reflected > 0)
@@ -2273,16 +2153,8 @@ void MainScene::damageWall(int dmg, MonsterInstanceId source, DamageKind kind)
 
 void MainScene::initEconomyUI()
 {
-    _coinCrate = SupplyCrateView::create(wall_supply_art::Kind::Coins);
-    _worldRoot->addChild(_coinCrate, 2);
-    _crystalCrate = SupplyCrateView::create(wall_supply_art::Kind::Crystals);
-    _worldRoot->addChild(_crystalCrate, 2);
-
-    _coinLabel = NumberView::create(NumberView::Style::Coins);
-    _worldRoot->addChild(_coinLabel, 3);
-
-    _crystalLabel = NumberView::create(NumberView::Style::Crystals);
-    _worldRoot->addChild(_crystalLabel, 3);
+    _battleWallet = KingdomWallet::create();
+    _worldRoot->addChild(_battleWallet, 7);
 
     _settlementView.init(this);
     _upgradePanel = UpgradePanel::create();
@@ -2292,7 +2164,14 @@ void MainScene::initEconomyUI()
         refreshEconomyHUD();
     });
     _upgradePanel->setCloseCallback([this]() {
-        showCampaignMenu();
+        // 工坊作为城内浮层关闭时保留仍在途的钟楼传令和车队。
+        if (isCampaignCityMenuOpen())
+        {
+            _archer.refreshLoaded(currentCombatStats());
+            refreshCampaignFacilities();
+            refreshEconomyHUD();
+        }
+        else showCampaignMenu();
         AXLOGI("[Progression][CampaignCity] workshop closed");
     });
     addChild(_upgradePanel, 30);
@@ -2316,14 +2195,20 @@ void MainScene::initEconomyUI()
     addChild(_modeSelectPanel, 45);
 
     _campaignMenuPanel = ModeHomePanel::create(ModeHomeKind::Campaign);
+    _campaignMenuPanel->city()->setGuardHits(_monsterBalance.parameters(MonsterType::Buckler).guardHits);
     _campaignMenuPanel->setStartCallback([this]() { beginCampaignBattle(); });
+    _campaignMenuPanel->setOathCallback([this]() {
+        if (_campaignTransitioning || !isCampaignCityMenuOpen() || _upgradePanel->isVisible()) return;
+        const auto& data = GameData::getInstance();
+        _oathView.open(data.tower(), data.economy(), data.nextStage());
+    });
     _campaignMenuPanel->setWorkshopCallback([this]() {
         if (_campaignTransitioning || !isCampaignCityMenuOpen() || _upgradePanel->isVisible()) return;
         // A facility is a modal over the city; hiding the city also resets its camera to the battlefield.
         _upgradePanel->openAt(UpgradePanel::Section::Attributes);
         AXLOGI("[Progression][CampaignCity] workshop opened");
     });
-    _worldRoot->addChild(_campaignMenuPanel, 0);
+    _worldRoot->addChild(_campaignMenuPanel, 8);
 
     _roguelikeMenuPanel = ModeHomePanel::create(ModeHomeKind::Roguelike);
     _roguelikeMenuPanel->setStartCallback([this]() {
@@ -2339,9 +2224,8 @@ void MainScene::initEconomyUI()
     addChild(_developmentMenuPanel, 46);
 #endif
 
-    _runBuffLabel = Label::createWithSystemFont("", "Arial", 21);
-    _runBuffLabel->setTextColor(Color4B(250, 220, 125, 255));
-    addChild(_runBuffLabel, 5);
+    _runBuffLabel = KingdomArt::label(this, "", 0, 0, 21, Color4B(255, 233, 177, 255), 5);
+    _runBuffLabel->enableOutline(Color4B(20, 39, 47, 255), 2);
 
     refreshEconomyHUD();
     refreshRunBuffHUD();
@@ -2359,17 +2243,13 @@ void MainScene::layoutEconomyUI(const Vec2& origin, float right, float top)
 #if CG_DEBUG_TOOLS
     _developmentMenuPanel->layout(origin, visibleSize);
 #endif
-    _runBuffLabel->setPosition(Vec2(origin.x + visibleSize.width * 0.5f, top - 64.0f));
+    _runBuffLabel->setPosition(Vec2(origin.x + visibleSize.width * 0.5f, top - 96.0f));
     _settlementView.layout(origin, visibleSize);
 }
 
 void MainScene::updateCoinPickups(float delta)
 {
-    const auto visibleSize = _director->getVisibleSize();
-    const auto origin = _director->getVisibleOrigin();
-    const auto supplies = wallSupplyRects(origin, visibleSize);
-    const Vec2 target(supplies[0].getMidX(),
-                      supplies[0].getMinY() + supplies[0].size.height * 0.58f);
+    const Vec2 target = _battleWallet->goldTarget();
     if (_coinPickups.update(delta, target))
         refreshEconomyHUD();
 }
@@ -2382,28 +2262,13 @@ void MainScene::clearCoinPickups()
 
 void MainScene::refreshEconomyHUD()
 {
-    if (!_coinLabel)
-    {
-        return;
-    }
+    if (!_battleWallet) return;
     const auto& economy = GameData::getInstance().economy();
+    const bool personal = !GameData::getInstance().tower().trip.active();
     const long long visibleCoins = static_cast<long long>(economy.totalCoins()) +
-                                   (economy.runActive() ? economy.runCoins() : 0) -
-                                   _coinPickups.pendingAmount();
-    _coinLabel->setString(StringUtils::format("%lld", std::max(0LL, visibleCoins)));
-    _crystalLabel->setString(StringUtils::format("%d", economy.totalCrystals()));
-
-    const auto visibleSize = _director->getVisibleSize();
-    const auto origin = _director->getVisibleOrigin();
-    const auto supplies = wallSupplyRects(origin, visibleSize);
-    _coinCrate->layout(supplies[0]);
-    _crystalCrate->layout(supplies[1]);
-    _coinLabel->setMaxWidth(supplies[0].size.width - 18.0f);
-    _crystalLabel->setMaxWidth(supplies[1].size.width - 18.0f);
-    _coinLabel->setPosition(Vec2(supplies[0].getMidX(),
-                                 supplies[0].getMinY() + supplies[0].size.height * 0.22f));
-    _crystalLabel->setPosition(Vec2(supplies[1].getMidX(),
-                                    supplies[1].getMinY() + supplies[1].size.height * 0.22f));
+                                   (personal && economy.runActive() ? economy.runCoins() - _coinPickups.pendingAmount() : 0);
+    _battleWallet->setAmounts(visibleCoins, economy.totalCrystals());
+    if (_campaignMenuPanel) _campaignMenuPanel->setAmounts(economy.totalCoins(), economy.totalCrystals());
 }
 
 void MainScene::refreshRunBuffHUD()
@@ -2424,7 +2289,7 @@ void MainScene::refreshRunBuffHUD()
         if (!text.empty()) text += "   ";
         text += StringUtils::format("%s Lv.%d", RunBuffModel::definition(id).name, stack);
     }
-    _runBuffLabel->setString(text);
+    KingdomArt::fit(_runBuffLabel, text, 530);
     _runBuffLabel->setVisible(_mode->appliesRunBuffs && !text.empty());
 }
 
@@ -2457,7 +2322,7 @@ void MainScene::offerRunBuff()
             definition.description,
             StringUtils::format("当前层数 %d  ->  %d", current,
                                 std::min(current + 1, definition.maxStacks)),
-            accents[static_cast<size_t>(id)],
+            accents[static_cast<size_t>(id)], ChoiceIcon::None, GrowthLore::shared().buff(definition.key),
         };
     }
     _choicePanel->open("无尽增益 · 三选一", "仅本次无尽守城生效，失败后全部清空", cards);
@@ -2566,8 +2431,22 @@ void MainScene::showSettlement(bool victory)
         result = GameData::getInstance().settlePracticeRun(victory);
         break;
     case SettlementKind::Campaign:
-        result = GameData::getInstance().settleRun(victory, stage,
-                                                    currentLevel().clearCrystals);
+    {
+        auto& data = GameData::getInstance();
+        const bool away = data.tower().trip.active();
+        _oath.result.wave = int(_waveDirector.index()) + 1;
+        _oath.result.wall = int(100.f * _wallHP / _wallMaxHP);
+        _oath.result.overloaded = _oath.rite.overloaded();
+        _oath.result.protection = _oath.miracles.protection();
+        _oath.result.nextMs = data.tower().trip.startMs > 0 ? _expeditionClock.cursor() : 0;
+        result = data.settleRun(victory, stage, currentLevel().clearCrystals, _oath.result);
+        if (result.committed && away)
+        {
+            _expeditionEnded = true;
+            _gameState = GameState::end;
+            return;
+        }
+    }
         break;
     }
     if (!result.committed)
@@ -2609,11 +2488,6 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     presentation.totalCoins = economy.totalCoins();
     presentation.totalCrystals = economy.totalCrystals();
     presentation.rewardName = rewardName;
-    if (_challenge.active())
-    {
-        presentation.challengeText = _modifiers.challengeSummary(_challenge.spec());
-        presentation.challengeMet = victory && _challenge.met();
-    }
     _briefing.hide();
     _settlementView.present(presentation);
     _upgradePanel->setStartRunCallback([this]() { startRun(); });
@@ -2657,13 +2531,13 @@ void MainScene::tryAimSkill(int index)
     {
         if (_researchBattle)
         {
-            _skillHud.showHint("此槽未携带法术，请在工坊的法术详情中选择", 1.8f);
+            _skillHud.showHint("此处空缺，可在城堡工坊携带法术", 1.8f);
             return;
         }
         const auto& definition = GameData::getInstance().skillDefinition(static_cast<SkillId>(index));
         _skillHud.showHint(definition.unlockStage > 0
-                               ? StringUtils::format("技能尚未解锁：第 %d 关自动解锁", definition.unlockStage)
-                               : "技能尚未解锁，可在结算后的城堡工坊购买", 1.8f);
+                               ? StringUtils::format("守到第 %d 关即可解锁", definition.unlockStage)
+                               : "回王城后，可在城堡工坊解锁", 1.8f);
         return;
     }
     if (_aimingSkill == index)
@@ -2686,10 +2560,11 @@ void MainScene::tryAimSkill(int index)
         _skillHud.showHint("蓝量不足！", 1.2f);
         return;
     }
+    stopContinuousFire();
     _aimingSkill = index;
     const char* names[SKILL_COUNT] = {"火球", "冰冻", "箭雨", "闪电"};
     const std::string name = _researchBattle ? equippedSpellName(index) : names[index];
-    _skillHud.showHint(StringUtils::format("「%s」在战场按下选择落点，抬起释放", name.c_str()), 0.0f);
+    _skillHud.showHint(StringUtils::format("「%s」按住选定落点，松开施放", name.c_str()), 0.0f);
     // 注意：预瞄阶段不显示范围圈——在战场上按下才出现（Stark 定的交互规格）
     AXLOGD("[Progression] aiming spell: {}", name);
 }
@@ -2737,7 +2612,6 @@ void MainScene::castSkill(const Vec2& pos)
         _skillHud.hideHint();
         return;
     }
-    noteChallengeSpell();
     _aimingSkill    = -1;
     _aimDragging    = false;
     _skillHud.hideIndicator();
@@ -2823,7 +2697,7 @@ void MainScene::castSkill(const Vec2& pos)
         }
         if (nearest)
         {
-            damageMonster(*nearest, 99);  // 主目标：直接电穿（高伤害，为以后多血怪预留）
+            damageMonster(*nearest, 99, DamageKind::Magic);  // 主目标：直接电穿（高伤害，为以后多血怪预留）
         }
         _effects.spawn(3, pos, LIGHTNING_RADIUS, 0.3f);  // 雷电劈落特效
         break;
@@ -2843,7 +2717,7 @@ void MainScene::updateSkills(float delta)
     _skillResources.advance(delta, GameData::getInstance().manaRegenBonus(), false, false);
 #endif
 
-    _skillHud.tickHint(delta, _aimingSkill >= 0);
+    _skillHud.tickHint(delta);
 
     _fireballs.update(delta, [this](const Vec2& target) {
         if (_researchBattle) return;
@@ -2852,7 +2726,7 @@ void MainScene::updateSkills(float delta)
         {
             if (!monster.active || monster.state == MonsterState::Dead) continue;
             const Vec2 center = monster.node->getPosition() + Vec2(0, monster.bodyR);
-            if ((center - target).lengthSquared() < radiusSquared) damageMonster(monster, static_cast<int>(std::ceil(monster.hp)));
+            if ((center - target).lengthSquared() < radiusSquared) damageMonster(monster, static_cast<int>(std::ceil(monster.hp)), DamageKind::Magic);
         }
         _effects.spawn(0, target, FIREBALL_RADIUS, 0.4f);
     });
@@ -2867,7 +2741,7 @@ void MainScene::updateSkills(float delta)
             Vec2 bodyCenter = m.node->getPosition() + Vec2(0, m.bodyR);
             if ((bodyCenter - position).lengthSquared() < r2)
             {
-                damageMonster(m, static_cast<int>(std::ceil(m.hp)));
+                damageMonster(m, static_cast<int>(std::ceil(m.hp)), DamageKind::Magic);
             }
         }
         _effects.spawn(2, position, 0.0f, 0.25f);
@@ -2886,6 +2760,15 @@ void MainScene::refreshSkillHUD()
 
 void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event* event)
 {
+    if (_oathView.opened()) return;
+    if (!_battleSettings.isVisible() && _gameState == GameState::update && !_campaignTransitioning)
+        for (auto* touch : touches)
+        {
+            const auto input = _oathView.touch(touch->getLocation());
+            if (input.command == OathView::Command::None) continue;
+            handleOathInput(input);
+            return;
+        }
     if (_battleSettings.isVisible())
     {
         for (auto* touch : touches)
@@ -2901,6 +2784,7 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
                 break;
             case BattleSettingsPanel::Action::Restart:
                 _battleSettings.hide();
+                GameData::getInstance().recall(oath::Stop::Manual);
                 restartRun();
                 AXLOGI("[Battle] run restarted from battle settings: mode={}", _mode->id);
                 break;
@@ -2981,19 +2865,15 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
         if (skillButton >= 0)
         {
             stopContinuousFire();
+            takeCommand();
             tryAimSkill(skillButton);
             return;
         }
         const Vec2 point = t->getLocation();
-        if (_gameState == GameState::update && isCombatHudPoint(point))
-        {
+        // 城墙是战斗中的安全区。放弃本局须在暂停菜单中明确选择回城。
+        if (_gameState == GameState::update &&
+            (isCombatHudPoint(point) || _combatHud.wallMeterRect().containsPoint(point)))
             return;
-        }
-        if (_gameState == GameState::update && _combatHud.wallMeterRect().containsPoint(point))
-        {
-            if (touches.size() == 1) returnHome();
-            return;
-        }
         // 瞄准模式下在战场【按下】：范围圈出现并开始跟随（拖动调整，抬起释放）
         if (_aimingSkill >= 0)
         {
@@ -3014,6 +2894,7 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
 
 void MainScene::onTouchesMoved(const std::vector<ax::Touch*>& touches, ax::Event* event)
 {
+    if (_oathView.opened()) return;
     if (_battleSettings.isVisible() || _settlementView.isVisible() || (_upgradePanel && _upgradePanel->isVisible()) ||
         (_choicePanel && _choicePanel->isVisible()) ||
         (_modeSelectPanel && _modeSelectPanel->isVisible())
@@ -3047,6 +2928,7 @@ void MainScene::onTouchesMoved(const std::vector<ax::Touch*>& touches, ax::Event
                     break;
                 }
                 _continuousFire.move(t->getID(), t->getLocation());
+                _tutorial.dragged(_continuousFire.dragDistance());
                 break;
             }
         }
@@ -3055,6 +2937,7 @@ void MainScene::onTouchesMoved(const std::vector<ax::Touch*>& touches, ax::Event
 
 void MainScene::onTouchesEnded(const std::vector<ax::Touch*>& touches, ax::Event* event)
 {
+    if (_oathView.opened()) return;
     for (auto&& t : touches)
     {
         stopContinuousFire(t->getID());
@@ -3100,7 +2983,14 @@ void MainScene::onTouchesCancelled(const std::vector<ax::Touch*>& touches, ax::E
 
 void MainScene::onKeyPressed(ax::EventKeyboard::KeyCode code, ax::Event* event)
 {
-    if (_battleSettings.isVisible()) return;
+#if CG_DEBUG_TOOLS
+    if (code == EventKeyboard::KeyCode::KEY_F2)
+    {
+        _debugPanelHidden = !_debugPanelHidden;
+        return;
+    }
+#endif
+    if (_battleSettings.isVisible() || _oathView.opened() || GameData::getInstance().tower().trip.active()) return;
 #if CG_DEBUG_TOOLS
     if ((_upgradePanel && _upgradePanel->isVisible()) ||
         (_choicePanel && _choicePanel->isVisible()) ||
@@ -3139,6 +3029,45 @@ void MainScene::onKeyReleased(ax::EventKeyboard::KeyCode code, ax::Event* event)
 {
 }
 
+void MainScene::advanceBattle(float delta)
+{
+    _archeryView.advance(delta);
+    if (_aimingSkill < 0) _tutorial.advance(delta);
+    // 关卡变化：横幅淡出、开战前停顿。停顿期间不出怪，让玩家看清规则。
+    updateLevelModifiers(delta);
+    // 波次管理：JSON 数据驱动出怪（取代写死的固定间隔）
+    if (_briefingHold <= 0.0f) updateWaves(delta);
+
+    // 射箭冷却每帧衰减；沙盒“射箭无冷却”只在开发构建存在。
+#if CG_DEBUG_TOOLS
+    _archer.advanceCooldown(delta, _sandboxNoFireCooldown);
+#else
+    _archer.advanceCooldown(delta, false);
+#endif
+    if (_gameState != GameState::update) return;
+    _archer.refreshLoaded(currentCombatStats());
+    advanceOath(delta);
+    if (_continuousFire.active())
+    {
+        aimAndFire();
+    }
+
+    // 游戏主循环：怪物移动、箭矢飞行、敌方弹丸、技能系统都在这里驱动
+    _wallImpacts.advance(delta);
+    updateMonsters(delta * _oath.miracles.timeScale());
+    if (_gameState != GameState::update) return;
+    _archer.updateProjectiles(delta,
+                              Rect(_director->getVisibleOrigin(), _director->getVisibleSize()),
+                              [this](const PlayerArcher::ArrowHit& arrow) {
+                                  return hitMonsterWithArrow(arrow);
+                              });
+    if (_gameState != GameState::update) return;
+    _enemyBolts.update(delta, [this](const auto& impact) { resolveWallStrike(impact); });
+    if (_gameState != GameState::update) return;
+    updateSkills(delta);  // M1：回蓝/冷却/火球弹道/箭雨/特效
+    updateCoinPickups(delta);
+}
+
 void MainScene::update(float delta)
 {
     switch (_gameState)
@@ -3159,33 +3088,8 @@ void MainScene::update(float delta)
             buildBattlefield();
         }
 
-        // 关卡变化：横幅淡出、开战前停顿、挑战计时。停顿期间不出怪，让玩家看清规则。
-        updateLevelModifiers(delta);
-        // 波次管理：JSON 数据驱动出怪（取代写死的固定间隔）
-        if (_briefingHold <= 0.0f) updateWaves(delta);
-
-        // 射箭冷却每帧衰减；沙盒“射箭无冷却”只在开发构建存在。
-#if CG_DEBUG_TOOLS
-        _archer.advanceCooldown(delta, _sandboxNoFireCooldown);
-#else
-        _archer.advanceCooldown(delta, false);
-#endif
-        _archer.refreshLoaded(currentCombatStats());
-        if (_continuousFire.active())
-        {
-            _archer.fireAt(_continuousFire.target(), currentCombatStats());
-        }
-
-        // 游戏主循环：怪物移动、箭矢飞行、敌方弹丸、技能系统都在这里驱动
-        updateMonsters(delta);
-        _archer.updateProjectiles(delta,
-                                  Rect(_director->getVisibleOrigin(), _director->getVisibleSize()),
-                                  [this](const PlayerArcher::ArrowHit& arrow) {
-                                      return hitMonsterWithArrow(arrow);
-                                  });
-        _enemyBolts.update(delta, [this](int damage, MonsterInstanceId source) { damageWall(damage, source); });
-        updateSkills(delta);  // M1：回蓝/冷却/火球弹道/箭雨/特效
-        updateCoinPickups(delta);
+        if (GameData::getInstance().tower().trip.startMs > 0) updateExpedition();
+        else advanceBattle(delta);
         break;
     }
 
@@ -3223,6 +3127,19 @@ void MainScene::update(float delta)
     }
 
     }  // switch
+    if (_expeditionEnded) finishExpeditionStage();
+    if (_gameState != GameState::update || _oathView.monitoring())
+        _archeryView.clear();
+    _projectiles->setVisible(_battleRoot->isVisible());
+    if (isCampaignCityMenuOpen() && !_campaignTransitioning && !_oathView.opened() && !_upgradePanel->isVisible())
+    {
+        auto* city = _campaignMenuPanel->city();
+        const bool blessed = city->blessing();
+        _campaignMenuPanel->advanceCity(delta);
+        if (!blessed && city->blessing()) _oathBow.bless();
+    }
+    updateOathView(delta);
+    refreshBattleHint();
     refreshCombatHUD();
 }
 
@@ -3233,6 +3150,7 @@ MainScene::MainScene()
 
 MainScene::~MainScene()
 {
+    _oathBow.silence();
     if (_touchListener)
         _eventDispatcher->removeEventListener(_touchListener);
     if (_keyboardListener)

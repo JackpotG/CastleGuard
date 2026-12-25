@@ -6,6 +6,7 @@
 struct PlayerSaveSnapshot
 {
     int version = 0;
+    std::string oath;  // Independently versioned optional extension to v7.
     int experience = 0;
     ResearchSpellLoadout::Slots researchLoadout{ResearchSpellId::None, ResearchSpellId::None, ResearchSpellId::None};
     int coins = 0;

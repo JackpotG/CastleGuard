@@ -31,6 +31,62 @@ std::string toJson(const rapidjson::Document& document)
 
 TEST_SUITE("MonsterBalance")
 {
+    TEST_CASE("every shipping monster has a reach, with true contact for normal and bomber")
+    {
+        MonsterBalance balance;
+        REQUIRE(balance.loadFromJson(productionConfig()));
+        for (size_t i = 0; i < MonsterBalance::TYPE_COUNT; ++i)
+        {
+            const auto& params = balance.parameters(static_cast<MonsterType>(i));
+            REQUIRE(params.attackRange.has_value());
+            CHECK(*params.attackRange >= 0);
+        }
+        CHECK_EQ(*balance.parameters(MonsterType::Normal).attackRange, 0);
+        CHECK_EQ(*balance.parameters(MonsterType::Bomber).attackRange, 0);
+        LevelConfig level;
+        level.monsterOverrides[MonsterType::Ranged].attackRange = 0;
+        CHECK_EQ(*balance.parametersForLevel(MonsterType::Ranged, &level).attackRange, 0);
+        CHECK(*balance.parameters(MonsterType::Ranged).attackRange > 0);
+
+        rapidjson::Document config;
+        config.Parse(productionConfig().c_str());
+        config["monsters"]["normal"]["attackRange"].SetFloat(-.1f);
+        CHECK_FALSE(balance.loadFromJson(toJson(config)));
+        config["monsters"]["normal"].RemoveMember("attackRange");
+        REQUIRE(balance.loadFromJson(toJson(config)));
+        CHECK_FALSE(balance.parameters(MonsterType::Normal).attackRange.has_value());
+    }
+
+    TEST_CASE("guardHits belongs to bucklers, is integral and survives a rejected reload")
+    {
+        MonsterBalance balance;
+        rapidjson::Document config;
+        config.Parse(productionConfig().c_str());
+        auto& wood = config["monsters"]["buckler"];
+        wood["guardHits"].SetInt(4);
+        REQUIRE(balance.loadFromJson(toJson(config)));
+        for (const int n : {0, 21})
+        {
+            wood["guardHits"].SetInt(n);
+            CHECK_FALSE(balance.loadFromJson(toJson(config)));
+        }
+        wood["guardHits"].SetDouble(1.5);
+        CHECK_FALSE(balance.loadFromJson(toJson(config)));
+        wood.RemoveMember("guardHits");
+        CHECK_FALSE(balance.loadFromJson(toJson(config)));
+        wood.AddMember("guardHits", 3, config.GetAllocator());
+        config["monsters"]["shield"].AddMember("guardHits", 3, config.GetAllocator());
+        CHECK_FALSE(balance.loadFromJson(toJson(config)));
+        CHECK_EQ(balance.parameters(MonsterType::Buckler).guardHits, 4);
+        auto edited = balance.parameters(MonsterType::Buckler);
+        edited.guardHits = 28;
+        balance.setParameters(MonsterType::Buckler, edited);
+        CHECK_EQ(balance.parameters(MonsterType::Buckler).guardHits, 20);
+        balance.reset(MonsterType::Buckler);
+        CHECK_EQ(balance.parameters(MonsterType::Buckler).guardHits, 4);
+        CHECK_EQ(balance.parameters(MonsterType::Shield).guardHits, 0);
+    }
+
     TEST_CASE("reflection config is optional, validated and reset with monster parameters")
     {
         MonsterBalance balance;
@@ -101,7 +157,7 @@ TEST_SUITE("MonsterBalance")
         REQUIRE(loaded);
         CHECK(error.empty());
 
-        CHECK_EQ(MonsterBalance::TYPE_COUNT, 13);
+        CHECK_EQ(MonsterBalance::TYPE_COUNT, 14);
         CHECK_EQ(balance.baseSpeed(), doctest::Approx(70.0f));
         CHECK_EQ(balance.baseBodyRadius(), doctest::Approx(15.0f));
 

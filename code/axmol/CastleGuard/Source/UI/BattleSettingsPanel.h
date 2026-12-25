@@ -25,8 +25,6 @@ private:
     ax::Node* _panel = nullptr;
     PanelArt* _art = nullptr;
     ax::Label* _title = nullptr;
-    ax::Label* _music = nullptr;
-    ax::Label* _effects = nullptr;
     ax::Label* _continue = nullptr;
     ax::Label* _city = nullptr;
     ax::Label* _restart = nullptr;

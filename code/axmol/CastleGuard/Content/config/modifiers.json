@@ -1,5 +1,5 @@
 {
-  "_comment": "精英词缀、战场规则与挑战目标的强度和文案。关卡在 waves.json 里选用：组的 elite、关的 rule、关的 challenge。缩放系数都是相对该怪物或该关当前数值的倍数。",
+  "_comment": "精英词缀与战场规则的强度和文案。关卡在 waves.json 里选用：组的 elite、关的 rule。缩放系数都是相对该怪物或该关当前数值的倍数。",
   "affixes": {
     "giant": {"name": "巨化", "summary": "生命与体型大幅提高，移动较慢", "hpScale": 2.5, "bodyScale": 1.35, "speedScale": 0.85},
     "swift": {"name": "迅捷", "summary": "移动与行动更快", "speedScale": 1.5, "intervalScale": 0.7},
@@ -12,9 +12,5 @@
     "manaSurge": {"name": "魔力涌动", "summary": "魔力回复加快，鼓励多放法术", "regenScale": 2.0},
     "headwind": {"name": "逆风弹道", "summary": "箭矢飞得更慢，需要预判走位", "arrowSpeedScale": 0.7},
     "reinforce": {"name": "精英增援", "summary": "每波开始额外出现带词缀的精英", "perWave": 1, "monster": "normal"}
-  },
-  "challenges": {
-    "spellLimit": {"name": "限用法术", "summary": "法术施放不超过 {target} 次"},
-    "commandFirst": {"name": "斩首号令", "summary": "不让任何号令精英抵达城墙"}
   }
 }

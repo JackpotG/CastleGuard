@@ -84,35 +84,72 @@
       "clearCrystals": 1,
       "waves": [
         {
-          "name": "试探",
-          "restAfter": 2.5,
+          "name": "第一箭",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 4,
-              "interval": 1.65,
-              "delay": 0
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 3,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 5.4,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 7.7,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         },
         {
-          "name": "第一次冲锋",
-          "restAfter": 2.5,
+          "name": "稳住弓弦",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 5,
-              "interval": 1.65,
+              "count": 4,
+              "interval": 1.8,
+              "delay": 0,
+              "lane": 5,
               "formation": "column",
               "useConfiguredSpeed": true,
-              "configuredSpeed": 70,
-              "delay": 0
+              "configuredSpeed": 70
             },
             {
-              "type": "fast",
-              "count": 1,
-              "interval": 1.65,
-              "delay": 8.25
+              "type": "normal",
+              "count": 3,
+              "interval": 1.8,
+              "delay": 7.5,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
@@ -122,195 +159,201 @@
       "id": "c1-02",
       "chapter": "c1",
       "locked": true,
-      "name": "第 2 关 · 两翼来敌",
+      "name": "第 2 关 · 左右移弓",
       "clearCrystals": 1,
       "waves": [
         {
-          "name": "侧翼突袭",
-          "restAfter": 2.5,
+          "name": "左右换线",
+          "restAfter": 1.7,
           "groups": [
             {
-              "from": "left",
-              "type": "fast",
-              "count": 1,
-              "interval": 1.3,
-              "delay": 0
-            },
-            {
-              "from": "right",
-              "delay": 4.5,
-              "type": "fast",
-              "count": 1,
-              "interval": 1.3
-            },
-            {
-              "interval": 1.7,
-              "delay": 5.05,
               "type": "normal",
-              "count": 3
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 2.3,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 4.6,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 6.9,
+              "lane": 8,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         },
         {
-          "name": "远程压制",
-          "restAfter": 2.5,
+          "name": "相邻双线",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 2.31,
-              "type": "ranged",
-              "count": 2,
-              "delay": 0
-            },
-            {
-              "interval": 1.3,
-              "delay": 2.86,
-              "formation": "row",
               "type": "normal",
-              "count": 1
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 2.5,
-              "delay": 7.91,
-              "type": "ranged",
-              "count": 1
+              "type": "normal",
+              "count": 2,
+              "interval": 1.7,
+              "delay": 2.5,
+              "lane": 4,
+              "formation": "row"
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "normal": {
+          "coinDrop": 2
+        }
+      }
     },
     {
       "id": "c1-03",
       "chapter": "c1",
       "locked": true,
-      "name": "第 3 关 · 火焰初醒",
+      "name": "第 3 关 · 列队来袭",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "铁壁",
-          "restAfter": 2.5,
+          "name": "持续连射",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 3.6,
-              "type": "shield",
-              "count": 1,
-              "delay": 0
+              "type": "normal",
+              "count": 3,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 0.85,
-              "delay": 5.08,
-              "formation": "row",
               "type": "normal",
-              "count": 2
-            },
-            {
-              "interval": 3,
-              "delay": 9.63,
-              "type": "normal",
-              "count": 1
+              "count": 2,
+              "interval": 1.7,
+              "delay": 5.6,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         },
         {
-          "name": "敢死队",
-          "restAfter": 2.5,
+          "name": "换线连射",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 2.31,
-              "type": "bomber",
-              "count": 1,
-              "delay": 0
-            },
-            {
-              "interval": 2.31,
-              "delay": 2,
-              "type": "fast",
-              "count": 1
-            },
-            {
-              "interval": 2.31,
-              "delay": 6,
               "type": "normal",
-              "count": 1
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 8,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 3.6,
-              "delay": 8.81,
-              "type": "shield",
-              "count": 1
-            }
-          ]
-        },
-        {
-          "name": "分裂增殖",
-          "restAfter": 3,
-          "groups": [
-            {
-              "interval": 3.46,
-              "type": "splitter",
-              "count": 1,
-              "delay": 0
-            },
-            {
-              "interval": 2.31,
-              "delay": 3,
-              "type": "fast",
-              "count": 1
+              "type": "normal",
+              "count": 3,
+              "interval": 1.7,
+              "delay": 3.8,
+              "lane": 3,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "normal": {
+          "coinDrop": 2
+        }
+      }
     },
     {
       "id": "c1-04",
       "chapter": "c1",
       "locked": true,
-      "name": "第 4 关 · 冰封战线",
+      "name": "第 4 关 · 横阵试炼",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "空袭",
-          "restAfter": 2.5,
+          "name": "两人一排",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 2.31,
-              "type": "flyer",
-              "count": 2,
-              "delay": 0
-            },
-            {
-              "interval": 1.55,
-              "delay": 4.14,
               "type": "normal",
-              "count": 2
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "row"
             },
             {
-              "interval": 2.5,
-              "delay": 10.31,
-              "type": "flyer",
-              "count": 1
+              "type": "normal",
+              "count": 2,
+              "interval": 1.7,
+              "delay": 4,
+              "lane": 3,
+              "formation": "row"
             }
           ]
         },
         {
-          "name": "幽灵夜行",
-          "restAfter": 3,
+          "name": "三人并进",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
               "count": 3,
-              "formation": "row",
-              "interval": 1.55,
-              "delay": 0
-            },
-            {
-              "interval": 2.31,
-              "type": "ghost",
-              "count": 1,
-              "delay": 4.14
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "row"
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "normal": {
+          "coinDrop": 2
+        }
+      }
     },
     {
       "id": "c1-05",
@@ -320,118 +363,152 @@
       "clearCrystals": 4,
       "waves": [
         {
-          "name": "前锋横阵",
-          "restAfter": 2.5,
+          "name": "中路长列",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 4,
-              "formation": "row",
-              "interval": 1.5
-            },
-            {
-              "type": "fast",
-              "count": 3,
+              "count": 5,
+              "interval": 1.55,
+              "delay": 0,
+              "lane": 5,
               "formation": "column",
-              "interval": 2.0,
-              "delay": 7
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         },
         {
-          "name": "长列冲锋",
-          "restAfter": 2.5,
+          "name": "交错推进",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 4,
+              "count": 3,
+              "interval": 3.2,
+              "delay": 0,
+              "lane": 4,
               "formation": "column",
-              "interval": 1.6
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "type": "fast",
-              "count": 3,
-              "interval": 2.0,
-              "delay": 7.8
+              "type": "normal",
+              "count": 2,
+              "interval": 3.2,
+              "delay": 1.6,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         },
         {
-          "name": "第二道横阵",
-          "restAfter": 2.5,
+          "name": "分批横阵",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 4,
-              "formation": "row",
-              "interval": 1.5
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 6,
+              "formation": "row"
             },
             {
-              "type": "fast",
+              "type": "normal",
               "count": 3,
-              "interval": 2.0,
-              "delay": 7
+              "interval": 1.7,
+              "delay": 4.5,
+              "lane": 3,
+              "formation": "row"
             }
           ]
         },
         {
-          "name": "怪潮终袭",
-          "restAfter": 2.5,
+          "name": "最后一列",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 4,
-              "formation": "row",
-              "interval": 1.5
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "type": "fast",
+              "type": "normal",
               "count": 3,
+              "interval": 1.7,
+              "delay": 4,
+              "lane": 7,
               "formation": "column",
-              "interval": 2.0,
-              "delay": 7
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "normal": {
+          "coinDrop": 2
+        }
+      }
     },
     {
       "id": "stretch-c1-01",
       "chapter": "c1",
       "locked": true,
-      "name": "第 6 关 · 城下试探·再战",
+      "name": "第 6 关 · 疾行斥候",
       "clearCrystals": 1,
       "waves": [
         {
-          "name": "试探",
-          "restAfter": 2.5,
+          "name": "快步突进",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 3,
-              "delay": 0
+              "type": "fast",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "第一次冲锋",
-          "restAfter": 2.5,
+          "name": "后发追兵",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 1.65,
+              "type": "normal",
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
               "formation": "column",
               "useConfiguredSpeed": true,
-              "configuredSpeed": 70,
-              "type": "normal",
-              "count": 3,
-              "delay": 0
+              "configuredSpeed": 70
             },
             {
-              "interval": 1.65,
-              "delay": 5,
+              "type": "normal",
+              "count": 2,
+              "interval": 1.7,
+              "delay": 3.6,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
               "type": "fast",
-              "count": 1
+              "count": 1,
+              "interval": 1.85,
+              "delay": 7.2,
+              "lane": 7,
+              "formation": "column"
             }
           ]
         }
@@ -441,57 +518,54 @@
       "id": "stretch-c1-02",
       "chapter": "c1",
       "locked": true,
-      "name": "第 7 关 · 两翼来敌·再战",
+      "name": "第 7 关 · 快慢相间",
       "clearCrystals": 1,
       "waves": [
         {
-          "name": "侧翼突袭",
-          "restAfter": 2.5,
+          "name": "追赶",
+          "restAfter": 1.7,
           "groups": [
             {
-              "from": "left",
-              "type": "fast",
-              "count": 1,
-              "interval": 1.3,
-              "delay": 0
-            },
-            {
-              "from": "right",
-              "delay": 4.5,
-              "type": "fast",
-              "count": 1,
-              "interval": 1.3
-            },
-            {
-              "interval": 1.7,
-              "delay": 5.05,
               "type": "normal",
-              "count": 3
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "fast",
+              "count": 2,
+              "interval": 1.85,
+              "delay": 4,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "远程压制",
-          "restAfter": 2.5,
+          "name": "左右错步",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 2,
-              "type": "ranged",
-              "count": 2,
-              "delay": 0
-            },
-            {
-              "interval": 1.3,
-              "delay": 2.55,
-              "formation": "row",
               "type": "normal",
-              "count": 2
+              "count": 3,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 2.5,
-              "delay": 7.04,
-              "type": "ranged",
-              "count": 1
+              "type": "fast",
+              "count": 3,
+              "interval": 2.35,
+              "delay": 2,
+              "lane": 4,
+              "formation": "column"
             }
           ]
         }
@@ -501,81 +575,74 @@
       "id": "stretch-c1-03",
       "chapter": "c1",
       "locked": true,
-      "name": "第 8 关 · 火焰初醒·再战",
+      "name": "第 8 关 · 疾行双线",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "铁壁",
-          "restAfter": 2.5,
+          "name": "左右冲锋",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 3.6,
-              "type": "shield",
-              "count": 1,
-              "delay": 0
+              "type": "fast",
+              "count": 3,
+              "interval": 1.85,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
-              "interval": 0.85,
-              "delay": 6.09,
-              "formation": "row",
-              "type": "normal",
-              "count": 3
-            },
-            {
-              "interval": 3,
-              "delay": 8.98,
-              "type": "normal",
-              "count": 1
+              "type": "fast",
+              "count": 2,
+              "interval": 1.85,
+              "delay": 5.8,
+              "lane": 7,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "敢死队",
-          "restAfter": 2.5,
+          "name": "追兵",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 1.82,
-              "type": "bomber",
-              "count": 1,
-              "delay": 0
-            },
-            {
-              "interval": 1.82,
-              "delay": 2,
-              "type": "fast",
-              "count": 1
-            },
-            {
-              "interval": 1.82,
-              "delay": 6,
               "type": "normal",
-              "count": 1
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 3.6,
-              "delay": 6.78,
-              "type": "shield",
-              "count": 1
+              "type": "fast",
+              "count": 2,
+              "interval": 1.85,
+              "delay": 3.8,
+              "lane": 6,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "分裂增殖",
-          "restAfter": 3,
+          "name": "两路快攻",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 2.73,
-              "types": [
-                "splitter",
-                "normal"
-              ],
-              "delay": 0
+              "type": "fast",
+              "count": 2,
+              "interval": 3.5,
+              "delay": 0,
+              "lane": 3,
+              "formation": "column"
             },
             {
-              "interval": 1.82,
-              "delay": 3.28,
               "type": "fast",
-              "count": 2
+              "count": 2,
+              "interval": 3.5,
+              "delay": 1.8,
+              "lane": 8,
+              "formation": "column"
             }
           ]
         }
@@ -585,49 +652,46 @@
       "id": "stretch-c1-04",
       "chapter": "c1",
       "locked": true,
-      "name": "第 9 关 · 冰封战线·再战",
+      "name": "第 9 关 · 先快后慢",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "空袭",
-          "restAfter": 2.5,
+          "name": "快慢列队",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 2,
-              "type": "flyer",
-              "count": 2,
-              "delay": 0
-            },
-            {
-              "interval": 1.55,
-              "delay": 3.55,
-              "type": "normal",
-              "count": 2
-            },
-            {
-              "interval": 2.5,
-              "delay": 7.94,
-              "type": "flyer",
-              "count": 1
+              "interval": 1.75,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "types": [
+                "fast",
+                "normal",
+                "fast",
+                "normal"
+              ]
             }
           ]
         },
         {
-          "name": "幽灵夜行",
-          "restAfter": 3,
+          "name": "列队追赶",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
-              "count": 3,
-              "formation": "row",
-              "interval": 1.55,
-              "delay": 0
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 1.82,
-              "type": "ghost",
-              "count": 1,
-              "delay": 2.4
+              "type": "fast",
+              "count": 3,
+              "interval": 1.85,
+              "delay": 4,
+              "lane": 7,
+              "formation": "column"
             }
           ]
         }
@@ -637,7 +701,7 @@
       "id": "stretch-c1-05",
       "chapter": "c1",
       "locked": true,
-      "name": "第 10 关 · 王城怪潮·再战",
+      "name": "第 10 关 · 疾行怪潮",
       "clearCrystals": 4,
       "waves": [
         {
@@ -648,14 +712,16 @@
               "type": "normal",
               "count": 5,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 3,
               "formation": "column",
               "interval": 1.9,
-              "delay": 7
+              "delay": 7.25,
+              "lane": 6
             }
           ]
         },
@@ -667,13 +733,16 @@
               "type": "normal",
               "count": 5,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 6
             },
             {
               "type": "fast",
               "count": 3,
               "interval": 1.9,
-              "delay": 9.4
+              "delay": 9.4,
+              "formation": "column",
+              "lane": 5
             }
           ]
         },
@@ -685,32 +754,37 @@
               "type": "normal",
               "count": 5,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 3,
               "interval": 1.9,
-              "delay": 7
+              "delay": 7.25,
+              "formation": "column",
+              "lane": 7
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 5,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 7
             },
             {
               "type": "fast",
               "count": 3,
               "formation": "column",
               "interval": 1.9,
-              "delay": 7
+              "delay": 8.0,
+              "lane": 4
             }
           ]
         }
@@ -720,53 +794,76 @@
       "id": "c1-06",
       "chapter": "c1",
       "locked": true,
-      "name": "第 11 关 · 荒原前哨",
+      "name": "第 11 关 · 远程哨兵",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "远程初见",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 3,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 4.95,
-              "from": "left",
-              "type": "fast",
-              "count": 2
+              "type": "ranged",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "弓手掩护",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "column",
-              "interval": 1.65,
+              "type": "normal",
+              "count": 2,
+              "interval": 1.7,
               "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "ranged",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 3.6,
+              "lane": 7,
+              "formation": "column"
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 6.2,
+              "lane": 5,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "先敌开火",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "interval": 1.75,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
               "types": [
                 "normal",
                 "fast"
               ]
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "right",
-              "type": "fast",
-              "count": 2
-            },
-            {
+              "type": "ranged",
+              "count": 2,
               "interval": 2.5,
-              "delay": 5.3,
-              "type": "normal",
-              "count": 1
+              "delay": 4,
+              "lane": 4,
+              "formation": "column"
             }
           ]
         }
@@ -780,7 +877,7 @@
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "侧翼",
+          "name": "先遣斥候",
           "restAfter": 2.5,
           "groups": [
             {
@@ -792,9 +889,10 @@
             {
               "interval": 1.3,
               "delay": 2,
-              "from": "right",
               "type": "fast",
-              "count": 2
+              "count": 2,
+              "formation": "column",
+              "lane": 7
             }
           ]
         },
@@ -806,10 +904,12 @@
               "interval": 2.2,
               "type": "ranged",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
-              "delay": 2.75,
+              "delay": 4,
               "formation": "row",
               "useConfiguredSpeed": true,
               "configuredSpeed": 70,
@@ -827,10 +927,11 @@
           "groups": [
             {
               "interval": 1.3,
-              "from": "left",
               "type": "fast",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "formation": "column",
+              "lane": 7
             },
             {
               "interval": 1.3,
@@ -841,9 +942,21 @@
             },
             {
               "delay": 7.19,
-              "type": "shield",
+              "type": "ranged",
               "count": 1,
-              "interval": 3.6
+              "interval": 2.6,
+              "lane": 4,
+              "formation": "column"
+            },
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 9.59,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
@@ -857,21 +970,35 @@
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "合流",
+          "name": "木盾先行",
+          "restAfter": 2.5,
+          "groups": [
+            {
+              "type": "buckler",
+              "count": 1,
+              "lane": 6,
+              "interval": 1.7,
+              "delay": 0
+            }
+          ]
+        },
+        {
+          "name": "先遣斥候",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 1.65,
               "type": "normal",
-              "count": 3,
+              "count": 2,
               "delay": 0
             },
             {
               "interval": 1.65,
               "delay": 3.85,
-              "from": "left",
               "type": "fast",
-              "count": 2
+              "count": 2,
+              "formation": "column",
+              "lane": 7
             }
           ]
         },
@@ -884,19 +1011,34 @@
               "type": "normal",
               "count": 2,
               "interval": 1,
-              "delay": 0
+              "delay": 0,
+              "lane": 5
             },
             {
               "interval": 2.47,
-              "delay": 2,
+              "delay": 4,
               "type": "ranged",
-              "count": 2
+              "count": 2,
+              "formation": "column",
+              "lane": 4
             },
             {
               "delay": 9.76,
-              "type": "shield",
+              "type": "ranged",
               "count": 1,
-              "interval": 3.6
+              "interval": 2.6,
+              "lane": 4,
+              "formation": "column"
+            },
+            {
+              "type": "buckler",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 12.16,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         },
@@ -914,9 +1056,10 @@
             {
               "interval": 1.65,
               "delay": 2.2,
-              "from": "right",
               "type": "fast",
-              "count": 1
+              "count": 1,
+              "formation": "column",
+              "lane": 7
             },
             {
               "interval": 2.47,
@@ -932,45 +1075,66 @@
       "id": "c1-09",
       "chapter": "c1",
       "locked": true,
-      "name": "第 14 关 · 荒原逆袭",
+      "name": "第 14 关 · 留意侧翼",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "前压",
-          "restAfter": 2.5,
+          "name": "左翼探路",
+          "restAfter": 1.3,
           "groups": [
             {
-              "interval": 1.55,
-              "type": "normal",
-              "count": 3,
-              "delay": 0
-            },
-            {
-              "interval": 1.55,
-              "delay": 4.65,
-              "from": "right",
               "type": "fast",
-              "count": 3
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 3,
+              "from": "left"
             }
           ]
         },
         {
-          "name": "攻城",
-          "restAfter": 2.5,
+          "name": "右翼跟进",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 3,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "fast",
+              "count": 2,
+              "interval": 3,
+              "delay": 5.4,
+              "lane": 8,
+              "from": "right"
+            }
+          ]
+        },
+        {
+          "name": "换边拦截",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
               "count": 4,
-              "formation": "row",
-              "interval": 1.55,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 1.55,
-              "delay": 2.14,
-              "from": "left",
-              "type": "fast",
-              "count": 1
+              "type": "buckler",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 6,
+              "lane": 3,
+              "from": "left"
             }
           ]
         }
@@ -991,14 +1155,16 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 3,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "lane": 5
             }
           ]
         },
@@ -1010,13 +1176,16 @@
               "type": "normal",
               "count": 6,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 3,
               "interval": 1.8,
-              "delay": 11.0
+              "delay": 11.0,
+              "formation": "column",
+              "lane": 7
             }
           ]
         },
@@ -1028,32 +1197,37 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 3,
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "formation": "column",
+              "lane": 4
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 6,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 5
             },
             {
               "type": "fast",
               "count": 3,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 9.5,
+              "lane": 6
             }
           ]
         }
@@ -1074,14 +1248,17 @@
               "interval": 1.65,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
               "interval": 1.65,
-              "delay": 4.95,
+              "delay": 6,
               "from": "left",
               "type": "fast",
-              "count": 2
+              "count": 2,
+              "lane": 3
             }
           ]
         },
@@ -1106,7 +1283,7 @@
             {
               "interval": 2.5,
               "delay": 5.3,
-              "type": "normal",
+              "type": "buckler",
               "count": 1
             }
           ]
@@ -1121,6 +1298,20 @@
       "clearCrystals": 2,
       "waves": [
         {
+          "name": "初见青光",
+          "restAfter": 1.2,
+          "groups": [
+            {
+              "type": "shield",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
+            }
+          ]
+        },
+        {
           "name": "侧翼",
           "restAfter": 2.5,
           "groups": [
@@ -1128,11 +1319,13 @@
               "interval": 1.3,
               "type": "normal",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
             },
             {
               "interval": 1.3,
-              "delay": 2,
+              "delay": 5,
               "from": "right",
               "type": "fast",
               "count": 2
@@ -1163,28 +1356,26 @@
           ]
         },
         {
-          "name": "追击",
-          "restAfter": 2.5,
+          "name": "再试火球",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 1.3,
-              "from": "left",
-              "type": "fast",
-              "count": 2,
-              "delay": 0
-            },
-            {
-              "interval": 1.3,
-              "delay": 2,
-              "formation": "column",
               "type": "normal",
-              "count": 1
+              "count": 2,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "delay": 6.85,
               "type": "shield",
               "count": 1,
-              "interval": 3.6
+              "interval": 1.7,
+              "delay": 4.2,
+              "lane": 7,
+              "formation": "column"
             }
           ]
         }
@@ -1205,11 +1396,13 @@
               "interval": 1.51,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 7,
+              "formation": "column"
             },
             {
               "interval": 1.51,
-              "delay": 3.56,
+              "delay": 5.1,
               "from": "left",
               "type": "fast",
               "count": 2
@@ -1217,53 +1410,64 @@
           ]
         },
         {
-          "name": "压阵",
-          "restAfter": 2.5,
+          "name": "盾后弓手",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
-              "type": "normal",
-              "count": 2,
-              "interval": 1,
-              "delay": 0
-            },
-            {
-              "interval": 2.26,
-              "delay": 2,
-              "type": "ranged",
-              "count": 2
-            },
-            {
-              "delay": 8.88,
               "type": "shield",
               "count": 1,
-              "interval": 3.6
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
+            },
+            {
+              "type": "ranged",
+              "count": 2,
+              "interval": 2.2,
+              "delay": 1.6,
+              "lane": 5,
+              "formation": "column"
+            },
+            {
+              "type": "normal",
+              "count": 2,
+              "interval": 1.7,
+              "delay": 7,
+              "lane": 7,
+              "formation": "row"
             }
           ]
         },
         {
-          "name": "围攻",
-          "restAfter": 2.5,
+          "name": "左右牵制",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 1.51,
+              "type": "buckler",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
               "formation": "column",
-              "type": "normal",
-              "count": 2,
-              "delay": 0
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 1.51,
-              "delay": 2.06,
-              "from": "right",
               "type": "fast",
-              "count": 1
+              "count": 1,
+              "interval": 1.7,
+              "delay": 2.3,
+              "lane": 8,
+              "from": "right"
             },
             {
-              "interval": 2.3,
-              "delay": 5,
-              "type": "ranged",
-              "count": 1
+              "type": "shield",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 5.5,
+              "lane": 4,
+              "formation": "column"
             }
           ]
         }
@@ -1284,34 +1488,39 @@
               "interval": 1.55,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 4.65,
+              "delay": 5.2,
               "from": "right",
               "type": "fast",
-              "count": 3
+              "count": 3,
+              "lane": 8
             }
           ]
         },
         {
-          "name": "攻城",
-          "restAfter": 2.5,
+          "name": "列队换线",
+          "restAfter": 1.7,
           "groups": [
             {
               "type": "normal",
               "count": 4,
-              "formation": "row",
-              "interval": 1.55,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 1.55,
-              "delay": 2,
-              "from": "left",
               "type": "fast",
-              "count": 1
+              "count": 1,
+              "interval": 1.85,
+              "delay": 6,
+              "lane": 7,
+              "formation": "column"
             }
           ]
         }
@@ -1321,7 +1530,7 @@
       "id": "stretch-c1-10",
       "chapter": "c1",
       "locked": true,
-      "name": "第 20 关 · 荒原怪潮·再战",
+      "name": "第 20 关 · 荒原怪潮·合流",
       "clearCrystals": 4,
       "waves": [
         {
@@ -1332,14 +1541,16 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "lane": 7
             }
           ]
         },
@@ -1351,13 +1562,16 @@
               "type": "normal",
               "count": 6,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 7
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 11.0
+              "delay": 11.0,
+              "formation": "column",
+              "lane": 4
             }
           ]
         },
@@ -1369,32 +1583,37 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "formation": "column",
+              "lane": 8
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 6,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 8
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 9.5,
+              "lane": 3
             }
           ]
         }
@@ -1404,55 +1623,85 @@
       "id": "c1-11",
       "chapter": "c1",
       "locked": true,
-      "name": "第 21 关 · 雾谷前哨",
+      "name": "第 21 关 · 雾中来客",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "显隐之间",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 3,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 4.95,
-              "from": "right",
               "type": "ghost",
-              "count": 2
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "虚实交错",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
+              "type": "normal",
+              "count": 3,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "ghost",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 4,
+              "lane": 7,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "交替显形",
+          "restAfter": 1.7,
+          "groups": [
+            {
               "type": "normal",
               "count": 2,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "left",
               "type": "ghost",
-              "count": 2
+              "count": 2,
+              "interval": 2.5,
+              "delay": 3.4,
+              "lane": 7,
+              "formation": "column"
             },
             {
-              "interval": 2.5,
-              "delay": 5.3,
               "type": "normal",
-              "count": 1
+              "count": 1,
+              "interval": 1.7,
+              "delay": 8,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "ghost": {
+          "maxHp": 52
+        }
+      }
     },
     {
       "id": "c1-12",
@@ -1462,40 +1711,53 @@
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "侧翼",
+          "name": "正面接敌",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 1.3,
               "type": "normal",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
             },
             {
-              "interval": 1.51,
-              "delay": 2,
-              "from": "left",
+              "interval": 2.5,
+              "delay": 4.6,
               "type": "ghost",
-              "count": 2
+              "count": 2,
+              "formation": "column",
+              "lane": 6
             }
           ]
         },
         {
-          "name": "远袭",
+          "name": "穿雾掩护",
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 2.2,
-              "type": "healer",
+              "interval": 2.5,
+              "type": "ghost",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "formation": "column",
+              "lane": 5
             },
             {
-              "delay": 2.75,
+              "delay": 3,
               "formation": "row",
               "type": "normal",
               "count": 2,
               "interval": 1.3
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 6,
+              "lane": 6,
+              "formation": "column"
             }
           ]
         },
@@ -1508,24 +1770,30 @@
               "from": "right",
               "type": "ghost",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 8
             },
             {
               "interval": 1.3,
-              "delay": 2.06,
+              "delay": 3.16,
               "formation": "column",
               "type": "normal",
               "count": 1
             },
             {
               "delay": 5,
-              "type": "normal",
+              "type": "buckler",
               "count": 1,
               "interval": 1.3
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "ghost": {
+          "maxHp": 52
+        }
+      }
     },
     {
       "id": "c1-13",
@@ -1542,19 +1810,22 @@
               "interval": 1.51,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
-              "interval": 2.26,
-              "delay": 3.56,
+              "interval": 2.5,
+              "delay": 5,
               "from": "right",
               "type": "ghost",
-              "count": 2
+              "count": 2,
+              "lane": 8
             }
           ]
         },
         {
-          "name": "压阵",
+          "name": "穿雾掩护",
           "restAfter": 2.5,
           "groups": [
             {
@@ -1565,16 +1836,26 @@
               "delay": 0
             },
             {
-              "interval": 2.26,
-              "delay": 2,
-              "type": "healer",
-              "count": 2
+              "interval": 2.5,
+              "delay": 0,
+              "type": "ghost",
+              "count": 2,
+              "formation": "column",
+              "lane": 5
             },
             {
               "delay": 5,
               "type": "normal",
               "count": 1,
               "interval": 1.51
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 6,
+              "lane": 6,
+              "formation": "column"
             }
           ]
         },
@@ -1591,7 +1872,7 @@
             },
             {
               "interval": 2.26,
-              "delay": 2.06,
+              "delay": 3.16,
               "from": "left",
               "type": "ghost",
               "count": 1
@@ -1604,7 +1885,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "ghost": {
+          "maxHp": 52
+        }
+      }
     },
     {
       "id": "c1-14",
@@ -1621,17 +1907,20 @@
               "interval": 1.55,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 7,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 4.65,
+              "delay": 5.6,
               "from": "left",
               "types": [
                 "ghost",
                 "ghost",
                 "normal"
-              ]
+              ],
+              "lane": 3
             }
           ]
         },
@@ -1672,11 +1961,13 @@
               "interval": 1.51,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             },
             {
               "interval": 1.51,
-              "delay": 3.56,
+              "delay": 5.4,
               "from": "right",
               "type": "ghost",
               "count": 2
@@ -1697,7 +1988,7 @@
             {
               "interval": 2.3,
               "delay": 2.06,
-              "type": "splitter",
+              "type": "ghost",
               "count": 1
             },
             {
@@ -1709,7 +2000,7 @@
             },
             {
               "interval": 1.51,
-              "delay": 5,
+              "delay": 6.5,
               "from": "left",
               "type": "normal",
               "count": 1
@@ -1724,18 +2015,20 @@
               "type": "boss",
               "count": 1,
               "interval": 3.6,
-              "delay": 0.0
+              "delay": 0.0,
+              "lane": 5,
+              "formation": "column"
             },
             {
               "interval": 1.51,
-              "delay": 6.43,
+              "delay": 8,
               "type": "normal",
-              "count": 2
+              "count": 3
             },
             {
               "interval": 2.5,
-              "delay": 9.55,
-              "type": "healer",
+              "delay": 12,
+              "type": "shield",
               "count": 1
             }
           ]
@@ -1757,14 +2050,17 @@
               "interval": 1.65,
               "type": "normal",
               "count": 4,
-              "delay": 0
+              "delay": 0,
+              "lane": 7,
+              "formation": "column"
             },
             {
               "interval": 1.65,
-              "delay": 6.6,
+              "delay": 6.8,
               "from": "right",
               "type": "ghost",
-              "count": 2
+              "count": 2,
+              "lane": 8
             }
           ]
         },
@@ -1773,24 +2069,25 @@
           "restAfter": 2.5,
           "groups": [
             {
+              "interval": 2.5,
+              "delay": 0,
+              "type": "normal",
+              "count": 1,
+              "lane": 6
+            },
+            {
               "formation": "row",
               "type": "normal",
               "count": 3,
               "interval": 1.65,
-              "delay": 0
+              "delay": 2
             },
             {
               "interval": 1.65,
-              "delay": 2,
+              "delay": 7,
               "from": "left",
               "type": "ghost",
               "count": 2
-            },
-            {
-              "interval": 2.5,
-              "delay": 6.18,
-              "type": "normal",
-              "count": 1
             }
           ]
         }
@@ -1811,11 +2108,13 @@
               "interval": 1.3,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
               "interval": 1.51,
-              "delay": 3.15,
+              "delay": 5.3,
               "from": "left",
               "type": "ghost",
               "count": 2
@@ -1823,21 +2122,31 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "穿雾掩护",
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 2.2,
-              "type": "healer",
+              "interval": 2.5,
+              "type": "ghost",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             },
             {
-              "delay": 2.75,
+              "delay": 3,
               "formation": "row",
               "type": "normal",
               "count": 2,
               "interval": 1.3
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 6,
+              "lane": 6,
+              "formation": "column"
             }
           ]
         },
@@ -1850,11 +2159,12 @@
               "from": "right",
               "type": "ghost",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 8
             },
             {
               "interval": 1.3,
-              "delay": 2.06,
+              "delay": 3.16,
               "formation": "column",
               "type": "normal",
               "count": 1
@@ -1884,11 +2194,13 @@
               "interval": 1.51,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 8,
+              "formation": "column"
             },
             {
               "interval": 2.26,
-              "delay": 3.56,
+              "delay": 4.9,
               "from": "right",
               "type": "ghost",
               "count": 2
@@ -1896,7 +2208,7 @@
           ]
         },
         {
-          "name": "压阵",
+          "name": "穿雾掩护",
           "restAfter": 2.5,
           "groups": [
             {
@@ -1907,16 +2219,26 @@
               "delay": 0
             },
             {
-              "interval": 2.26,
-              "delay": 2,
-              "type": "healer",
-              "count": 2
+              "interval": 2.5,
+              "delay": 0,
+              "type": "ghost",
+              "count": 2,
+              "formation": "column",
+              "lane": 5
             },
             {
               "delay": 5,
               "type": "normal",
               "count": 1,
               "interval": 1.51
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 6,
+              "lane": 6,
+              "formation": "column"
             }
           ]
         },
@@ -1933,14 +2255,14 @@
             },
             {
               "interval": 2.26,
-              "delay": 2.06,
+              "delay": 3.16,
               "from": "left",
               "type": "ghost",
               "count": 2
             },
             {
               "interval": 2.3,
-              "delay": 5,
+              "delay": 7.07,
               "type": "normal",
               "count": 1
             }
@@ -1963,17 +2285,20 @@
               "interval": 1.55,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 3,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 4.65,
+              "delay": 5.5,
               "from": "left",
               "types": [
                 "ghost",
                 "ghost",
                 "normal"
-              ]
+              ],
+              "lane": 3
             }
           ]
         },
@@ -2003,7 +2328,7 @@
       "id": "stretch-c1-15",
       "chapter": "c1",
       "locked": true,
-      "name": "第 30 关 · 雾谷怪潮·再战",
+      "name": "第 30 关 · 雾谷怪潮",
       "clearCrystals": 4,
       "waves": [
         {
@@ -2014,14 +2339,16 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "lane": 4
             }
           ]
         },
@@ -2033,13 +2360,16 @@
               "type": "normal",
               "count": 6,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 3
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 11.0
+              "delay": 11.0,
+              "formation": "column",
+              "lane": 8
             }
           ]
         },
@@ -2051,32 +2381,37 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "formation": "column",
+              "lane": 3
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 6,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 9.5,
+              "lane": 7
             }
           ]
         }
@@ -2086,51 +2421,76 @@
       "id": "c1-16",
       "chapter": "c1",
       "locked": true,
-      "name": "第 31 关 · 炎脊前哨",
+      "name": "第 31 关 · 引线将燃",
       "clearCrystals": 2,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "撞墙前拦截",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 3,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 4.95,
-              "from": "left",
               "type": "bomber",
-              "count": 2
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "追上前排",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
               "type": "normal",
               "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "right",
               "type": "bomber",
-              "count": 2
+              "count": 1,
+              "interval": 1.7,
+              "delay": 5,
+              "lane": 4,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "双侧引线",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 3,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 2.5,
-              "delay": 5.3,
+              "type": "bomber",
+              "count": 2,
+              "interval": 2.6,
+              "delay": 4.6,
+              "lane": 8,
+              "formation": "column"
+            },
+            {
               "type": "normal",
-              "count": 1
+              "count": 1,
+              "interval": 1.7,
+              "delay": 9,
+              "lane": 3,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
@@ -2151,26 +2511,31 @@
               "interval": 1.3,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
             },
             {
-              "interval": 1.3,
-              "delay": 3.15,
+              "interval": 3.4,
+              "delay": 5.4,
               "from": "right",
               "type": "bomber",
-              "count": 2
+              "count": 2,
+              "lane": 8
             }
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 2.2,
-              "type": "rager",
+              "interval": 2.8,
+              "type": "bomber",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "formation": "column",
+              "lane": 6
             },
             {
               "delay": 2.75,
@@ -2190,11 +2555,12 @@
               "from": "left",
               "type": "bomber",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 3
             },
             {
               "interval": 1.3,
-              "delay": 2,
+              "delay": 2.95,
               "formation": "column",
               "type": "normal",
               "count": 1
@@ -2224,14 +2590,17 @@
               "interval": 1.38,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 3,
+              "formation": "column"
             },
             {
-              "interval": 1.38,
-              "delay": 3.32,
+              "interval": 3.4,
+              "delay": 5,
               "from": "left",
               "type": "bomber",
-              "count": 2
+              "count": 2,
+              "lane": 3
             }
           ]
         },
@@ -2247,10 +2616,12 @@
               "delay": 0
             },
             {
-              "interval": 2.77,
+              "interval": 2.8,
               "delay": 2,
-              "type": "rager",
-              "count": 2
+              "type": "bomber",
+              "count": 2,
+              "formation": "column",
+              "lane": 6
             },
             {
               "delay": 9.35,
@@ -2273,14 +2644,14 @@
             },
             {
               "interval": 1.38,
-              "delay": 2,
+              "delay": 3.03,
               "from": "right",
               "type": "bomber",
               "count": 2
             },
             {
               "interval": 2.3,
-              "delay": 5,
+              "delay": 6.06,
               "type": "normal",
               "count": 1
             }
@@ -2303,17 +2674,20 @@
               "interval": 1.55,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 8,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 4.65,
+              "delay": 5.7,
               "from": "right",
               "types": [
                 "bomber",
                 "bomber",
                 "normal"
-              ]
+              ],
+              "lane": 8
             }
           ]
         },
@@ -2354,14 +2728,16 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "lane": 8
             }
           ]
         },
@@ -2373,13 +2749,16 @@
               "type": "normal",
               "count": 6,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 8
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 11.0
+              "delay": 11.0,
+              "formation": "column",
+              "lane": 3
             }
           ]
         },
@@ -2391,32 +2770,37 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "formation": "column",
+              "lane": 9
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 6,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 9
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 9.5,
+              "lane": 2
             }
           ]
         }
@@ -2437,14 +2821,17 @@
               "interval": 1.65,
               "type": "normal",
               "count": 4,
-              "delay": 0
+              "delay": 0,
+              "lane": 7,
+              "formation": "column"
             },
             {
               "interval": 1.65,
-              "delay": 6.6,
+              "delay": 6.8,
               "from": "left",
               "type": "bomber",
-              "count": 2
+              "count": 2,
+              "lane": 3
             }
           ]
         },
@@ -2453,24 +2840,25 @@
           "restAfter": 2.5,
           "groups": [
             {
+              "interval": 2.5,
+              "delay": 0,
+              "type": "normal",
+              "count": 1,
+              "lane": 6
+            },
+            {
               "formation": "row",
               "type": "normal",
               "count": 3,
               "interval": 1.65,
-              "delay": 0
+              "delay": 2
             },
             {
               "interval": 1.65,
-              "delay": 2,
+              "delay": 7,
               "from": "right",
               "type": "bomber",
               "count": 2
-            },
-            {
-              "interval": 2.5,
-              "delay": 5.3,
-              "type": "normal",
-              "count": 1
             }
           ]
         }
@@ -2491,11 +2879,13 @@
               "interval": 1.3,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
               "interval": 1.3,
-              "delay": 3.15,
+              "delay": 5.1,
               "from": "right",
               "type": "bomber",
               "count": 2
@@ -2503,14 +2893,16 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 2.2,
-              "type": "rager",
+              "type": "bomber",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             },
             {
               "delay": 2.75,
@@ -2530,11 +2922,12 @@
               "from": "left",
               "type": "bomber",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 3
             },
             {
               "interval": 1.3,
-              "delay": 2,
+              "delay": 2.95,
               "formation": "column",
               "type": "normal",
               "count": 1
@@ -2564,11 +2957,13 @@
               "interval": 1.28,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 9,
+              "formation": "column"
             },
             {
               "interval": 1.28,
-              "delay": 3.11,
+              "delay": 4.8,
               "from": "left",
               "type": "bomber",
               "count": 2
@@ -2589,7 +2984,7 @@
             {
               "interval": 2.56,
               "delay": 2,
-              "type": "rager",
+              "type": "bomber",
               "count": 2
             },
             {
@@ -2613,15 +3008,15 @@
             },
             {
               "interval": 1.28,
-              "delay": 2,
+              "delay": 2.93,
               "from": "right",
               "type": "bomber",
               "count": 2
             },
             {
               "interval": 2.3,
-              "delay": 5,
-              "type": "normal",
+              "delay": 5.86,
+              "type": "buckler",
               "count": 1
             }
           ]
@@ -2643,17 +3038,20 @@
               "interval": 1.55,
               "type": "normal",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 2,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 4.65,
+              "delay": 5.5,
               "from": "right",
               "types": [
                 "bomber",
                 "bomber",
                 "normal"
-              ]
+              ],
+              "lane": 8
             }
           ]
         },
@@ -2683,7 +3081,7 @@
       "id": "stretch-c1-20",
       "chapter": "c1",
       "locked": true,
-      "name": "第 40 关 · 炎脊怪潮·再战",
+      "name": "第 40 关 · 炎脊怪潮·回旋",
       "clearCrystals": 4,
       "waves": [
         {
@@ -2694,14 +3092,16 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "lane": 3
             }
           ]
         },
@@ -2713,13 +3113,16 @@
               "type": "normal",
               "count": 6,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 11.0
+              "delay": 11.0,
+              "formation": "column",
+              "lane": 9
             }
           ]
         },
@@ -2731,32 +3134,37 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "formation": "column",
+              "lane": 2
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 6,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 3
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 9.5,
+              "lane": 8
             }
           ]
         }
@@ -2766,55 +3174,81 @@
       "id": "c1-21",
       "chapter": "c1",
       "locked": true,
-      "name": "第 41 关 · 云崖前哨",
+      "name": "第 41 关 · 云崖空哨",
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "悬停时机",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "fast",
-              "count": 4,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 6.6,
-              "from": "right",
               "type": "flyer",
-              "count": 2
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "高低夹击",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
+              "type": "fast",
+              "count": 4,
+              "interval": 1.65,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
+            },
+            {
+              "type": "flyer",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 3.5,
+              "lane": 7,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "空中接力",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 4,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
+            },
+            {
               "type": "fast",
               "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.85,
+              "delay": 1.8,
+              "lane": 3,
+              "formation": "column"
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "left",
-              "type": "flyer",
-              "count": 2
-            },
-            {
-              "interval": 2.5,
-              "delay": 6.32,
-              "type": "aegis",
-              "count": 1
+              "type": "fast",
+              "count": 2,
+              "interval": 1.9,
+              "delay": 8,
+              "lane": 6,
+              "formation": "column"
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "flyer": {
+          "maxHp": 76
+        }
+      }
     },
     {
       "id": "c1-22",
@@ -2824,21 +3258,23 @@
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "侧翼",
+          "name": "正面接敌",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 1.3,
               "type": "fast",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
             },
             {
-              "interval": 1.3,
-              "delay": 3.15,
-              "from": "left",
+              "interval": 3.8,
+              "delay": 5.6,
               "type": "flyer",
-              "count": 2
+              "count": 2,
+              "lane": 7
             }
           ]
         },
@@ -2850,7 +3286,9 @@
               "interval": 2.2,
               "type": "ranged",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
             },
             {
               "delay": 2.75,
@@ -2870,24 +3308,32 @@
               "from": "right",
               "type": "flyer",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 8
             },
             {
               "interval": 1.3,
-              "delay": 2,
+              "delay": 2.95,
               "formation": "column",
               "type": "fast",
               "count": 1
             },
             {
               "delay": 5,
-              "type": "aegis",
-              "count": 1,
-              "interval": 1.92
+              "type": "fast",
+              "count": 2,
+              "interval": 1.9,
+              "formation": "column",
+              "lane": 6
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "flyer": {
+          "maxHp": 76
+        }
+      }
     },
     {
       "id": "c1-23",
@@ -2904,14 +3350,17 @@
               "interval": 1.28,
               "type": "fast",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 7,
+              "formation": "column"
             },
             {
-              "interval": 1.92,
-              "delay": 3.11,
+              "interval": 3.2,
+              "delay": 5.1,
               "from": "right",
               "type": "flyer",
-              "count": 2
+              "count": 2,
+              "lane": 8
             }
           ]
         },
@@ -2934,9 +3383,11 @@
             },
             {
               "delay": 5,
-              "type": "aegis",
-              "count": 1,
-              "interval": 2.56
+              "type": "fast",
+              "count": 2,
+              "interval": 1.9,
+              "formation": "column",
+              "lane": 6
             }
           ]
         },
@@ -2953,20 +3404,25 @@
             },
             {
               "interval": 1.92,
-              "delay": 2,
+              "delay": 2.93,
               "from": "left",
               "type": "flyer",
               "count": 2
             },
             {
               "interval": 2.3,
-              "delay": 5,
+              "delay": 6.5,
               "type": "ranged",
               "count": 1
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "flyer": {
+          "maxHp": 76
+        }
+      }
     },
     {
       "id": "c1-24",
@@ -2983,14 +3439,17 @@
               "interval": 1.55,
               "type": "fast",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 4.65,
+              "delay": 5.8,
               "from": "left",
               "type": "flyer",
-              "count": 3
+              "count": 3,
+              "lane": 3
             }
           ]
         },
@@ -3010,7 +3469,7 @@
               "formation": "column",
               "type": "fast",
               "count": 2,
-              "delay": 1.55
+              "delay": 1.65
             }
           ]
         }
@@ -3031,14 +3490,16 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 2
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "lane": 9
             }
           ]
         },
@@ -3050,13 +3511,16 @@
               "type": "normal",
               "count": 6,
               "formation": "column",
-              "interval": 1.6
+              "interval": 1.6,
+              "lane": 9
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 11.0
+              "delay": 11.0,
+              "formation": "column",
+              "lane": 2
             }
           ]
         },
@@ -3068,32 +3532,37 @@
               "type": "normal",
               "count": 6,
               "formation": "row",
-              "interval": 1.5
+              "interval": 1.5,
+              "lane": 4
             },
             {
               "type": "fast",
               "count": 4,
               "interval": 1.8,
-              "delay": 7
+              "delay": 8.7,
+              "formation": "column",
+              "lane": 10
             }
           ]
         },
         {
-          "name": "怪潮终袭",
+          "name": "双列终袭",
           "restAfter": 2.5,
           "groups": [
             {
               "type": "normal",
               "count": 6,
-              "formation": "row",
-              "interval": 1.5
+              "formation": "column",
+              "interval": 1.5,
+              "lane": 10
             },
             {
               "type": "fast",
               "count": 4,
               "formation": "column",
               "interval": 1.8,
-              "delay": 7
+              "delay": 9.5,
+              "lane": 1
             }
           ]
         }
@@ -3114,14 +3583,17 @@
               "interval": 1.65,
               "type": "fast",
               "count": 4,
-              "delay": 0
+              "delay": 0,
+              "lane": 3,
+              "formation": "column"
             },
             {
               "interval": 1.65,
-              "delay": 6.6,
+              "delay": 6.8,
               "from": "right",
               "type": "flyer",
-              "count": 2
+              "count": 2,
+              "lane": 8
             }
           ]
         },
@@ -3130,24 +3602,26 @@
           "restAfter": 2.5,
           "groups": [
             {
+              "interval": 1.9,
+              "delay": 0,
+              "type": "fast",
+              "count": 2,
+              "lane": 6,
+              "formation": "column"
+            },
+            {
               "formation": "row",
               "type": "fast",
               "count": 3,
               "interval": 1.65,
-              "delay": 0
+              "delay": 2
             },
             {
               "interval": 1.65,
-              "delay": 2,
+              "delay": 7,
               "from": "left",
               "type": "flyer",
               "count": 2
-            },
-            {
-              "interval": 2.5,
-              "delay": 6.2,
-              "type": "aegis",
-              "count": 1
             }
           ]
         }
@@ -3168,11 +3642,13 @@
               "interval": 1.3,
               "type": "fast",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 8,
+              "formation": "column"
             },
             {
               "interval": 1.3,
-              "delay": 3.15,
+              "delay": 5.5,
               "from": "left",
               "type": "flyer",
               "count": 2
@@ -3187,7 +3663,9 @@
               "interval": 2.2,
               "type": "ranged",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             },
             {
               "delay": 4.95,
@@ -3207,20 +3685,23 @@
               "from": "right",
               "type": "flyer",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 8
             },
             {
               "interval": 1.3,
-              "delay": 2,
+              "delay": 2.95,
               "formation": "column",
               "type": "fast",
               "count": 1
             },
             {
               "delay": 5,
-              "type": "aegis",
-              "count": 1,
-              "interval": 1.92
+              "type": "fast",
+              "count": 2,
+              "interval": 1.9,
+              "formation": "column",
+              "lane": 6
             }
           ]
         }
@@ -3241,11 +3722,13 @@
               "interval": 1.28,
               "type": "fast",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 2,
+              "formation": "column"
             },
             {
               "interval": 1.92,
-              "delay": 3.11,
+              "delay": 5.2,
               "from": "right",
               "type": "flyer",
               "count": 3
@@ -3271,9 +3754,11 @@
             },
             {
               "delay": 5,
-              "type": "aegis",
-              "count": 1,
-              "interval": 2.56
+              "type": "fast",
+              "count": 2,
+              "interval": 1.9,
+              "formation": "column",
+              "lane": 6
             }
           ]
         },
@@ -3290,14 +3775,14 @@
             },
             {
               "interval": 1.92,
-              "delay": 2,
+              "delay": 2.93,
               "from": "left",
               "type": "flyer",
               "count": 2
             },
             {
               "interval": 2.3,
-              "delay": 5,
+              "delay": 6.5,
               "type": "ranged",
               "count": 1
             }
@@ -3320,14 +3805,17 @@
               "interval": 1.55,
               "type": "fast",
               "count": 4,
-              "delay": 0
+              "delay": 0,
+              "lane": 9,
+              "formation": "column"
             },
             {
               "interval": 1.55,
-              "delay": 6.2,
+              "delay": 6.6,
               "from": "left",
               "type": "flyer",
-              "count": 3
+              "count": 3,
+              "lane": 3
             }
           ]
         },
@@ -3347,7 +3835,7 @@
               "formation": "column",
               "type": "fast",
               "count": 2,
-              "delay": 1.55
+              "delay": 1.65
             }
           ]
         }
@@ -3368,11 +3856,13 @@
               "interval": 1.28,
               "type": "fast",
               "count": 3,
-              "delay": 0
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
             },
             {
               "interval": 1.28,
-              "delay": 3.11,
+              "delay": 5.2,
               "from": "right",
               "type": "flyer",
               "count": 2
@@ -3391,10 +3881,12 @@
               "delay": 0
             },
             {
-              "interval": 2.3,
+              "interval": 1.9,
               "delay": 2,
-              "type": "aegis",
-              "count": 1
+              "type": "fast",
+              "count": 2,
+              "formation": "column",
+              "lane": 6
             },
             {
               "interval": 1.28,
@@ -3405,7 +3897,7 @@
             },
             {
               "interval": 1.28,
-              "delay": 5,
+              "delay": 6.5,
               "from": "left",
               "type": "flyer",
               "count": 1
@@ -3420,17 +3912,19 @@
               "type": "boss",
               "count": 1,
               "interval": 3.6,
-              "delay": 0.0
+              "delay": 0.0,
+              "lane": 6,
+              "formation": "column"
             },
             {
               "interval": 1.28,
-              "delay": 8.55,
+              "delay": 9,
               "type": "fast",
               "count": 2
             },
             {
               "interval": 2.5,
-              "delay": 10.39,
+              "delay": 12,
               "type": "ranged",
               "count": 2
             }
@@ -3442,51 +3936,76 @@
       "id": "c1-26",
       "chapter": "c2",
       "locked": true,
-      "name": "第 51 关 · 裂隙前哨",
+      "name": "第 51 关 · 裂隙初开",
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "一分为二",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 4,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 6.6,
-              "from": "left",
               "type": "splitter",
-              "count": 2
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "裂隙守卫",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
+              "type": "normal",
+              "count": 4,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            },
+            {
+              "type": "splitter",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 6.5,
+              "lane": 6,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "双生突击",
+          "restAfter": 1.7,
+          "groups": [
+            {
               "type": "normal",
               "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "right",
               "type": "splitter",
-              "count": 2
+              "count": 2,
+              "interval": 3.8,
+              "delay": 5,
+              "lane": 5,
+              "formation": "column"
             },
             {
-              "interval": 2.5,
-              "delay": 5.3,
               "type": "normal",
-              "count": 1
+              "count": 1,
+              "interval": 1.7,
+              "delay": 11,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
@@ -3500,7 +4019,7 @@
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "侧翼",
+          "name": "正面接敌",
           "restAfter": 2.5,
           "groups": [
             {
@@ -3510,21 +4029,22 @@
               "delay": 0
             },
             {
-              "interval": 1.3,
-              "delay": 3.15,
-              "from": "right",
+              "interval": 2.8,
+              "delay": 5.3,
               "type": "splitter",
-              "count": 2
+              "count": 2,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 2.2,
-              "type": "summoner",
+              "type": "splitter",
               "count": 1,
               "delay": 0
             },
@@ -3534,6 +4054,14 @@
               "type": "normal",
               "count": 4,
               "interval": 1.3
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 8.6,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
@@ -3542,11 +4070,12 @@
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 1.3,
+              "interval": 3.2,
               "from": "left",
               "type": "splitter",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 3
             },
             {
               "interval": 1.3,
@@ -3573,7 +4102,7 @@
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "合流",
+          "name": "正面接敌",
           "restAfter": 2.5,
           "groups": [
             {
@@ -3583,14 +4112,15 @@
               "delay": 0
             },
             {
-              "interval": 1.92,
-              "delay": 3.11,
-              "from": "left",
+              "interval": 2.8,
+              "delay": 5.3,
               "types": [
                 "splitter",
                 "splitter",
                 "normal"
-              ]
+              ],
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
@@ -3608,7 +4138,7 @@
             {
               "interval": 3.21,
               "delay": 2,
-              "type": "summoner",
+              "type": "splitter",
               "count": 1
             },
             {
@@ -3616,6 +4146,14 @@
               "type": "ghost",
               "count": 1,
               "interval": 1.92
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 8.6,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
@@ -3631,11 +4169,12 @@
               "delay": 0
             },
             {
-              "interval": 1.92,
+              "interval": 3.2,
               "delay": 2,
               "from": "right",
               "type": "splitter",
-              "count": 2
+              "count": 2,
+              "lane": 8
             },
             {
               "interval": 2.3,
@@ -3862,12 +4401,12 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 2.2,
-              "type": "summoner",
+              "type": "splitter",
               "count": 1,
               "delay": 0
             },
@@ -3877,6 +4416,14 @@
               "type": "normal",
               "count": 4,
               "interval": 1.3
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 8.6,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
@@ -3951,7 +4498,7 @@
             {
               "interval": 2.98,
               "delay": 2,
-              "type": "summoner",
+              "type": "splitter",
               "count": 1
             },
             {
@@ -3959,6 +4506,14 @@
               "type": "ghost",
               "count": 1,
               "interval": 1.79
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 8.6,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
@@ -4128,51 +4683,70 @@
       "id": "c1-31",
       "chapter": "c2",
       "locked": true,
-      "name": "第 61 关 · 铁幕前哨",
+      "name": "第 61 关 · 护符先遣",
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "护符挡箭",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 4,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 6.6,
-              "from": "right",
-              "type": "normal",
-              "count": 2
+              "type": "aegis",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "两路援军",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
               "type": "normal",
               "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "left",
               "type": "normal",
-              "count": 2
+              "count": 2,
+              "interval": 1.7,
+              "delay": 5,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
+            }
+          ]
+        },
+        {
+          "name": "护符冲锋",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 2.5,
-              "delay": 5.3,
-              "type": "rager",
-              "count": 1
+              "type": "aegis",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 3,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         }
@@ -4197,7 +4771,7 @@
             },
             {
               "interval": 3.6,
-              "delay": 3.15,
+              "delay": 5.7,
               "from": "left",
               "types": [
                 "shield",
@@ -4207,14 +4781,16 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 2.2,
+              "interval": 2.3,
               "type": "aegis",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "formation": "column",
+              "lane": 6
             },
             {
               "delay": 2.75,
@@ -4247,7 +4823,7 @@
             },
             {
               "delay": 6.33,
-              "type": "rager",
+              "type": "bomber",
               "count": 1,
               "interval": 1.79
             }
@@ -4274,7 +4850,7 @@
             },
             {
               "interval": 3.6,
-              "delay": 2.94,
+              "delay": 5.7,
               "from": "right",
               "types": [
                 "shield",
@@ -4296,10 +4872,12 @@
               "delay": 0
             },
             {
-              "interval": 2.39,
+              "interval": 2.3,
               "delay": 2,
               "type": "aegis",
-              "count": 2
+              "count": 2,
+              "formation": "column",
+              "lane": 6
             },
             {
               "delay": 5,
@@ -4516,7 +5094,7 @@
             {
               "interval": 2.5,
               "delay": 5.3,
-              "type": "rager",
+              "type": "bomber",
               "count": 1
             }
           ]
@@ -4552,7 +5130,7 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
@@ -4595,7 +5173,7 @@
             },
             {
               "delay": 6.2,
-              "type": "rager",
+              "type": "bomber",
               "count": 1,
               "interval": 1.79
             }
@@ -4821,55 +5399,79 @@
       "id": "c1-36",
       "chapter": "c2",
       "locked": true,
-      "name": "第 71 关 · 暮影前哨",
+      "name": "第 71 关 · 暮影召集",
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "援军源头",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 5,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 8.25,
-              "from": "left",
-              "type": "ghost",
-              "count": 2
+              "type": "summoner",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 96
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "雾中增援",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
               "type": "normal",
               "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "right",
               "type": "ghost",
-              "count": 2
+              "count": 2,
+              "interval": 2.5,
+              "delay": 5,
+              "lane": 7,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "先断援兵",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "type": "summoner",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 90
             },
             {
-              "interval": 2.5,
-              "delay": 5.3,
               "type": "normal",
-              "count": 1
+              "count": 2,
+              "interval": 1.7,
+              "delay": 5,
+              "lane": 4,
+              "formation": "row"
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "summoner": {
+          "maxHp": 102
+        }
+      }
     },
     {
       "id": "c1-37",
@@ -4898,17 +5500,21 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
               "interval": 2.2,
               "type": "summoner",
               "count": 1,
-              "delay": 0
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 96
             },
             {
-              "delay": 2,
+              "delay": 3.6,
               "formation": "row",
               "type": "normal",
               "count": 4,
@@ -4942,7 +5548,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "summoner": {
+          "maxHp": 102
+        }
+      }
     },
     {
       "id": "c1-38",
@@ -4982,13 +5593,17 @@
               "type": "normal",
               "count": 3,
               "interval": 1,
-              "delay": 0
+              "delay": 3.6
             },
             {
               "interval": 2.79,
-              "delay": 2,
+              "delay": 0,
               "type": "summoner",
-              "count": 1
+              "count": 1,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 96
             },
             {
               "delay": 5,
@@ -5024,7 +5639,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "summoner": {
+          "maxHp": 102
+        }
+      }
     },
     {
       "id": "c1-39",
@@ -5243,7 +5863,7 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
@@ -5509,55 +6129,98 @@
       "id": "c1-41",
       "chapter": "c2",
       "locked": true,
-      "name": "第 81 关 · 风暴前哨",
+      "name": "第 81 关 · 风暴医阵",
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "救护阵线",
+          "restAfter": 1.7,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "fast",
-              "count": 5,
-              "delay": 0
+              "type": "ranged",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
             },
             {
-              "interval": 1.65,
-              "delay": 8.25,
-              "from": "right",
-              "type": "flyer",
-              "count": 2
+              "type": "healer",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0.65,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "飞行掩护",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
+              "type": "fast",
+              "count": 2,
+              "interval": 1.85,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column"
+            },
+            {
+              "type": "flyer",
+              "count": 2,
+              "interval": 3.2,
+              "delay": 4,
+              "lane": 7,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "风中追击",
+          "restAfter": 1.7,
+          "groups": [
+            {
               "type": "fast",
               "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "interval": 1.85,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column"
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "left",
               "type": "flyer",
-              "count": 2
-            },
-            {
-              "interval": 2.5,
-              "delay": 5.3,
-              "type": "ranged",
-              "count": 1
+              "count": 2,
+              "interval": 3.2,
+              "delay": 5,
+              "lane": 3,
+              "formation": "column"
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "ranged": {
+          "maxHp": 112
+        },
+        "healer": {
+          "actionPower": 18
+        }
+      }
     },
     {
       "id": "c1-42",
@@ -5586,21 +6249,38 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "交叉救援",
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 2.2,
-              "type": "healer",
-              "count": 2,
-              "delay": 0
+              "type": "ranged",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
             },
             {
-              "delay": 2.75,
-              "formation": "row",
+              "type": "healer",
+              "count": 2,
+              "interval": 3.6,
+              "delay": 0.65,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
+            },
+            {
               "type": "fast",
-              "count": 3,
-              "interval": 1.3
+              "count": 2,
+              "interval": 1.85,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
             }
           ]
         },
@@ -5630,7 +6310,18 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "ranged": {
+          "maxHp": 112
+        },
+        "healer": {
+          "actionPower": 18
+        },
+        "fast": {
+          "maxHp": 48
+        }
+      }
     },
     {
       "id": "c1-43",
@@ -5659,27 +6350,48 @@
           ]
         },
         {
-          "name": "压阵",
+          "name": "交叉救援",
           "restAfter": 2.5,
           "groups": [
             {
-              "formation": "row",
-              "type": "fast",
-              "count": 2,
-              "interval": 1,
-              "delay": 0
-            },
-            {
-              "interval": 2.2,
-              "delay": 2,
-              "type": "healer",
-              "count": 2
-            },
-            {
-              "delay": 5,
               "type": "ranged",
               "count": 1,
-              "interval": 1.67
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
+            },
+            {
+              "type": "healer",
+              "count": 2,
+              "interval": 3.6,
+              "delay": 0.65,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
+            },
+            {
+              "type": "fast",
+              "count": 1,
+              "interval": 1.85,
+              "delay": 0,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
+            },
+            {
+              "type": "ranged",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 3.6,
+              "lane": 6,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 78
             }
           ]
         },
@@ -5709,7 +6421,18 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "ranged": {
+          "maxHp": 112
+        },
+        "healer": {
+          "actionPower": 18
+        },
+        "fast": {
+          "maxHp": 48
+        }
+      }
     },
     {
       "id": "c1-44",
@@ -6183,58 +6906,85 @@
       "id": "c1-46",
       "chapter": "c2",
       "locked": true,
-      "name": "第 91 关 · 终境前哨",
+      "name": "第 91 关 · 狂暴前锋",
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "斥候",
-          "restAfter": 2.5,
+          "name": "受伤加速",
+          "restAfter": 1.2,
           "groups": [
             {
-              "interval": 1.65,
-              "type": "normal",
-              "count": 5,
-              "delay": 0
-            },
-            {
-              "interval": 1.65,
-              "delay": 8.25,
-              "from": "left",
               "type": "rager",
-              "count": 2
+              "count": 1,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column"
             }
           ]
         },
         {
-          "name": "突围",
-          "restAfter": 2.5,
+          "name": "追上前队",
+          "restAfter": 1.7,
           "groups": [
             {
-              "formation": "row",
               "type": "normal",
-              "count": 3,
-              "interval": 1.65,
-              "delay": 0
+              "count": 5,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 5,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             },
             {
-              "interval": 1.65,
-              "delay": 2,
-              "from": "right",
-              "types": [
-                "rager",
-                "rager",
-                "normal"
-              ]
+              "type": "rager",
+              "count": 1,
+              "interval": 1.7,
+              "delay": 7.5,
+              "lane": 5,
+              "formation": "column"
+            }
+          ]
+        },
+        {
+          "name": "两线追击",
+          "restAfter": 1.7,
+          "groups": [
+            {
+              "type": "normal",
+              "count": 4,
+              "interval": 1.7,
+              "delay": 0,
+              "lane": 4,
+              "formation": "row"
             },
             {
-              "interval": 2.5,
-              "delay": 6.95,
+              "type": "rager",
+              "count": 2,
+              "interval": 3.6,
+              "delay": 5,
+              "lane": 6,
+              "formation": "column"
+            },
+            {
               "type": "normal",
-              "count": 1
+              "count": 1,
+              "interval": 1.7,
+              "delay": 11,
+              "lane": 7,
+              "formation": "column",
+              "useConfiguredSpeed": true,
+              "configuredSpeed": 70
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "c1-47",
@@ -6244,7 +6994,7 @@
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "侧翼",
+          "name": "正面接敌",
           "restAfter": 2.5,
           "groups": [
             {
@@ -6254,16 +7004,17 @@
               "delay": 0
             },
             {
-              "interval": 1.57,
-              "delay": 3.15,
-              "from": "right",
+              "interval": 2.8,
+              "delay": 4.8,
               "type": "rager",
-              "count": 2
+              "count": 2,
+              "formation": "column",
+              "lane": 5
             }
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
@@ -6289,11 +7040,12 @@
           "restAfter": 2.5,
           "groups": [
             {
-              "interval": 1.57,
+              "interval": 3.0,
               "from": "left",
               "type": "rager",
               "count": 2,
-              "delay": 0
+              "delay": 0,
+              "lane": 3
             },
             {
               "interval": 1.3,
@@ -6310,7 +7062,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "c1-48",
@@ -6320,7 +7077,7 @@
       "clearCrystals": 3,
       "waves": [
         {
-          "name": "合流",
+          "name": "正面接敌",
           "restAfter": 2.5,
           "groups": [
             {
@@ -6330,14 +7087,15 @@
               "delay": 0
             },
             {
-              "interval": 2.1,
-              "delay": 2.75,
-              "from": "left",
+              "interval": 2.8,
+              "delay": 4.8,
               "types": [
                 "rager",
                 "rager",
                 "normal"
-              ]
+              ],
+              "formation": "column",
+              "lane": 5
             }
           ]
         },
@@ -6378,11 +7136,12 @@
               "delay": 0
             },
             {
-              "interval": 2.1,
+              "interval": 3.0,
               "delay": 2,
               "from": "right",
               "type": "rager",
-              "count": 2
+              "count": 2,
+              "lane": 8
             },
             {
               "interval": 2.3,
@@ -6392,7 +7151,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "c1-49",
@@ -6443,7 +7207,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "c1-50",
@@ -6583,7 +7352,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "stretch-c1-47",
@@ -6612,7 +7386,7 @@
           ]
         },
         {
-          "name": "远袭",
+          "name": "后队推进",
           "restAfter": 2.5,
           "groups": [
             {
@@ -6659,7 +7433,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "stretch-c1-48",
@@ -6741,7 +7520,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "stretch-c1-49",
@@ -6792,7 +7576,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "stretch-c1-50",
@@ -6880,7 +7669,12 @@
             }
           ]
         }
-      ]
+      ],
+      "monsterOverrides": {
+        "rager": {
+          "maxHp": 86
+        }
+      }
     },
     {
       "id": "c3-001",
@@ -7487,6 +8281,9 @@
       "name": "第 108 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 20
+        },
         "fast": {
           "maxHp": 20
         },
@@ -7495,9 +8292,6 @@
         },
         "ranged": {
           "maxHp": 31
-        },
-        "shield": {
-          "maxHp": 51
         }
       },
       "waves": [
@@ -7526,9 +8320,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.2,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             }
@@ -7552,9 +8346,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 3.7,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -7577,9 +8371,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -7675,6 +8469,9 @@
         "boss": {
           "maxHp": 463
         },
+        "buckler": {
+          "maxHp": 18
+        },
         "fast": {
           "maxHp": 18
         },
@@ -7683,9 +8480,6 @@
         },
         "ranged": {
           "maxHp": 27
-        },
-        "shield": {
-          "maxHp": 45
         }
       },
       "waves": [
@@ -7720,9 +8514,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             },
@@ -12935,13 +13729,13 @@
         "boss": {
           "maxHp": 595
         },
+        "buckler": {
+          "maxHp": 24
+        },
         "normal": {
           "maxHp": 24
         },
         "rager": {
-          "maxHp": 60
-        },
-        "shield": {
           "maxHp": 60
         }
       },
@@ -12977,9 +13771,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -13614,6 +14408,9 @@
       "name": "第 178 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 29
+        },
         "fast": {
           "maxHp": 29
         },
@@ -13622,9 +14419,6 @@
         },
         "ranged": {
           "maxHp": 43
-        },
-        "shield": {
-          "maxHp": 72
         }
       },
       "waves": [
@@ -13653,9 +14447,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 5.7,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             }
@@ -13679,9 +14473,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 3.7,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -13705,9 +14499,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             },
@@ -13801,6 +14595,9 @@
         "boss": {
           "maxHp": 617
         },
+        "buckler": {
+          "maxHp": 25
+        },
         "fast": {
           "maxHp": 25
         },
@@ -13809,9 +14606,6 @@
         },
         "ranged": {
           "maxHp": 38
-        },
-        "shield": {
-          "maxHp": 63
         }
       },
       "waves": [
@@ -13846,9 +14640,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             },
@@ -17117,6 +17911,9 @@
       "name": "第 218 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 33
+        },
         "fast": {
           "maxHp": 33
         },
@@ -17125,9 +17922,6 @@
         },
         "ranged": {
           "maxHp": 50
-        },
-        "shield": {
-          "maxHp": 83
         }
       },
       "waves": [
@@ -17154,9 +17948,9 @@
               "count": 1
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 7.3,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             }
@@ -17180,9 +17974,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.4,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -17205,9 +17999,9 @@
               "formation": "row"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.5,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -17303,6 +18097,9 @@
         "boss": {
           "maxHp": 706
         },
+        "buckler": {
+          "maxHp": 29
+        },
         "fast": {
           "maxHp": 29
         },
@@ -17311,9 +18108,6 @@
         },
         "ranged": {
           "maxHp": 44
-        },
-        "shield": {
-          "maxHp": 73
         }
       },
       "waves": [
@@ -17348,9 +18142,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -18009,6 +18803,9 @@
       "name": "第 228 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 35
+        },
         "fast": {
           "maxHp": 35
         },
@@ -18017,9 +18814,6 @@
         },
         "ranged": {
           "maxHp": 52
-        },
-        "shield": {
-          "maxHp": 86
         }
       },
       "waves": [
@@ -18047,9 +18841,9 @@
               "count": 1
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.9,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             }
@@ -18074,9 +18868,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.8,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -18100,9 +18894,9 @@
               "formation": "row"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.5,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -18200,6 +18994,9 @@
         "boss": {
           "maxHp": 728
         },
+        "buckler": {
+          "maxHp": 30
+        },
         "fast": {
           "maxHp": 30
         },
@@ -18208,9 +19005,6 @@
         },
         "ranged": {
           "maxHp": 45
-        },
-        "shield": {
-          "maxHp": 76
         }
       },
       "waves": [
@@ -18245,9 +19039,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -23704,6 +24498,9 @@
       "name": "第 293 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 42
+        },
         "fast": {
           "maxHp": 42
         },
@@ -23712,9 +24509,6 @@
         },
         "ranged": {
           "maxHp": 63
-        },
-        "shield": {
-          "maxHp": 105
         }
       },
       "waves": [
@@ -23743,9 +24537,9 @@
               "count": 1
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 8.8,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             }
@@ -23770,9 +24564,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.4,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -23794,9 +24588,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -24599,6 +25393,9 @@
       "name": "第 303 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 43
+        },
         "fast": {
           "maxHp": 43
         },
@@ -24607,9 +25404,6 @@
         },
         "ranged": {
           "maxHp": 65
-        },
-        "shield": {
-          "maxHp": 108
         }
       },
       "waves": [
@@ -24638,9 +25432,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 8.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             }
           ]
@@ -24664,9 +25458,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.7,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             },
@@ -24689,9 +25483,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -25233,13 +26027,13 @@
         "boss": {
           "maxHp": 904
         },
+        "buckler": {
+          "maxHp": 38
+        },
         "normal": {
           "maxHp": 38
         },
         "rager": {
-          "maxHp": 96
-        },
-        "shield": {
           "maxHp": 96
         }
       },
@@ -25275,9 +26069,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -27668,6 +28462,9 @@
       "name": "第 338 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 47
+        },
         "fast": {
           "maxHp": 47
         },
@@ -27676,9 +28473,6 @@
         },
         "ranged": {
           "maxHp": 71
-        },
-        "shield": {
-          "maxHp": 119
         }
       },
       "waves": [
@@ -27707,9 +28501,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 7.2,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             }
           ]
@@ -27732,9 +28526,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 5.6,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -27757,20 +28551,20 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
-              "count": 1
-            },
-            {
-              "interval": 1.2,
-              "delay": 3.7,
-              "type": "fast",
+              "type": "buckler",
               "count": 2
             },
             {
+              "interval": 1.2,
+              "delay": 5.5,
+              "type": "fast",
+              "count": 1
+            },
+            {
               "interval": 1.6,
-              "delay": 7.6,
+              "delay": 8.2,
               "type": "ranged",
               "count": 1
             }
@@ -27853,6 +28647,9 @@
         "boss": {
           "maxHp": 970
         },
+        "buckler": {
+          "maxHp": 41
+        },
         "fast": {
           "maxHp": 41
         },
@@ -27861,9 +28658,6 @@
         },
         "ranged": {
           "maxHp": 62
-        },
-        "shield": {
-          "maxHp": 104
         }
       },
       "waves": [
@@ -27898,9 +28692,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             },
@@ -28730,13 +29524,13 @@
         "boss": {
           "maxHp": 992
         },
+        "buckler": {
+          "maxHp": 43
+        },
         "normal": {
           "maxHp": 43
         },
         "rager": {
-          "maxHp": 106
-        },
-        "shield": {
           "maxHp": 106
         }
       },
@@ -28771,9 +29565,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -30729,6 +31523,9 @@
       "name": "第 373 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 52
+        },
         "fast": {
           "maxHp": 52
         },
@@ -30737,9 +31534,6 @@
         },
         "ranged": {
           "maxHp": 77
-        },
-        "shield": {
-          "maxHp": 129
         }
       },
       "waves": [
@@ -30767,9 +31561,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 9.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "left"
             }
@@ -30793,9 +31587,9 @@
               "count": 2
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.6,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -30820,21 +31614,21 @@
               "formation": "row"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.5,
-              "type": "shield",
-              "count": 1
+              "type": "buckler",
+              "count": 2
             },
             {
               "interval": 1.2,
-              "delay": 4.6,
+              "delay": 6.4,
               "type": "fast",
-              "count": 2,
+              "count": 1,
               "from": "right"
             },
             {
               "interval": 1.6,
-              "delay": 8.2,
+              "delay": 8.8,
               "type": "ranged",
               "count": 1,
               "from": "right"
@@ -35104,6 +35898,9 @@
       "name": "第 423 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 57
+        },
         "fast": {
           "maxHp": 57
         },
@@ -35112,9 +35909,6 @@
         },
         "ranged": {
           "maxHp": 86
-        },
-        "shield": {
-          "maxHp": 144
         }
       },
       "waves": [
@@ -35142,9 +35936,9 @@
               "count": 1
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 7.6,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             }
@@ -35169,9 +35963,9 @@
               "from": "right"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 6.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -35195,21 +35989,21 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
-              "count": 1
+              "type": "buckler",
+              "count": 2
             },
             {
               "interval": 1.2,
-              "delay": 3.9,
+              "delay": 5.7,
               "type": "fast",
-              "count": 2,
+              "count": 1,
               "from": "left"
             },
             {
               "interval": 1.6,
-              "delay": 7.4,
+              "delay": 8.0,
               "type": "ranged",
               "count": 1
             }
@@ -37476,13 +38270,13 @@
         "boss": {
           "maxHp": 1213
         },
+        "buckler": {
+          "maxHp": 53
+        },
         "normal": {
           "maxHp": 53
         },
         "rager": {
-          "maxHp": 132
-        },
-        "shield": {
           "maxHp": 132
         }
       },
@@ -37517,9 +38311,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },
@@ -39022,6 +39816,9 @@
       "name": "第 468 关 · 先锋围攻",
       "clearCrystals": 3,
       "monsterOverrides": {
+        "buckler": {
+          "maxHp": 63
+        },
         "fast": {
           "maxHp": 63
         },
@@ -39030,9 +39827,6 @@
         },
         "ranged": {
           "maxHp": 94
-        },
-        "shield": {
-          "maxHp": 157
         }
       },
       "waves": [
@@ -39061,9 +39855,9 @@
               "from": "left"
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 7.5,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             }
           ]
@@ -39085,9 +39879,9 @@
               "count": 2
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 5.1,
-              "type": "shield",
+              "type": "buckler",
               "count": 1
             },
             {
@@ -39110,20 +39904,20 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
-              "count": 1
-            },
-            {
-              "interval": 1.2,
-              "delay": 4.5,
-              "type": "fast",
+              "type": "buckler",
               "count": 2
             },
             {
+              "interval": 1.2,
+              "delay": 6.3,
+              "type": "fast",
+              "count": 1
+            },
+            {
               "interval": 1.6,
-              "delay": 8.3,
+              "delay": 8.9,
               "type": "ranged",
               "count": 1
             }
@@ -39205,6 +39999,9 @@
         "boss": {
           "maxHp": 1257
         },
+        "buckler": {
+          "maxHp": 55
+        },
         "fast": {
           "maxHp": 55
         },
@@ -39213,9 +40010,6 @@
         },
         "ranged": {
           "maxHp": 82
-        },
-        "shield": {
-          "maxHp": 137
         }
       },
       "waves": [
@@ -39249,9 +40043,9 @@
               "delay": 0
             },
             {
-              "interval": 2.0,
+              "interval": 1.8,
               "delay": 2.0,
-              "type": "shield",
+              "type": "buckler",
               "count": 1,
               "from": "right"
             },

@@ -22,6 +22,7 @@ struct ThreeChoiceCard
     std::string detail;
     ax::Color4B accent = ax::Color4B::WHITE;
     ChoiceIcon icon = ChoiceIcon::None;
+    std::string lore;
 };
 
 // 通用三选一展示层：只负责卡片和点击回传，不持有任何玩法状态。
@@ -50,6 +51,7 @@ private:
         ax::ui::Text* title       = nullptr;
         ax::ui::Text* description = nullptr;
         ax::ui::Text* detail      = nullptr;
+        ax::Label* lore           = nullptr;
         ax::ui::Button* button    = nullptr;
         PanelArt* buttonBg    = nullptr;
     };

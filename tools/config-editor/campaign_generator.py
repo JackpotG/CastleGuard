@@ -48,17 +48,17 @@ INTEGER_FIELDS = {("waveSize", "cap"), ("hordeSize", "cap"), ("monsterHp", "anch
 
 # Special monsters: most that appear in one wave, and the gap between their spawns.
 TRAITS = {
-    "fast": (4, 1.2), "ranged": (3, 1.6), "shield": (1, 2.0), "bomber": (4, 1.3), "flyer": (4, 1.4),
+    "fast": (4, 1.2), "ranged": (3, 1.6), "shield": (1, 2.0), "buckler": (2, 1.8), "bomber": (4, 1.3), "flyer": (4, 1.4),
     "healer": (2, 2.5), "splitter": (3, 2.2), "rager": (3, 1.6), "ghost": (4, 1.3),
     "summoner": (1, 2.5), "aegis": (2, 2.3),
 }
 THEMES = {
-    "vanguard": ("先锋", "normal", ("fast", "ranged", "shield")),
+    "vanguard": ("先锋", "normal", ("fast", "ranged", "buckler")),
     "rift": ("裂隙", "normal", ("splitter", "summoner")),
     "dusk": ("暮影", "normal", ("ghost", "healer")),
     "blast": ("爆破", "normal", ("bomber", "rager", "shield")),
     "sky": ("天幕", "fast", ("flyer", "ranged", "aegis")),
-    "iron": ("铁壁", "normal", ("rager", "aegis", "shield")),
+    "iron": ("铁壁", "normal", ("rager", "aegis", "shield", "buckler")),
     "phantom": ("幽冥", "normal", ("ghost", "summoner", "aegis")),
     "wing": ("羽援", "fast", ("flyer", "healer", "ranged")),
     "fury": ("狂袭", "normal", ("rager", "aegis")),

@@ -3,6 +3,7 @@
 #include "Battle/BattleArt.h"
 #include "UI/BattleHudLayout.h"
 #include "UI/HudBar.h"
+#include "UI/NumberView.h"
 #include "UI/HudFrames.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
@@ -46,17 +47,11 @@ void SkillHud::init(Node* uiRoot, Node* battleRoot)
     }
 
     // 蓝条：纯色精灵方块，只在法力变化时才改。
-    _manaBar = HudBar::create({Color4F(0.08f, 0.08f, 0.12f, 0.8f), Color4F(1.0f, 1.0f, 1.0f, 0.6f), 1.0f, 2.0f});
+    _manaBar = HudBar::create({Color4F(.13f, .13f, .19f, .95f), Color4F(.73f, .52f, .25f, .9f), 1.5f, 0.f, true});
     uiRoot->addChild(_manaBar, 5);
 
-    _manaText = Label::createWithSystemFont("", "Arial", 12);
+    _manaText = NumberView::create(NumberView::Style::WallHealth);
     _manaBar->addChild(_manaText, 3);  // 压在条的方块之上
-
-    // 瞄准/报错提示：屏幕中部，平时隐藏
-    _hint = Label::createWithSystemFont("", "Arial", 26);
-    _hint->setTextColor(Color4B(255, 230, 140, 255));
-    _hint->setVisible(false);
-    uiRoot->addChild(_hint, 5);
 
     // 瞄准范围指示圈：瞄准时跟随手指（拖动）/鼠标（悬停），抬起或点击战场时释放
     _indicator = Node::create();
@@ -86,38 +81,24 @@ void SkillHud::configure(const std::vector<std::string>& iconKeys)
 }
 void SkillHud::layout(const Vec2& origin, const Size& visibleSize)
 {
-    const float right = origin.x + visibleSize.width;
-    const float s        = SKILL_BTN_SIZE;
-    const float gap      = 8.0f;
-    const float totalW   = _count * s + (_count - 1) * gap;
-    const float centerX  = (origin.x + right) * 0.5f;
-    const float hudCenterY = origin.y + battle_hud_layout::bandCenter(visibleSize);
-    const float btnY = hudCenterY - s * 0.5f;
-    const float startX = right - battle_hud_layout::edge(visibleSize) - totalW;
+    const Rect viewport(origin, visibleSize);
+    _buttonScale = battle_hud_layout::skillSlot(viewport, 0, _count).size.width * .88f / SKILL_BTN_SIZE;
     for (int i = 0; i < SkillResources::COUNT; ++i)
     {
-        if (!_buttons[i])
-        {
-            continue;
-        }
-        const float x = startX + i * (s + gap);
-        _buttons[i]->setPosition(Vec2(x, btnY));
-        _buttonRects[i] = Rect(x - 4.0f, btnY - 4.0f, s + 8.0f, s + 8.0f);
+        const auto slot = battle_hud_layout::skillSlot(viewport, i, _count);
+        _buttonRects[i] = slot;
+        _buttons[i]->setPosition(slot.getMidX(), slot.getMidY());
+        _buttons[i]->setScale(_buttonScale);
     }
     if (_manaBar)
     {
-        const float meterW = battle_hud_layout::meterWidth(visibleSize);
-        const float edge = battle_hud_layout::edge(visibleSize);
-        _manaBarRect = Rect(origin.x + edge,
-                            hudCenterY - battle_hud_layout::METER_GAP * 0.5f - battle_hud_layout::METER_HEIGHT,
-                            meterW, battle_hud_layout::METER_HEIGHT);
+        _manaBarRect = battle_hud_layout::meter(viewport, true);
         _manaBar->setPosition(_manaBarRect.origin);
         _manaBar->setBarSize(_manaBarRect.size);
-        _manaText->setPosition(Vec2(meterW * .5f, battle_hud_layout::METER_HEIGHT * .5f));
-    }
-    if (_hint)
-    {
-        _hint->setPosition(Vec2(centerX, origin.y + visibleSize.height * 0.62f));
+        const float scale = battle_hud_layout::headerScale(visibleSize);
+        _manaText->setScale(scale * battle_hud_layout::NUMBER_SCALE);
+        _manaText->setMaxWidth(86);
+        _manaText->setPosition(_manaBarRect.size.width * .5f, _manaBarRect.size.height * .5f - scale);
     }
 }
 
@@ -135,7 +116,7 @@ void SkillHud::refresh(const SkillResources& resources, int aimingSkill,
             _manaShown = mana;
             _manaMaximumShown = maximum;
         }
-        _manaBar->setFill(resources.manaFraction(), Color4F(0.25f, 0.55f, 1.0f, 0.95f));
+        _manaBar->setFill(resources.manaFraction(), Color4F(0.18f, 0.56f, .88f, 0.98f));
     }
     for (int i = 0; i < SkillResources::COUNT; ++i)
     {
@@ -150,13 +131,15 @@ void SkillHud::refresh(const SkillResources& resources, int aimingSkill,
         else
             _buttons[i]->showReady();
         // 瞄准中的按钮放大一点 = 选中态（零贴图的按钮高亮方案）
-        _buttons[i]->setScale(i == aimingSkill ? 1.15f : 1.0f);
+        _buttons[i]->setScale(_buttonScale * (i == aimingSkill ? 1.12f : 1.0f));
     }
 }
 
 void SkillHud::setControlsVisible(bool visible)
 {
+    if (_controlsVisible == visible) return;
     _controlsVisible = visible;
+    if (!visible) hideHint();
     for (int i = 0; i < SkillResources::COUNT; ++i)
         _buttons[i]->setVisible(visible && i < _count);
     _manaBar->setVisible(visible);
@@ -165,31 +148,30 @@ void SkillHud::setControlsVisible(bool visible)
 int SkillHud::buttonAt(const Vec2& point) const
 {
     for (int index = 0; index < _count; ++index)
-        if (_buttonRects[index].containsPoint(point))
+        if (_buttons[index]->isVisible() && _buttonRects[index].containsPoint(point))
             return index;
     return -1;
 }
 
 void SkillHud::showHint(const std::string& message, float duration)
 {
-    _hint->setString(message);
-    _hint->setVisible(true);
+    if (duration > 0)
+        _notice = message;
+    else
+        _aimHint = message;
     _hintTimer = duration;
 }
 
 void SkillHud::hideHint()
 {
-    _hint->setVisible(false);
+    _aimHint.clear();
+    _notice.clear();
     _hintTimer = 0.0f;
 }
 
-void SkillHud::tickHint(float delta, bool aiming)
+void SkillHud::tickHint(float delta)
 {
-    if (_hintTimer <= 0.0f)
-        return;
-    _hintTimer -= delta;
-    if (_hintTimer <= 0.0f && !aiming)
-        _hint->setVisible(false);
+    _hintTimer = std::max(0.f, _hintTimer - delta);
 }
 
 void SkillHud::showIndicator(int skill, const Vec2& position, float radius, float directRadius)

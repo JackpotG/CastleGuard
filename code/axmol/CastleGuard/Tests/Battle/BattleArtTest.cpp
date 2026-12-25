@@ -1,4 +1,5 @@
 #include "Battle/BattleArt.h"
+#include "Battle/MonsterGuard.h"
 #include "Battle/BattleFrames.h"
 #include "UI/IconSheet.h"
 #include "doctest/doctest.h"
@@ -9,7 +10,7 @@
 
 TEST_SUITE("BattleArt")
 {
-    TEST_CASE("every monster type has a registered frame, and only the aegis has a shielded one")
+    TEST_CASE("every monster type has a registered frame, including its actual guard states")
     {
         for (int index = 0; index < static_cast<int>(MonsterType::Count); ++index)
         {
@@ -17,7 +18,7 @@ TEST_SUITE("BattleArt")
             const auto frame = BattleFrames::monster(type);
             INFO(frame);
             CHECK(IconSheet::find(frame) != nullptr);
-            CHECK((IconSheet::find(BattleFrames::monster(type, true)) != nullptr) == (type == MonsterType::Aegis));
+            CHECK((IconSheet::find(BattleFrames::monster(type, true)) != nullptr) == (MonsterGuard::kindOf(type) != MonsterGuard::Kind::None));
         }
     }
 
@@ -61,13 +62,27 @@ TEST_SUITE("BattleArt")
         }
     }
 
-    TEST_CASE("monster frames put the feet at the pivot, one body radius below the cell center")
+    TEST_CASE("all monster skins and guard states use the same un-tinted cell and foot pivot")
     {
-        const auto* entry = IconSheet::find(BattleFrames::monster(MonsterType::Normal));
-        REQUIRE(entry != nullptr);
-        CHECK(entry->reference == doctest::Approx(BattleArt::MONSTER_REFERENCE));
-        CHECK(entry->pivot.x == doctest::Approx(0.0f));
-        CHECK(entry->pivot.y == doctest::Approx(-BattleArt::MONSTER_REFERENCE));
+        const auto checkSkin = [](const std::string& name) {
+            INFO(name);
+            const auto* entry = IconSheet::find(name);
+            REQUIRE(entry != nullptr);
+            CHECK(entry->page == IconSheet::PAGE_MONSTERS);
+            CHECK_FALSE(entry->tinted);
+            CHECK(static_cast<bool>(entry->draw));
+            CHECK(IconSheet::cellWidth(*entry) == 320);
+            CHECK(IconSheet::cellHeight(*entry) == 320);
+            CHECK(entry->reference == doctest::Approx(BattleArt::MONSTER_REFERENCE));
+            CHECK(entry->pivot.x == doctest::Approx(0.0f));
+            CHECK(entry->pivot.y == doctest::Approx(-BattleArt::MONSTER_REFERENCE));
+        };
+
+        for (int index = 0; index < static_cast<int>(MonsterType::Count); ++index)
+            checkSkin(BattleFrames::monster(static_cast<MonsterType>(index)));
+        for (auto type : {MonsterType::Aegis, MonsterType::Buckler, MonsterType::Shield})
+            checkSkin(BattleFrames::monster(type, true));
+        checkSkin(BattleFrames::BUCKLER_CRACKED);
     }
 
     TEST_CASE("ring frames are chosen by radius and scaled around their baked radius")

@@ -25,8 +25,8 @@ constexpr KindInfo KINDS[KIND_COUNT] = {
 };
 
 // 步道和墙角两类挂点相对城墙平台的位置与范围（占平台进深、可见宽度的比例）。
-constexpr float WALK_X_RATIO = 0.35f;        // 步道挂点离同侧屏幕边的距离占宽度的比例
-constexpr float WALK_WIDTH_RATIO = 0.18f;
+constexpr float WALK_X_RATIO = 0.306f;        // 步道挂点离同侧屏幕边的距离占宽度的比例
+constexpr float WALK_WIDTH_RATIO = 0.098f;  // 让火盆落在角塔与圣弓展翼边界之间
 constexpr float WALK_BASE_RATIO = 0.30f;     // 设施底座离平台近端的距离占进深的比例
 constexpr float PARAPET_X_RATIO = 0.085f;
 constexpr float PARAPET_WIDTH_RATIO = 0.12f;

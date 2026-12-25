@@ -19,7 +19,7 @@ class ConfigEditorServerTest(unittest.TestCase):
         for kind, relative in CONFIG_PATHS.items():
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            if kind in ("monsters", "modifiers"):
+            if kind in ("monsters", "modifiers", "oath"):
                 target.write_bytes((PROJECT_ROOT / CONFIG_PATHS[kind]).read_bytes())
             else:
                 target.write_text(json.dumps({"levels": []} if kind == "levels" else
@@ -73,6 +73,31 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(self.request("/api/game/other", {}, method="POST")[0], 404)
         self.launcher.launch.assert_not_called()
 
+    def test_node_lore_roundtrip_keeps_prices_and_rejects_invalid_captions(self):
+        for kind in ("tree", "oath"):
+            endpoint = "/api/" + kind
+            doc = self.request(endpoint)[1]
+            data = json.loads((PROJECT_ROOT / CONFIG_PATHS[kind]).read_text(encoding="utf-8"))
+            if kind == "tree":
+                data["upgrades"][0]["lore"] = "试射时，靶后多了一堵墙。"
+                data["skills"][0]["lore"] = ""
+                data["runBuffLore"]["critical"] = "只等它抬头。"
+            else:
+                data["lore"]["part.ring"] = "第一道齿痕。"
+            doc["data"] = data
+            self.assertEqual(self.request(endpoint, doc)[0], 200)
+            saved = self.request(endpoint)[1]
+            self.assertEqual(saved["data"], data)
+            if kind == "tree":
+                saved["data"]["skills"][1]["lore"] = ["invalid"]
+            else:
+                saved["data"]["lore"]["part.ring"] = "多行\n不可用"
+            self.assertEqual(self.request(endpoint, saved)[0], 400)
+            saved = self.request(endpoint)[1]
+            saved["data"]["runBuffLore" if kind == "tree" else "lore"]["unknown"] = "未登记的键"
+            self.assertEqual(self.request(endpoint, saved)[0], 400)
+            self.assertEqual(self.request(endpoint)[1]["data"], data)
+
     def test_original_research_roundtrip_and_rejected_spell_preserve_revision(self):
         original = json.loads((PROJECT_ROOT / CONFIG_PATHS["tree"]).read_text(encoding="utf-8"))
         loaded = self.request("/api/tree")[1]
@@ -83,6 +108,44 @@ class ConfigEditorServerTest(unittest.TestCase):
         spell["spell"]["levels"][1]["pulses"] = 0
         self.assertEqual(self.request("/api/tree", {"revision": saved["revision"], "data": original})[0], 400)
         self.assertEqual(self.request("/api/tree")[1]["revision"], saved["revision"])
+
+    def test_oath_cost_tables_save_and_reject_invalid_rows_atomically(self):
+        import copy
+        loaded = self.request("/api/oath")[1]
+        data = loaded["data"]
+        row = data["costs"]["improve"]["winch"]
+        row.update(currency="crystals", costs=[3, 4, 10], costIncrement=5)
+        data["costs"]["learn"]["return"]["currency"] = "faith"
+        status, change = self.request("/api/oath", loaded)
+        self.assertEqual(status, 200)
+        loaded.update(change)
+        self.assertEqual(loaded, self.request("/api/oath")[1])
+        for path, invalid in (("promote.costs", [0]), ("improve.ring.costs", []), ("improve.winch.costIncrement", -1),
+                              ("learn.judgment.costs", [1, True, 3, 4]), ("repair.currency", "unknown"),
+                              ("offer.costs", [5, 3.4, 2, 1]), ("prayerGain", 0), ("mechanicalPercent", 101)):
+            proposal = copy.deepcopy(loaded)
+            fields = path.split(".")
+            section = proposal["data"]["costs"]
+            for key in fields[:-1]:
+                section = section[key]
+            section[fields[-1]] = invalid
+            self.assertEqual(self.request("/api/oath", proposal)[0], 400)
+            self.assertEqual(loaded, self.request("/api/oath")[1])
+
+    def test_oath_independent_switches_and_invalid_distributions(self):
+        loaded = self.request("/api/oath")[1]
+        data = loaded["data"]
+        for auto, cast in ((0, 0), (0, 100), (100, 0), (100, 100)):
+            data.update(autonomyPercent=auto, castingPercent=cast)
+            status, saved = self.request("/api/oath", loaded)
+            self.assertEqual(status, 200)
+            loaded.update(saved)
+            self.assertEqual(self.request("/api/oath")[1], loaded)
+        for key, invalid in (("worldWeights", [33, 33, 33]), ("ritualWeights", [True, 99, 0]),
+                             ("repeatPercent", 100), ("deliveryInterval", 0), ("offlineMinutes", 481)):
+            change = dict(loaded, data={**data, key: invalid})
+            self.assertEqual(self.request("/api/oath", change)[0], 400)
+        self.assertEqual(self.request("/api/oath")[1], loaded)
 
     def test_roundtrip_and_stale_revision(self):
         status, loaded = self.request("/api/levels")
@@ -116,10 +179,11 @@ class ConfigEditorServerTest(unittest.TestCase):
     def test_level_monster_override_roundtrip_and_invalid_value(self):
         data = json.loads((PROJECT_ROOT / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
         loaded = self.request("/api/levels")[1]
-        data["levels"][24]["monsterOverrides"] = {"boss": {"maxHp": 880, "coinDrop": 30}}
+        data["levels"][24]["monsterOverrides"] = {"boss": {"maxHp": 880, "coinDrop": 30, "attackRange": 720}}
         status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
         self.assertEqual(status, 200)
         self.assertEqual(self.request("/api/levels")[1]["data"]["levels"][24]["monsterOverrides"]["boss"]["maxHp"], 880)
+        self.assertEqual(self.request("/api/levels")[1]["data"]["levels"][24]["monsterOverrides"]["boss"]["attackRange"], 720)
         data["levels"][24]["monsterOverrides"]["boss"]["coinDrop"] = 1.5
         self.assertEqual(self.request("/api/levels", {"revision": saved["revision"], "data": data})[0], 400)
         self.assertEqual(self.request("/api/levels")[1]["revision"], saved["revision"])
@@ -197,7 +261,7 @@ class ConfigEditorServerTest(unittest.TestCase):
     def test_monster_speeds_come_from_shared_config(self):
         status, response = self.request("/api/monster-speeds")
         self.assertEqual(status, 200)
-        self.assertEqual(len(response["types"]), 13)
+        self.assertEqual(len(response["types"]), 14)
         self.assertEqual(response["types"]["normal"], 70)
         self.assertEqual(response["types"]["fast"], 126)
         self.assertEqual(response["types"]["shield"], 52.5)
@@ -207,11 +271,41 @@ class ConfigEditorServerTest(unittest.TestCase):
         monster_target.write_text(json.dumps(config), encoding="utf-8")
         self.assertEqual(self.request("/api/monster-speeds")[1]["types"]["fast"], 140)
 
+    def test_guard_hits_belong_only_to_the_wooden_shield(self):
+        loaded = self.request("/api/monsters")[1]
+        for kind, hits in (("buckler", 0), ("buckler", 21), ("buckler", 1.5),
+                           ("buckler", True), ("shield", 3), ("normal", 3)):
+            draft = json.loads(json.dumps(loaded))
+            draft["data"]["monsters"][kind]["guardHits"] = hits
+            self.assertEqual(self.request("/api/monsters", draft)[0], 400)
+            self.assertEqual(self.request("/api/monsters")[1], loaded)
+        loaded["data"]["monsters"]["buckler"]["guardHits"] = 4
+        self.assertEqual(self.request("/api/monsters", loaded)[0], 200)
+        self.assertEqual(self.request("/api/monsters")[1]["data"]["monsters"]["buckler"]["guardHits"], 4)
+
+    def test_monster_preview_reads_the_game_atlas_and_magic_overlay(self):
+        self.assertEqual(self.request("/api/monster-art")[0], 404)
+        for asset in ("atlas/monsters.plist", "atlas/monsters.png", "kingdom/layers.json", "kingdom/parapet.png"):
+            rel = MONSTER_CONFIG_PATH.parent.parent / asset
+            (self.root / rel).parent.mkdir(exist_ok=True)
+            (self.root / rel).write_bytes((PROJECT_ROOT / rel).read_bytes())
+        status, info = self.request("/api/monster-art")
+        self.assertEqual(status, 200)
+        self.assertIn("shield-shielded", info["cells"])
+        self.assertIn("buckler-cracked", info["cells"])
+        self.assertEqual(len(info["veil"]), 2)
+        for path in ("/monster-art.png", "/monster-veil.png"):
+            with urlopen(self.url + path) as response:
+                self.assertEqual(response.headers["Content-Type"], "image/png")
+                self.assertTrue(response.read().startswith(b"\x89PNG"))
+
     def test_monster_config_roundtrip_and_conflict(self):
         loaded = self.request("/api/monsters")[1]
         changed = loaded["data"]
         changed["baseSpeed"] = 80
         changed["monsters"]["fast"]["speedMultiplier"] = 2.0
+        changed["monsters"]["fast"]["attackRange"] = 12.5
+        changed["monsters"]["normal"].pop("attackRange", None)
         changed["monsters"]["fast"].update(reflectionFlat=2, reflectionRatio=.5, reflectionIncomingRatio=.25)
         status, saved = self.request("/api/monsters", {"revision": loaded["revision"], "data": changed})
         self.assertEqual(status, 200)
@@ -268,6 +362,9 @@ class ConfigEditorServerTest(unittest.TestCase):
             ("actionPower", 1.5),
             ("coinDrop", 101),
             ("stopRatioMax", -1),
+            ("attackRange", -1),
+            ("attackRange", True),
+            ("attackRange", 2001),
         ]
         for field, value in cases:
             with self.subTest(field=field):
@@ -365,16 +462,19 @@ class ConfigEditorServerTest(unittest.TestCase):
         extra = json.loads(json.dumps(edited))
         extra["rules"]["flank"]["surprise"] = 1
         blank = json.loads(json.dumps(edited))
-        blank["challenges"]["spellLimit"]["summary"] = " "
+        blank["rules"]["flank"]["summary"] = " "
         for data in (*broken, missing, extra, blank):
             self.assertEqual(self.request("/api/modifiers", {"revision": saved["revision"], "data": data})[0], 400)
+        stale = json.loads(json.dumps(edited))
+        stale["challenges"] = {}  # the removed challenge section is no longer part of the file
+        self.assertEqual(self.request("/api/modifiers", {"revision": saved["revision"], "data": stale})[0], 400)
         self.assertEqual(self.request("/api/modifiers")[1]["data"], edited)
 
-    def test_saving_levels_validates_elites_rules_and_challenges(self):
+    def test_saving_levels_validates_elites_and_rules(self):
         data = self.use_real_campaign()
         level = data["levels"][0]
         level["waves"][0]["groups"][0].update({"type": "normal", "count": 4, "elite": {"affix": "command", "count": 1}})
-        level["rule"], level["challenge"] = "reinforce", {"kind": "commandFirst"}
+        level["rule"] = "reinforce"
         loaded = self.request("/api/levels")[1]
         status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
         self.assertEqual(status, 200)
@@ -388,9 +488,6 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertTrue(refused(lambda lv: group(lv).update(elite={"affix": "giant", "count": 9})))
         self.assertTrue(refused(lambda lv: group(lv).update(elite={"affix": "tough", "count": 1})))
         self.assertTrue(refused(lambda lv: lv.update(rule="tornado")))
-        self.assertTrue(refused(lambda lv: lv.update(challenge={"kind": "spellLimit", "target": 21})))
-        self.assertTrue(refused(lambda lv: lv.update(challenge={"kind": "timeLimit", "target": 120})))  # no time limits
-        self.assertTrue(refused(lambda lv: group(lv).pop("elite")))  # commandFirst needs a command elite left
 
     def test_audit_weighs_elites_and_reinforcements_from_modifiers_json(self):
         data = self.use_real_campaign()

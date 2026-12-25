@@ -31,32 +31,14 @@ enum class BattleRule
     Count,
 };
 
-enum class ChallengeKind
-{
-    None,
-    SpellLimit,    // 法术施放次数不超过目标
-    CommandFirst,  // 不让任何号令精英抵达城墙（主游戏不设时间限制，所以没有限时挑战）
-    Count,
-};
-
 inline constexpr std::size_t ELITE_AFFIX_COUNT = static_cast<std::size_t>(EliteAffix::Count);
 inline constexpr std::size_t BATTLE_RULE_COUNT = static_cast<std::size_t>(BattleRule::Count);
-inline constexpr std::size_t CHALLENGE_KIND_COUNT = static_cast<std::size_t>(ChallengeKind::Count);
 
 // None 没有 id；从字符串解析时 None 不是合法取值。
 std::optional<EliteAffix> eliteAffixFromString(std::string_view value);
 std::string_view eliteAffixId(EliteAffix affix);
 std::optional<BattleRule> battleRuleFromString(std::string_view value);
 std::string_view battleRuleId(BattleRule rule);
-std::optional<ChallengeKind> challengeKindFromString(std::string_view value);
-std::string_view challengeKindId(ChallengeKind kind);
-
-struct ChallengeLimits
-{
-    int minimum = 0;
-    int maximum = 0;
-};
-ChallengeLimits challengeLimits(ChallengeKind kind);
 
 // 一组怪里有几只是精英。位置在组内均匀分布，同一份配表每次出现的位置一致。
 struct EliteSpec
@@ -68,17 +50,7 @@ struct EliteSpec
     bool covers(int spawnIndex, int groupCount) const;
 };
 
-struct ChallengeSpec
-{
-    ChallengeKind kind = ChallengeKind::None;
-    int target = 0;
-
-    bool active() const { return kind != ChallengeKind::None; }
-};
-
 // 解析与校验。失败时写入 error 并返回 false，不修改输出。
 bool parseEliteSpec(const rapidjson::Value& group, int groupCount, bool containsBoss, EliteSpec& result,
                     std::string* error);
 bool parseBattleRule(const rapidjson::Value& level, BattleRule& result, std::string* error);
-// hasCommander：本关是否至少有一组带号令词缀（“斩首号令”没有目标就永远无法达成）。
-bool parseChallenge(const rapidjson::Value& level, bool hasCommander, ChallengeSpec& result, std::string* error);

@@ -1,6 +1,8 @@
 #include "UI/UpgradeDetailPanel.h"
 
-#include "UI/PanelArt.h"
+#include "UI/KingdomPanel.h"
+#include "UI/GrowthLore.h"
+#include "UI/KingdomArt.h"
 #include "Progression/GameData.h"
 #include "UI/IconView.h"
 #include "UI/UpgradeVisuals.h"
@@ -30,21 +32,15 @@ bool UpgradeDetailPanel::init()
     _content->setScrollBarAutoHideEnabled(false);
     _content->setScrollBarColor(Color3B(173, 141, 82));
     addChild(_content);
-    const auto label = [&](float size, Node* parent) {
-        auto* text = ui::Text::create("", "Arial", size);
-        text->setAnchorPoint(Vec2(0, 1));
-        text->setTextColor(UpgradeVisuals::TEXT);
-        parent->addChild(text);
-        return text;
-    };
-    _title = label(24, _content);
-    _description = label(17, _content);
-    _description->setTextColor(UpgradeVisuals::MUTED);
-    _current = label(18, _content);
-    _next = label(18, _content);
-    _next->setTextColor(UpgradeVisuals::GREEN);
+    _title = KingdomArt::label(_content, "", 0, 0, 24, UpgradeVisuals::TEXT);
+    _lore = KingdomArt::label(_content, "", 0, 0, 19, Color4B(244, 202, 129, 255));
+    _lore->setAnchorPoint(Vec2(1, 1));
+    _description = KingdomArt::label(_content, "", 0, 0, 17, UpgradeVisuals::MUTED);
+    _current = KingdomArt::label(_content, "", 0, 0, 18, UpgradeVisuals::TEXT);
+    _next = KingdomArt::label(_content, "", 0, 0, 18, UpgradeVisuals::GREEN);
+    for (auto* label : {_title, _description, _current, _next}) label->setAnchorPoint(Vec2(0, 1));
     _loadout = Node::create();
-    _content->addChild(_loadout);
+    addChild(_loadout);
     _requirements = Node::create();
     _content->addChild(_requirements);
     _contentArt = PanelArt::create();
@@ -52,11 +48,11 @@ bool UpgradeDetailPanel::init()
     _costIcon = IconView::create();
     _costIcon->setPosition(Vec2(30, FOOTER_HEIGHT * .5f));
     addChild(_costIcon);
-    _cost = label(24, this);
+    _cost = KingdomArt::label(this, "", 0, 0, 24, UpgradeVisuals::TEXT);
     _cost->setAnchorPoint(Vec2(0, .5f));
     _purchaseButton = ui::Button::create();
     _purchaseButton->ignoreContentAdaptWithSize(false);
-    _purchaseButton->setTitleFontName("Arial");
+    _purchaseButton->setTitleFontName(KingdomArt::fontName());
     _purchaseButton->setTitleFontSize(21);
     _purchaseButton->setTitleColor(Color3B(UpgradeVisuals::TEXT));
     _buttonArt = PanelArt::create();
@@ -75,7 +71,6 @@ void UpgradeDetailPanel::layout(const Vec2& position, float width, float maxHeig
     setPosition(position);
     _width = width;
     _maxHeight = maxHeight;
-    _content->setPosition(Vec2(CONTENT_INSET, FOOTER_HEIGHT));
     _purchaseButton->setContentSize(Size(std::min(216.0f, width * .43f), 36));
     _purchaseButton->setPosition(Vec2(width - _purchaseButton->getContentSize().width * .5f - 14, FOOTER_HEIGHT * .5f));
     _cost->setPosition(Vec2(54, FOOTER_HEIGHT * .5f));
@@ -85,11 +80,13 @@ void UpgradeDetailPanel::layout(const Vec2& position, float width, float maxHeig
 void UpgradeDetailPanel::clearSelection()
 {
     _id = -1;
+    _externalPurchase = {};
     refresh();
 }
 
 void UpgradeDetailPanel::select(int id, bool skill)
 {
+    _externalPurchase = {};
     _id = id;
     _skill = skill;
     refresh();
@@ -120,7 +117,7 @@ void drawRequirements(Node* container, float width, const std::vector<std::pair<
         icon->show(UpgradeVisuals::statusFrame(met ? UpgradeVisuals::StatusIcon::Check : UpgradeVisuals::StatusIcon::Lock, 7),
             0.0f, Color4F(color));
         row->addChild(icon);
-        auto* label = ui::Text::create(text, "Arial", 16);
+        auto* label = ui::Text::create(text, KingdomArt::fontName(), 16);
         label->setTextColor(color);
         label->setAnchorPoint(Vec2(0,1));
         label->setTextAreaSize(Size(width - 28, 0));
@@ -133,29 +130,13 @@ void drawRequirements(Node* container, float width, const std::vector<std::pair<
     container->setContentSize(Size(width, height));
 }
 
-struct DetailContent
-{
-    std::string title;
-    std::string description, current, next;
-    std::vector<std::pair<bool, std::string>> requirements;
-    std::string action;
-    Currency currency = Currency::Coins;
-    int cost = 0;
-    bool ready = false;
-    bool complete = false;
-
-    void addRequirement(bool met, const std::string& text)
-    {
-        requirements.emplace_back(met, text);
-    }
-};
-
 DetailContent upgradeContent(UpgradeId id)
 {
     const auto& data = GameData::getInstance();
     const auto& definition = data.upgradeDefinition(id);
     const int level = definition.clampLevel(data.upgradeLevel(id));
     DetailContent content;
+    content.lore = GrowthLore::shared().workshop(definition.key, false);
     content.complete = !definition.canUpgrade(level);
     content.ready = !content.complete && data.upgradePrerequisiteMet(id);
     content.cost = content.ready ? definition.costAtLevel(level) : 0;
@@ -192,6 +173,7 @@ DetailContent skillContent(SkillId id)
     const auto& data = GameData::getInstance();
     const auto& definition = data.skillDefinition(id);
     DetailContent content;
+    content.lore = GrowthLore::shared().workshop(definition.key, true);
     content.complete = data.isSkillUnlocked(id);
     content.ready = !content.complete && data.skillPrerequisiteMet(id) && definition.unlockStage == 0 && definition.unlockCost > 0;
     content.cost = content.ready ? definition.unlockCost : 0;
@@ -216,19 +198,35 @@ void UpgradeDetailPanel::refresh()
 {
     setVisible(_id >= 0 && _width > 0);
     if (!isVisible()) return;
-    const float contentWidth = _width - 2 * CONTENT_INSET;
     const auto content = _skill ? skillContent(static_cast<SkillId>(_id)) : upgradeContent(static_cast<UpgradeId>(_id));
     const auto& economy = GameData::getInstance().economy();
     const int balance = content.currency == Currency::Coins ? economy.totalCoins() : economy.totalCrystals();
+    render(content, balance, UpgradeVisuals::currencyFrame(content.currency, 11));
+}
+
+void UpgradeDetailPanel::present(const DetailContent& content, int balance, const std::string& icon,
+                                 std::function<void()> purchase)
+{
+    _id = -1;
+    _externalPurchase = std::move(purchase);
+    setVisible(true);
+    render(content, balance, icon);
+}
+
+void UpgradeDetailPanel::render(const DetailContent& content, int balance, const std::string& icon)
+{
+    const float contentWidth = _width - 2 * CONTENT_INSET;
     const bool affordable = balance >= content.cost;
     const bool enabled = content.ready && affordable;
     _title->setString(content.title);
+    _lore->setString(content.lore);
+    _lore->setVisible(!content.lore.empty());
     _description->setString(content.description);
     _current->setString(content.current);
     _next->setString(content.next);
     drawRequirements(_requirements, contentWidth, content.requirements);
     const bool showCost = !content.complete && content.cost > 0;
-    if (showCost) _costIcon->show(UpgradeVisuals::currencyFrame(content.currency, 11));
+    if (showCost) _costIcon->show(icon, 11);
     else _costIcon->setVisible(false);
     _cost->setString(showCost ? std::to_string(content.cost) : "");
     _cost->setTextColor(content.ready && !affordable ? UpgradeVisuals::WARNING : UpgradeVisuals::TEXT);
@@ -254,7 +252,7 @@ void UpgradeDetailPanel::refresh()
                 auto* button = ui::Button::create();
                 button->ignoreContentAdaptWithSize(false);
                 button->setContentSize(Size(buttonWidth, 38));
-                button->setTitleFontName("Arial");
+                button->setTitleFontName(KingdomArt::fontName());
                 button->setTitleFontSize(16);
                 button->setTitleText(StringUtils::format(data.researchSpellSlot(node.spell.id) == slot ? "已携带 %d" : "携带至 %d", slot + 1));
                 button->setAnchorPoint(Vec2(0, 1));
@@ -276,24 +274,36 @@ void UpgradeDetailPanel::refresh()
 
 void UpgradeDetailPanel::layoutContent(float width)
 {
-    for (auto* label : {_title, _description}) label->setTextAreaSize(Size(width - 8, 0));
-    for (auto* label : {_current, _next}) label->setTextAreaSize(Size((width - 40) * .5f, 0));
+    _title->setDimensions(0, 0);
+    if (_title->getContentSize().width > width - 8) _title->setDimensions(width - 8, 0);
+    _description->setDimensions(width - 8, 0);
+    // 题记和标题优先同行，长文另起一行并允许换行，购买按钮始终留在固定底栏。
+    _lore->setDimensions(0, 0);
+    const float titleH = _title->getContentSize().height;
+    const float freeWidth = width - _title->getContentSize().width - 28;
+    const bool separate = _lore->isVisible() && _lore->getContentSize().width > freeWidth;
+    if (separate) _lore->setDimensions(width - 8, 0);
+    const float loreH = _lore->isVisible() ? _lore->getContentSize().height : 0;
+    const float headerH = separate ? titleH + loreH + 3 : std::max(titleH, loreH);
+    for (auto* label : {_current, _next}) label->setDimensions((width - 40) * .5f, 0);
     const float descriptionH = _description->getString().empty() ? 0 : _description->getContentSize().height + 6;
     const bool hasComparison = !_current->getString().empty();
     const float comparisonH = hasComparison ? std::max(_current->getContentSize().height, _next->getContentSize().height) : 0;
     const float requirementsH = _requirements->getContentSize().height;
     const float requirementsGap = requirementsH > 0 ? 6 : 0;
     const float loadoutH = _loadout->getContentSize().height;
-    const float loadoutGap = loadoutH > 0 ? 8 : 0;
-    const float contentH = _title->getContentSize().height + 6 + descriptionH + comparisonH + loadoutGap + loadoutH +
-                           requirementsGap + requirementsH + 4;
-    const float viewportH = std::min(contentH, _maxHeight - FOOTER_HEIGHT - CONTENT_PADDING);
-    const Size size(_width, FOOTER_HEIGHT + viewportH + CONTENT_PADDING);
+    // 已习得法术的三个携带位始终在购买栏上方，只有文案与数值随详情滚动。
+    const float footerH = FOOTER_HEIGHT + loadoutH;
+    _loadout->setPosition(Vec2(CONTENT_INSET, footerH - 4));
+    _content->setPosition(Vec2(CONTENT_INSET, footerH));
+    const float contentH = headerH + 5 + descriptionH + comparisonH + requirementsGap + requirementsH + 4;
+    const float viewportH = std::min(contentH, std::max(1.f, _maxHeight - footerH - CONTENT_PADDING));
+    const Size size(_width, footerH + viewportH + CONTENT_PADDING);
     setContentSize(size);
     _frame->clear();
-    UpgradeVisuals::drawFrame(_frame, Rect(Vec2::ZERO, size), Color4F(.105f, .15f, .135f, 1));
+    KingdomPanel::inset(_frame, Rect(Vec2::ZERO, size));
     _frame->line(Vec2(18, FOOTER_HEIGHT - 4), Vec2(_width - 18, FOOTER_HEIGHT - 4),
-                     Color4F(.32f, .34f, .27f, 1), 1);
+                     Color4F(.81f, .64f, .39f, .76f), 1);
     _content->setContentSize(Size(width, viewportH));
     _content->setScrollBarOpacity(contentH > viewportH ? 180 : 0);
     _content->setScrollBarAutoHideEnabled(contentH <= viewportH);
@@ -301,7 +311,8 @@ void UpgradeDetailPanel::layoutContent(float width)
     _content->jumpToTop();
     float y = contentH;
     _title->setPosition(Vec2(0, y));
-    y -= _title->getContentSize().height + 6;
+    _lore->setPosition(Vec2(width - 8, y - (separate ? titleH + 3 : (headerH - loreH) * .5f)));
+    y -= headerH + 6;
     _description->setPosition(Vec2(0, y));
     y -= descriptionH;
     _current->setPosition(Vec2(0, y));
@@ -313,14 +324,18 @@ void UpgradeDetailPanel::layoutContent(float width)
         const Color4F color(UpgradeVisuals::BRASS);
         _contentArt->stamp(panel_art::COMPARE_ARROW, arrow, color);
     }
-    y -= comparisonH + loadoutGap;
-    _loadout->setPosition(Vec2(0, y));
-    y -= loadoutH + requirementsGap;
+    y -= comparisonH + requirementsGap;
     _requirements->setPosition(Vec2(0, y));
 }
 
 void UpgradeDetailPanel::purchase()
 {
+    if (_externalPurchase)
+    {
+        auto confirm = _externalPurchase;
+        confirm();
+        return;
+    }
     if (_id < 0) return;
     auto& data = GameData::getInstance();
     const auto result = _skill ? data.unlockSkill(static_cast<SkillId>(_id))

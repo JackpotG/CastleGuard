@@ -8,8 +8,6 @@ namespace
 constexpr std::array<std::string_view, ELITE_AFFIX_COUNT> AFFIX_IDS = {{"", "giant", "swift", "regen", "command"}};
 constexpr std::array<std::string_view, BATTLE_RULE_COUNT> RULE_IDS = {
     {"", "flank", "manaSurge", "headwind", "reinforce"}};
-constexpr std::array<std::string_view, CHALLENGE_KIND_COUNT> CHALLENGE_IDS = {
-    {"", "spellLimit", "commandFirst"}};
 
 template <typename Enum, std::size_t N>
 std::optional<Enum> fromId(const std::array<std::string_view, N>& ids, std::string_view value)
@@ -46,22 +44,6 @@ std::optional<BattleRule> battleRuleFromString(std::string_view value)
     return fromId<BattleRule>(RULE_IDS, value);
 }
 std::string_view battleRuleId(BattleRule rule) { return idOf(RULE_IDS, rule); }
-
-std::optional<ChallengeKind> challengeKindFromString(std::string_view value)
-{
-    return fromId<ChallengeKind>(CHALLENGE_IDS, value);
-}
-std::string_view challengeKindId(ChallengeKind kind) { return idOf(CHALLENGE_IDS, kind); }
-
-ChallengeLimits challengeLimits(ChallengeKind kind)
-{
-    switch (kind)
-    {
-    case ChallengeKind::SpellLimit: return {0, 20};
-    case ChallengeKind::CommandFirst: return {0, 0};
-    default: return {0, 0};
-    }
-}
 
 bool EliteSpec::covers(int spawnIndex, int groupCount) const
 {
@@ -111,42 +93,5 @@ bool parseBattleRule(const rapidjson::Value& level, BattleRule& result, std::str
     const auto rule = battleRuleFromString(level["rule"].GetString());
     if (!rule) return fail(error, "unknown battle rule: " + std::string(level["rule"].GetString()));
     result = *rule;
-    return true;
-}
-
-bool parseChallenge(const rapidjson::Value& level, bool hasCommander, ChallengeSpec& result, std::string* error)
-{
-    if (!level.HasMember("challenge"))
-    {
-        result = {};
-        return true;
-    }
-    const auto& value = level["challenge"];
-    if (!value.IsObject()) return fail(error, "level challenge must be an object");
-    for (auto it = value.MemberBegin(); it != value.MemberEnd(); ++it)
-    {
-        const std::string_view key(it->name.GetString(), it->name.GetStringLength());
-        if (key != "kind" && key != "target") return fail(error, "unsupported challenge field");
-    }
-    if (!value.HasMember("kind") || !value["kind"].IsString())
-        return fail(error, "level challenge requires a kind");
-    const auto kind = challengeKindFromString(value["kind"].GetString());
-    if (!kind) return fail(error, "unknown challenge kind: " + std::string(value["kind"].GetString()));
-    const auto limits = challengeLimits(*kind);
-    int target = limits.minimum;
-    if (value.HasMember("target"))
-    {
-        if (!value["target"].IsInt()) return fail(error, "challenge target must be an integer");
-        target = value["target"].GetInt();
-    }
-    else if (limits.minimum != limits.maximum)
-    {
-        return fail(error, "challenge target is required");
-    }
-    if (target < limits.minimum || target > limits.maximum)
-        return fail(error, "challenge target is outside the allowed range");
-    if (*kind == ChallengeKind::CommandFirst && !hasCommander)
-        return fail(error, "commandFirst challenge needs a group with the command affix");
-    result = {*kind, target};
     return true;
 }

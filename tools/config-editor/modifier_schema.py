@@ -1,4 +1,4 @@
-"""Validation for elite affixes, battlefield rules and challenge goals.
+"""Validation for elite affixes and battlefield rules.
 
 The game loads the same data in Source/Campaign/LevelModifiers.* (what a level may reference) and
 Source/Battle/ModifierBalance.* (modifiers.json strength and text). This file mirrors their ids and
@@ -10,9 +10,6 @@ import math
 
 AFFIXES = ("giant", "swift", "regen", "command")
 RULES = ("flank", "manaSurge", "headwind", "reinforce")
-# Allowed challenge targets (minimum, maximum). commandFirst takes no target.
-# There is deliberately no time-limit challenge: the main game has no time pressure.
-CHALLENGE_LIMITS = {"spellLimit": (0, 20), "commandFirst": (0, 0)}
 
 AFFIX_FIELDS = {
     "giant": ("hpScale", "bodyScale", "speedScale"),
@@ -44,7 +41,7 @@ LIMITS = {
     "rules.headwind.arrowSpeedScale": (0.3, 1.0, False),
     "rules.reinforce.perWave": (1, 5, True),
 }
-TOP_LEVEL_KEYS = {"_comment", "affixes", "eliteCoinBonus", "rules", "challenges"}
+TOP_LEVEL_KEYS = {"_comment", "affixes", "eliteCoinBonus", "rules"}
 # Reinforcement elites cannot be bosses; the monster ids themselves live in campaign_schema.
 MONSTER_FOR_REINFORCEMENT_EXCLUDED = "boss"
 
@@ -53,7 +50,6 @@ def describe():
     """What the planner needs to build its forms: ids, field names and limits, straight from this file."""
     return {
         "affixes": list(AFFIXES), "rules": list(RULES),
-        "challenges": {kind: {"min": low, "max": high} for kind, (low, high) in CHALLENGE_LIMITS.items()},
         "fields": {"affixes": {key: list(value) for key, value in AFFIX_FIELDS.items()},
                    "rules": {key: list(value) for key, value in RULE_FIELDS.items()}},
         "limits": {path: {"min": low, "max": high, "integer": integer} for path, (low, high, integer) in LIMITS.items()},
@@ -83,15 +79,13 @@ def validate_modifiers(data, monster_types):
     """Check modifiers.json. monster_types is the set of monster ids the game knows."""
     if not isinstance(data, dict) or set(data) - TOP_LEVEL_KEYS:
         raise ValueError("词缀与规则配置含有不认识的顶层字段")
-    for section in ("affixes", "rules", "challenges"):
+    for section in ("affixes", "rules"):
         if not isinstance(data.get(section), dict):
             raise ValueError(f"缺少 {section}")
     if set(data["affixes"]) != set(AFFIXES):
         raise ValueError("词缀必须恰好包含 " + "、".join(AFFIXES))
     if set(data["rules"]) != set(RULES):
         raise ValueError("战场规则必须恰好包含 " + "、".join(RULES))
-    if set(data["challenges"]) != set(CHALLENGE_LIMITS):
-        raise ValueError("挑战目标必须恰好包含 " + "、".join(CHALLENGE_LIMITS))
 
     def check_numbers(owner, path_prefix, fields):
         for field in fields:
@@ -115,8 +109,6 @@ def validate_modifiers(data, monster_types):
     monster = data["rules"]["reinforce"]["monster"]
     if monster not in monster_types or monster == MONSTER_FOR_REINFORCEMENT_EXCLUDED:
         raise ValueError("精英增援的怪物必须是已知的非 Boss 类型")
-    for kind in CHALLENGE_LIMITS:
-        _exact(data["challenges"][kind], (), f"挑战 {kind}")
 
 
 def iter_groups(level):
@@ -166,29 +158,6 @@ def validate_group_elite(group):
 
 
 def validate_level_modifiers(level):
-    """Check a level's optional battlefield rule and challenge, after its groups were checked."""
+    """Check a level's optional battlefield rule, after its groups were checked."""
     if "rule" in level and (not isinstance(level["rule"], str) or level["rule"] not in RULES):
         raise ValueError("未知的战场规则")
-    if "challenge" not in level:
-        return
-    challenge = level["challenge"]
-    if not isinstance(challenge, dict) or not set(challenge) <= {"kind", "target"} or "kind" not in challenge:
-        raise ValueError("挑战目标必须包含 kind，可含 target")
-    kind = challenge["kind"]
-    if not isinstance(kind, str) or kind not in CHALLENGE_LIMITS:
-        raise ValueError("未知的挑战目标")
-    low, high = CHALLENGE_LIMITS[kind]
-    if "target" not in challenge:
-        if low != high:
-            raise ValueError("该挑战目标必须设置目标值")
-        target = low
-    else:
-        target = challenge["target"]
-        if type(target) is not int:
-            raise ValueError("挑战目标值必须是整数")
-    if not low <= target <= high:
-        raise ValueError(f"挑战目标值必须在 {low} 至 {high} 之间")
-    if kind == "commandFirst" and not any(
-            isinstance(group.get("elite"), dict) and group["elite"].get("affix") == "command"
-            for group in iter_groups(level)):
-        raise ValueError("斩首号令需要本关至少有一组带号令词缀")

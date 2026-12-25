@@ -1,4 +1,5 @@
 #pragma once
+#include "UI/UpgradeVisuals.h"
 
 
 #include "Progression/GameData.h"
@@ -41,12 +42,7 @@ public:
     void setPurchaseCallback(std::function<void()> callback) { _purchaseCallback = std::move(callback); }
 
 private:
-    enum class NodeState
-    {
-        Completed,
-        Available,
-        Locked,
-    };
+    using NodeState = UpgradeVisuals::NodeState;
 
     struct TreeNodeView
     {

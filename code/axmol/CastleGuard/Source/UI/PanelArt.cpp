@@ -1,8 +1,10 @@
 #include "UI/PanelArt.h"
 
 #include "UI/IconSheet.h"
+#include "UI/KingdomArt.h"
 #include "UI/IconShapes.h"
 
+#include <algorithm>
 #include <cmath>
 
 using namespace ax;
@@ -33,19 +35,53 @@ void PanelArt::clear()
     _used = 0;
 }
 
+Sprite* PanelArt::nextSprite()
+{
+    if (_used == _sprites.size())
+    {
+        auto* sprite = Sprite::create();
+        addChild(sprite, -1);
+        _sprites.push_back(sprite);
+    }
+    auto* sprite = _sprites[_used++];
+    // 同一槽位在翻页后可能从九宫格变为细线或图标，先恢复普通四边形及中心锚点。
+    sprite->setCenterRectNormalized({0, 0, 1, 1});
+    sprite->setAnchorPoint({.5f, .5f});
+    sprite->setRotation(0);
+    return sprite;
+}
+
+void PanelArt::image(std::string_view key, const Rect& bounds, Size corners, uint8_t opacity)
+{
+    if (bounds.size.width <= 0 || bounds.size.height <= 0) return;
+    auto* sprite = nextSprite();
+    KingdomArt::frame(sprite, key);
+    if (!sprite->isVisible()) return;
+    sprite->setPosition(bounds.getMidX(), bounds.getMidY());
+    sprite->setAnchorPoint({.5f, .5f});
+    sprite->setColor(Color3B::WHITE);
+    sprite->setOpacity(opacity);
+    const auto native = sprite->getTextureRect().size * sprite->getScale();
+    if (corners.width <= 0 || corners.height <= 0)
+    {
+        sprite->setScale(bounds.size.width / sprite->getTextureRect().size.width,
+                         bounds.size.height / sprite->getTextureRect().size.height);
+        return;
+    }
+    const float x = std::min(.49f, corners.width / native.width);
+    const float y = std::min(.49f, corners.height / native.height);
+    const float scale = std::min({1.f, bounds.size.width / (2 * corners.width),
+                                  bounds.size.height / (2 * corners.height)});
+    sprite->setScale(sprite->getScale() * scale);
+    sprite->setCenterRectNormalized({x, y, 1 - 2 * x, 1 - 2 * y});
+    sprite->setContentSize(bounds.size / sprite->getScale());
+}
+
 Sprite* PanelArt::takeSprite(const char* frame, const Vec2& center, const Color4F& color)
 {
     auto* spriteFrame = IconSheet::loadFrame(frame);
     if (!spriteFrame) return nullptr;
-
-    if (_used == _sprites.size())
-    {
-        auto* sprite = Sprite::createWithSpriteFrame(spriteFrame);
-        addChild(sprite, -1);
-        _sprites.push_back(sprite);
-    }
-
-    auto* sprite = _sprites[_used++];
+    auto* sprite = nextSprite();
     sprite->setSpriteFrame(spriteFrame);
     sprite->setPosition(center);
     sprite->setColor(asRgb(color));

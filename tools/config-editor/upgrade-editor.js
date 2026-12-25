@@ -1,4 +1,5 @@
 const UpgradeEditor = (() => {
+  const lore = typeof module !== "undefined" ? require("./growth-lore.js") : GrowthLore;
   const abilityEditor = typeof module !== "undefined" ? require("./combat-abilities.js") : CombatAbilityEditor;
   const researchSpells = typeof module !== "undefined" ? require("./research-spells.js") : ResearchSpells;
   const layout = Object.freeze({minX: .12, maxX: .88, minGap: .18, maxRow: 16});
@@ -81,10 +82,13 @@ const UpgradeEditor = (() => {
     }
   }
   function validate(data, attributes, abilities, icons) {
+    const error = lore.validateTable(data.runBuffLore, Object.keys(lore.buffs));
+    if (error) return error;
     if (data.upgrades.length > 4096) return "升级节点数量过多";
     for (const node of [...data.upgrades, ...data.skills]) {
       if (node.icon !== undefined && (typeof node.icon !== "string" || !validId(node.icon) ||
           (icons && !icons.some((icon) => icon.id === node.icon)))) return `${node.id} 的图标无效`;
+      if (node.lore !== undefined && !lore.valid(node.lore)) return node.id + " 的题记应为单行文字";
       if (node.lockedDescription !== undefined && typeof node.lockedDescription !== "string")
         return `${node.id} 的未解锁说明必须是文本`;
     }

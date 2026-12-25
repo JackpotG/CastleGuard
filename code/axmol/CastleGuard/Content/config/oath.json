@@ -1,0 +1,213 @@
+{
+  "version": 2,
+  "worldWeights": [
+    34,
+    33,
+    33
+  ],
+  "autonomyPercent": 100,
+  "castingPercent": 100,
+  "ritualWeights": [
+    33,
+    33,
+    34
+  ],
+  "advancePercent": 85,
+  "repeatPercent": 65,
+  "deliveryInterval": 5,
+  "protectedCoins": 300,
+  "raidCap": 80,
+  "offlineMinutes": 30,
+  "costs": {
+    "promote": {
+      "currency": "coins",
+      "costs": [
+        0,
+        25,
+        65,
+        140,
+        280,
+        500
+      ]
+    },
+    "improve": {
+      "ring": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "motor": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "brake": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "winch": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "lens": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "tracker": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "range": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "computer": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "stabilizer": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "command": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      },
+      "core": {
+        "currency": "coins",
+        "costs": [
+          7
+        ],
+        "costIncrement": 2
+      }
+    },
+    "repair": {
+      "currency": "coins",
+      "costs": [
+        5,
+        10,
+        15,
+        20,
+        25,
+        30,
+        35,
+        40
+      ]
+    },
+    "offer": {
+      "currency": "coins",
+      "costs": [
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    "learn": {
+      "descent": {
+        "currency": "faith",
+        "costs": [
+          3,
+          6,
+          6,
+          12
+        ]
+      },
+      "shelter": {
+        "currency": "faith",
+        "costs": [
+          3,
+          6,
+          6,
+          12
+        ]
+      },
+      "judgment": {
+        "currency": "faith",
+        "costs": [
+          3,
+          6,
+          6,
+          12
+        ]
+      },
+      "return": {
+        "currency": "faith",
+        "costs": [
+          3,
+          6,
+          6,
+          12
+        ]
+      }
+    },
+    "mechanicalPercent": 80,
+    "offerReduction": 7,
+    "learnReduction": 1,
+    "prayerGain": 2
+  },
+  "lore": {
+    "tier.1": "神明没来。木匠把第一根梁扛上了城头。",
+    "tier.2": "它跟着那双红眼睛，一直追到了林边。",
+    "tier.3": "弓朝空处射去。下一刻，它跑进了箭里。",
+    "tier.4": "钟楼只响一声，两座塔各自转了身。",
+    "tier.5": "最后一个字念完，铜管里亮起了星火。",
+    "tier.6": "最后一枚铆钉，还是当年那个木匠敲的。",
+    "part.ring": "齿盘上的弧，是照着神明的手势锉的。",
+    "part.motor": "绳锤刚往下一落，城头的弓就转了过来。",
+    "part.brake": "它终于学会在绳上的那道白线前停住。",
+    "part.winch": "从前拉满这根弦，要六双手。",
+    "part.lens": "镜片擦净了。草尖上有一滴水在抖。",
+    "part.tracker": "它钻进了乱军。镜里的那粒红点没丢。",
+    "part.range": "学徒走了三百步，回来只刻了一小格。",
+    "part.computer": "黄铜轮转了半圈，算出了它的下一步。",
+    "part.stabilizer": "城门挨了一锤，准星里的星星没动。",
+    "part.command": "东塔追青光，西塔守缺口。弓手，放箭！",
+    "part.core": "铜壳里传来低语，和圣泉的声音一样。",
+    "prayer": "窗里点起第一盏灯时，泉心也亮了一下。",
+    "miracle.descent.0": "钟声还悬着，半空的灰也跟着慢了。",
+    "miracle.descent.1": "这一次，余音多留了一次呼吸。",
+    "miracle.descent.2": "我听完了整声钟。它才迈完一步。",
+    "miracle.descent.3": "黎明从一个箭孔里穿了过去。",
+    "miracle.shelter.0": "斧头落在金光上。墙内的孩子没醒。",
+    "miracle.shelter.1": "城里多亮一盏灯，墙上的光就厚一层。",
+    "miracle.shelter.2": "头一锤砸下来，震裂的是锤柄。",
+    "miracle.shelter.3": "尘土落尽，最后一块砖还在原处。",
+    "miracle.judgment.0": "神明点了它的名字。所有弓都抬起来了。",
+    "miracle.judgment.1": "青光裂开一线。弓手等的就是这一线。",
+    "miracle.judgment.2": "它倒下时，印记落在了身后的影子上。",
+    "miracle.judgment.3": "我们仰头望去，天穹上也有一张弓。",
+    "miracle.return.0": "雾里看不见城，先看见了娘挂的灯。",
+    "miracle.return.1": "车辙两旁，多了两行发光的脚印。",
+    "miracle.return.2": "封蜡上那枚钟印，一路都带着余温。",
+    "miracle.return.3": "万家灯火沿路亮起，最后一辆车回城了。"
+  }
+}

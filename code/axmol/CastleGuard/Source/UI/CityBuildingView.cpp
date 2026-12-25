@@ -1,6 +1,7 @@
 #include "UI/CityBuildingView.h"
 
 #include "UI/IconView.h"
+#include "UI/KingdomArt.h"
 
 #include <algorithm>
 
@@ -16,6 +17,42 @@ CityBuildingView* CityBuildingView::create(Kind kind)
     }
     AX_SAFE_DELETE(view);
     return nullptr;
+}
+
+CityBuildingView* CityBuildingView::createIllustrated(Kind kind, Illustration style, Node* streetSigns)
+{
+    if (kind != Kind::OathTower && kind != Kind::Workshop && kind != Kind::Academy) return create(kind);
+    auto* view = new CityBuildingView();
+    if (!view->init())
+    {
+        delete view;
+        return nullptr;
+    }
+    view->autorelease();
+    view->_kind = kind;
+    const bool tower = kind == Kind::OathTower;
+    const bool archive = kind == Kind::Academy;
+    auto* art = view->_illustration = Node::create();
+    view->addChild(art);
+    std::string frame = tower ? "clocktower" : archive ? "archive" : "workshop";
+    if (style == Illustration::Courtyard) frame += "-court";
+    KingdomArt::place(art, frame);
+    if (tower) view->_bell = KingdomArt::place(art, "bell", 0, 157 * .65f, 1);
+    auto* nameplate = art;
+    if (streetSigns)
+    {
+        nameplate = view->_streetSign = Node::create();
+        streetSigns->addChild(nameplate);
+    }
+    auto* sign = KingdomArt::place(nameplate, "sign", 0, -35, 1);
+    sign->setScale(.405f, .455f);
+    KingdomArt::label(nameplate, tower ? "守誓钟楼" : archive ? "守城书阁" : "城堡工坊", 0, -35, archive ? 25 : 23);
+    return view;
+}
+
+void CityBuildingView::swingBell(float rotation)
+{
+    if (_bell) _bell->setRotation(rotation);
 }
 
 bool CityBuildingView::initWithKind(Kind kind)
@@ -37,6 +74,7 @@ bool CityBuildingView::initWithKind(Kind kind)
     case Kind::Armory: name = "军械所"; detail = "弓箭强化"; break;
     case Kind::Academy: name = "研究院"; detail = "技能科技"; break;
     case Kind::Wallworks: name = "城防营"; detail = "城墙加固"; break;
+    case Kind::OathTower: name = "守誓钟楼"; detail = "守城 · 机件 · 神迹"; break;
     case Kind::Workshop: name = "城堡工坊"; detail = "属性 · 法术 · 城防"; break;
     case Kind::Cottage:
     case Kind::TownShop: break;
@@ -54,6 +92,17 @@ void CityBuildingView::layout(const Rect& bounds)
 {
     setPosition(bounds.origin);
     setContentSize(bounds.size);
+    if (_illustration)
+    {
+        _illustration->setPositionX(bounds.size.width * .5f);
+        _illustration->setScale(bounds.size.width / 176, bounds.size.height / 200);
+        if (_streetSign)
+        {
+            _streetSign->setPosition(bounds.getMidX(), bounds.getMinY());
+            _streetSign->setScale(_illustration->getScaleX(), _illustration->getScaleY());
+        }
+        return;
+    }
     layoutSprites(bounds.size);
     _title->setFontSize(std::min(26.0f, bounds.size.width / 4.4f));
     _detail->setFontSize(std::min(18.0f, bounds.size.width / 4.5f));
@@ -80,5 +129,7 @@ bool CityBuildingView::containsWorldPoint(const Vec2& point) const
 {
     if (!isVisible()) return false;
     const auto size = getContentSize();
+    if (_illustration)
+        return Rect(-5, -60, size.width + 10, size.height + 68).containsPoint(convertToNodeSpace(point));
     return Rect(-12, -54, size.width + 24, size.height * 1.20f + 68).containsPoint(convertToNodeSpace(point));
 }

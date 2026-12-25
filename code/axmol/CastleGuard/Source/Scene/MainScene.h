@@ -26,6 +26,9 @@
 #pragma once
 
 #include <optional>
+#include "UI/OathView.h"
+#include "UI/OathBow.h"
+#include "Oath/ExpeditionClock.h"
 
 #include "Campaign/CampaignConfig.h"
 #include "Battle/ArrowRain.h"
@@ -33,7 +36,6 @@
 #include "Battle/BattleRules.h"
 #include "Battle/EliteRules.h"
 #include "Battle/ModifierBalance.h"
-#include "Campaign/ChallengeTracker.h"
 #include "UI/LevelBriefingView.h"
 #include "Campaign/CampaignCatalog.h"
 #include "UI/BattleSettingsPanel.h"
@@ -45,7 +47,13 @@
 #include "Battle/FireballPool.h"
 #include "Progression/GameData.h"
 #include "Battle/MonsterBalance.h"
+#include "Battle/MonsterAttack.h"
+#include "Battle/MonsterGuard.h"
 #include "Battle/PlayerArcher.h"
+#include "Battle/BattleTutorial.h"
+#include "UI/ArcheryView.h"
+#include "UI/MonsterView.h"
+#include "UI/WallImpactView.h"
 #include "Battle/RunBuff.h"
 #include "UI/IconView.h"
 #include "UI/SettlementView.h"
@@ -58,13 +66,13 @@
 
 class PanelArt;
 class NumberView;
+class KingdomWallet;
 
 class UpgradePanel;
 class ThreeChoicePanel;
 class ModeSelectPanel;
 class ModeHomePanel;
 class DevelopmentMenuPanel;
-class SupplyCrateView;
 class BattlefieldGround;
 class CastleWallView;
 class IconView;
@@ -124,8 +132,36 @@ private:
     void beginContinuousFire(ax::Touch* touch); // 按下立即射击，并记录长按瞄准点
     void stopContinuousFire(int touchId = -1); // 抬起/取消/进入模态界面时停止续射
     bool hitMonsterWithArrow(const PlayerArcher::ArrowHit& arrow);
+    void aimAndFire();
+    bool fireVolley(const ArrowVolley& volley, const PlayerCombatStats& stats);
     PlayerArcher _archer;
-    IconView* _wallBowStation = nullptr;        // 俯视城墙上的固定底座（图集精灵），随共享世界转场
+    OathView _oathView;
+    OathBow _oathBow;
+    oath::Battle _oath;
+    oath::ExpeditionClock _expeditionClock;
+    std::vector<oath::Contact> _contacts;
+    bool _expeditionEnded = false;
+    void advanceBattle(float dt);
+    void advanceOath(float dt);
+    void takeCommand();
+    void invokeMiracle();
+    void onOathKill(MonsterInstanceId id, MonsterType type);
+    void resetOath();
+    void launchExpedition();
+    void finishExpeditionStage();
+    void updateExpedition();
+    void pauseExpedition();
+    void resumeExpedition();
+    int64_t _pausedAt = 0;
+    void showOathMonitor();
+    void enterOathMonitor();
+    void handleOathInput(OathView::Input input);
+    void refreshBattleHint();
+    void updateOathView(float dt);
+    ArrowAim _aim;
+    ArcheryView _archeryView;
+    BattleTutorial _tutorial;
+    TutorialView _tutorialView;
     WallFacilityView* _wallFacilities = nullptr; // 城墙挂点上的设施（魔法塔、火盆、战旗…），战场坐标
 
     // ---- 调试层（CG_DEBUG_TOOLS=0 时整块不编译，正式包零残留） ----
@@ -153,6 +189,7 @@ private:
     bool _sandboxNoSkillCooldown = false;
     bool _sandboxNoFireCooldown  = false;
     bool _debugPanelParked       = false;
+    bool _debugPanelHidden       = false;
     FacilityShowcasePanel _showcase;  // 「展台」页：一键摆出全部城墙设施、调出各级熔岩
     ax::Vec2 _debugPanelSavedPos = ax::Vec2::ZERO;
     std::string _plannerWorkbenchMessage;
@@ -178,16 +215,21 @@ private:
         MonsterInstanceId instanceId = 0;  // 每次出生更换，弹丸不能误伤池中复用后的对象
         CombatAbilities abilities;
         ResearchEnemyStatus researchStatus;
-        IconView* node = nullptr;       // 外观（池化复用；出生时按类型选图集帧，脚底为节点原点）
+        MonsterView* node = nullptr;    // 外观（池化复用；出生时按类型选图集帧，脚底为节点原点）
         int lane           = 0;         // 车道编号（统一数据模型：车道 + 推进）
+        ax::Vec2 previousPosition;      // 本帧移动前的位置，供箭矢连续碰撞使用
+        ax::Vec2 velocity;              // 实际行进速度，排除短暂击退
+        bool interceptsArrows() const
+        {
+            return active && state != MonsterState::Dead && !ghostHidden;
+        }
         ax::Vec2 targetPos;             // 推进终点（出生点+同一份抖动，保证走直线不纠偏）
         ax::Vec2 wanderTarget;          // 游荡航点（飞行怪专用：攻击期间持续飞往的下一个点）
         float wanderPhase    = 0.0f;    // 游荡摆动相位（正弦摆动的累加器，让轨迹带弧度）
-        float windupTimer    = 0.0f;    // 攻击前摇剩余时间（飞行怪/Boss：>0 时悬停蓄力不能动）
         float maxHp         = 1.0f;    // 出生时的实际血量上限
         float knockbackFactor = 1.0f; // 出生时固化的受击退系数
         int coinDrop        = 1;       // 出生时固化的金币掉落
-        int  shieldCharges   = 0;       // 一次性全能护盾层数（护符怪：挡任何伤害一次）
+        MonsterGuard guard;
         float ghostTimer     = 0.0f;    // 幽灵怪隐身周期计时
         bool  ghostHidden    = false;   // 幽灵怪当前是否隐身（隐身时箭打不中，AOE 照吃）
         float breathPhase    = 0.0f;    // 呼吸动画相位；每次出生随机，避免怪群同步起伏
@@ -196,9 +238,8 @@ private:
         float bodyR        = 11.0f;     // 体型半径（随类型缩放，命中判定也用它）
         MonsterType type   = MonsterType::Normal;
         MonsterState state = MonsterState::Walk;
-        float attackTimer    = 0.0f;    // 攻击节奏计时
-        float attackRange    = 6.0f;    // 开火距离：近战=6px 贴墙，远程=停火线
-        float attackInterval = 1.0f;    // 攻击间隔（近战每秒一口，远程更慢）
+        MonsterReach reach;
+        MonsterAttack attack;
         int actionPower       = 5;       // 伤害/治疗量/召唤数量，出生时从怪物参数固化
         float slowTimer      = 0.0f;    // 冰冻剩余时间（>0 时移速打折扣，技能系统）
         float stunTimer      = 0.0f;    // 麻痹剩余时间（>0 时不能移动不能攻击，闪电技能）
@@ -207,7 +248,6 @@ private:
         float hp            = 1.0f;    // 当前血量；整点箭伤仍能命中小数血量
         IconView* slowMark = nullptr;    // 冰冻标记（蓝环，挂在怪节点上，减速时可见）
         IconView* stunMark = nullptr;    // 麻痹标记（黄电纹，麻痹时可见）
-        IconView* windupMark = nullptr;  // 蓄力标记（橙环，飞行怪攻击前摇时可见）
         // ---- 精英词缀（出生时固化；None = 普通怪）----
         EliteAffix affix     = EliteAffix::None;
         float sinceDamage    = 0.0f;    // 再生：距上次受伤的秒数
@@ -227,6 +267,8 @@ private:
     void setupMonster(Monster& m, MonsterType type, const ax::Vec2& spawnPos, const ax::Vec2& targetPos,
                       float configuredSpeed = 0.0f, EliteAffix affix = EliteAffix::None);
     void applyMonsterSkin(Monster& m);    // 按类型（和护盾状态）选外观帧（槽位与外观分离）
+    void advanceAirborne(Monster& m, float delta, float moveScale);
+    void releaseMonsterAction(Monster& m);
     void updateMonsters(float delta);     // 每帧驱动移动/攻击/死亡
     ax::Vec2 laneSpawnPos(int lane) const;  // 车道 → 出怪位置
     ax::Vec2 laneWallPos(int lane) const;   // 车道 → 城墙目标点
@@ -236,23 +278,20 @@ private:
 
     // ---- 关卡变化：精英词缀、战场规则、挑战目标（实现在 MainSceneModifiers.cpp）----
     // 强度取自 modifiers.json，关卡选用哪个取自 waves.json；只有闯关模式会有。
-    void applyLevelModifiers();              // 开局：规则生效、挑战归零、展示横幅
+    void applyLevelModifiers();              // 开局：规则生效、展示关卡横幅（关卡名、章节、战场规则）
     void clearLevelModifiers();              // 回到无规则状态（核心、无尽、离开战斗）
-    void updateLevelModifiers(float delta);  // 每帧：横幅淡出、挑战计时、状态行
+    void updateLevelModifiers(float delta);  // 每帧：横幅淡出与开战前停顿、规则状态行
     void setupElite(Monster& m, EliteAffix affix);       // 出生时挂词缀（含 Boss 一律不挂）
     void updateEliteMonsters(float delta);               // 再生、号令范围、标记与光环
     void spawnReinforcements(size_t waveIndex);          // 精英增援：每波开始额外出精英
-    void noteChallengeSpell();                           // 成功施放一次法术
     int attackPower(const Monster& m) const;             // 行动力，号令范围内更高
     float movementScale(const Monster& m) const;         // 号令范围内更快
-    std::string challengeStatusLine() const;
-    bool challengeFailed() const { return _challenge.active() && _challenge.failed(); }
+    std::string ruleStatusLine() const;
     BattleRule _rule = BattleRule::None;
     ModifierBalance _modifiers;
-    ChallengeTracker _challenge;
     LevelBriefingView _briefing;
     int _flankOrdinal = 0;        // 双翼夹击：本关出生线出怪的序号
-    float _briefingHold = 0.0f;   // 开战前展示规则的时间，期间不出怪
+    float _briefingHold = 0.0f;   // 开战前展示关卡横幅的时间，期间不出怪
 
     std::vector<Monster> _monsterPool;
     MonsterInstanceId _nextMonsterInstanceId = 0;
@@ -260,6 +299,7 @@ private:
     MonsterBalance _monsterBalance;
     int _wallHP    = 100;           // 城墙当前血量
     int _wallMaxHP = 100;           // 本局开战时固化的城墙上限
+    void resolveWallStrike(const WallStrike& impact);
     void damageWall(int dmg, MonsterInstanceId source = 0, DamageKind kind = DamageKind::Attack);
 
     // ---- 共享战斗 HUD：玩法核心 / 闯关 / 肉鸽共用 ----
@@ -306,10 +346,7 @@ private:
     void resetBattleForRun();
     void prepareEndlessWave(int waveNumber);
     void advanceEndlessWave();
-    SupplyCrateView* _coinCrate         = nullptr;
-    SupplyCrateView* _crystalCrate      = nullptr;
-    NumberView* _coinLabel              = nullptr;
-    NumberView* _crystalLabel           = nullptr;
+    KingdomWallet* _battleWallet = nullptr;
     CoinPickupAnimator _coinPickups;
     SettlementView _settlementView;
     UpgradePanel* _upgradePanel         = nullptr;
@@ -333,6 +370,7 @@ private:
     int _endlessCompletedWaves          = 0;
 
     EnemyBoltPool _enemyBolts;
+    WallImpactView _wallImpacts;
 
     // ---- 技能系统（M1：AOE 火球 / 冰冻减速 / 箭雨）----
     // 三段结构：技能按钮（HUD）→ 瞄准模式（点战场选落点）→ 释放结算。
@@ -400,6 +438,7 @@ private:
     ax::EventListenerKeyboard* _keyboardListener    = nullptr;
     int _sceneID                                    = 0;
     ax::Node* _worldRoot                            = nullptr;  // 城内与战场共享的连续世界
+    ax::Node* _projectiles                           = nullptr;  // 圣箭、火球和塔弹共用的出墙层
     ax::Node* _battleRoot                           = nullptr;  // 战斗局部坐标，从城墙处展开俯视地面
     PanelArt* _worldBackdrop                    = nullptr;
     ax::Node* _battlefield                          = nullptr;

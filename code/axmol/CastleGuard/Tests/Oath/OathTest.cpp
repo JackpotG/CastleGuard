@@ -1,0 +1,515 @@
+#include "Battle/BowPose.h"
+#include "Oath/OathBattle.h"
+#include "Oath/ExpeditionClock.h"
+#include "Battle/CastleDefenseModel.h"
+#include "doctest/doctest.h"
+#include <fstream>
+#include <cmath>
+using namespace oath;
+
+namespace
+{
+Progress installed(int tier)
+{
+    Progress p;
+    p.player = 781;
+    p.rules.autonomy = p.rules.casting = true;
+    while (p.machine.tier < tier) p.machine.promote();
+    return p;
+}
+std::vector<LevelConfig> campaign()
+{
+    std::vector<LevelConfig> v(3);
+    v[0].id = "one"; v[1].id = "two"; v[2].id = "three";
+    v[2].waves.resize(1);
+    v[2].waves[0].groups.push_back({MonsterType::Boss,1});
+    return v;
+}
+}
+
+TEST_CASE("Oath rollout independently selects worlds, permissions and ritual from local identity")
+{
+    Rollout test;
+    REQUIRE(test.parse(R"({"version":1,"worldWeights":[34,33,33],"ritualWeights":[33,33,34],"autonomyPercent":50,"castingPercent":50,"advancePercent":85,"repeatPercent":65,"deliveryInterval":5,"protectedCoins":300,"raidCap":80,"offlineMinutes":30})"));
+    std::set<int> observed;
+    for (int player = 1; player <= 2000; ++player)
+    {
+        const auto r = test.resolve(player);
+        CHECK(r.world == test.resolve(player).world);
+        observed.insert(8*int(r.world) + 4*r.autonomy + (r.casting ? 1+int(r.ritual) : 0));
+    }
+    CHECK(observed.size() == 24);
+    CHECK_FALSE(test.parse("{}"));
+    CHECK_FALSE(test.parse("[]"));
+    CHECK(test.autonomy == 50);
+}
+
+TEST_CASE("Oath physical turn cannot snap and wood evaluates the current frame without locking or leading")
+{
+    auto p = installed(1);
+    Drive d;
+    d.engage(0);
+    std::vector<Contact> enemies{{1,MonsterType::Fast,{{0,300},{200,0},400,13,false},20,50}};
+    auto a = d.advance(.02f,p.machine,Policy::Wall,enemies,{},1,500,0,false);
+    CHECK_FALSE(a.release);
+    CHECK(d.heading() < .01f);
+    enemies.push_back({2,MonsterType::Normal,{{300,0},{0,200},400,13,false},2,50});
+    d.engage(0);
+    a = d.advance(.02f,p.machine,Policy::Wall,enemies,{},1,500,0,false);
+    CHECK(a.id == 2);
+    CHECK(a.release);
+    enemies[1].distance = 40;
+    CHECK(d.advance(.02f,p.machine,Policy::Wall,enemies,{},1,500,0,false).id == 1);
+    p.machine.promote();
+    d.engage(0);
+    d.advance(.02f,p.machine,Policy::Wall,enemies,{},1,500,0,false);
+    enemies[1].distance = 2;
+    CHECK(d.advance(.02f,p.machine,Policy::Wall,enemies,{},1,500,0,false).id == 1);
+    const auto slow = ArrowAim::intercept({0,300},{100,0},400,1,400,0,3,1);
+    const auto fast = ArrowAim::intercept({0,300},{100,0},400,1,900,0,3,1);
+    CHECK(slow.x > fast.x);
+    CHECK(slow.length() == doctest::Approx(BowPose::releaseReach + slow.x * 4));
+    CHECK(ArrowAim::intercept({0,300},{100,0},10,1,400,.4f,3,1).x == doctest::Approx(10));
+}
+
+TEST_CASE("Oath machine progression preserves investment and dependent damage never charges twice")
+{
+    auto p = installed(2);
+    EconomyModel coins(100);
+    p.machine.levels[Ring] = 8;
+    REQUIRE(p.machine.promote());
+    CHECK(p.machine.levels[Ring] == 10);
+    p.machine.damage[Ring] = 40;
+    CHECK(p.machine.efficiency(Winch) == 80);
+    CHECK_FALSE(p.act(Action::Repair,Winch,coins));
+    p.machine.damage[Winch] = 30;
+    CHECK(p.machine.efficiency(Winch) == 70);
+    REQUIRE(p.act(Action::Repair,Ring,coins));
+    CHECK(p.machine.efficiency(Winch) == 70);
+    CHECK(coins.totalCoins() == 80);
+    CHECK_FALSE(p.act(Action::Improve,Command,coins));
+    CHECK_FALSE(p.act(Action::Learn,16,coins));
+}
+
+TEST_CASE("Oath ritual has a preparation barrier and takeover cannot refund sacrifice")
+{
+    auto p = installed(5);
+    p.orders.cast = true;
+    Battle b;
+    b.engage(1);
+    CHECK(b.rite.advance(.1f,p,0,0) < 0);
+    CHECK_FALSE(b.rite.busyTower());
+    CHECK(b.rite.advance(.1f,p,1,0) < 0);
+    CHECK(b.rite.busyTower());
+    CHECK(b.rite.advance(3,p,1,0) == 0);
+    p.rules.ritual = Ritual::Sacrifice;
+    for (int i=0;i<3;++i) b.rite.onKill();
+    CHECK(b.rite.advance(.1f,p,0,1) < 0);
+    CHECK(b.rite.strained());
+    CHECK(b.takeOver(true));
+    CHECK_FALSE(b.automatic);
+    CHECK_FALSE(b.takeOver(true));
+    CHECK(b.rite.advance(3,p,0,1) < 0);
+    CHECK(b.rite.remaining() == 0);
+    p.rules.casting = false;
+    p.rules.ritual = Ritual::Channel;
+    b.rite.advance(1,p,2,1);
+    CHECK_FALSE(b.rite.busyTower());
+}
+
+TEST_CASE("Oath tower holds one muzzle and still updates its in-flight bolts")
+{
+    CastleDefenseModel model;
+    model.reset({2}, {}, {});
+    std::vector<DefenseTarget> targets{{1,{30,0},5,true},{2,{90,0},10,true,2}};
+    model.advance(.01f,targets,1);
+    REQUIRE(model.bolts().size() == 1);
+    CHECK(model.bolts()[0].target == 2);
+    CHECK(model.advance(.5f,targets,2).size() == 1);
+}
+
+TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before a boss")
+{
+    auto p = installed(1);
+    const auto levels = campaign();
+    CampaignProgressionState state;
+    EconomyModel bank(350);
+    REQUIRE(p.start(Order::Advance,levels,1,state,100));
+    Outcome out;
+    out.gross = 100; out.nextMs = 225;
+    SettlementSummary win{true,true,true};
+    state.cleared.insert("one"); state.rewarded.insert("one");
+    p.settle(bank,win,1,out,levels,2,state);
+    CHECK(p.trip.level == "two");
+    CHECK(p.trip.transit == 85);
+    CHECK(bank.totalCoins() == 350);
+    Progress restored;
+    restored.restore(p.encode());
+    restored.rules = p.rules;
+    CHECK(restored.encode() == p.encode());
+    state.cleared.insert("two"); state.rewarded.insert("two");
+    restored.settle(bank,win,2,out,levels,3,state);
+    CHECK_FALSE(restored.trip.active());
+    CHECK(restored.report.stop == Stop::Boss);
+    CHECK(bank.totalCoins() == 520);
+    restored.stop(Stop::Manual,bank);
+    CHECK(bank.totalCoins() == 520);
+    restored.orders.hold = true;
+    REQUIRE(restored.start(Order::Advance,levels,3,state,500));
+    CHECK(restored.trip.order == Order::Repeat);
+    CHECK(restored.trip.level == "two");
+    win.stageAdvanced = false;
+    restored.settle(bank,win,2,out,levels,3,state);
+    CHECK(restored.trip.transit == 65);
+    SettlementSummary loss{true,false,false};
+    restored.settle(bank,loss,2,out,levels,3,state);
+    CHECK(restored.report.lost == 65);
+    CHECK(restored.report.raided <= 44);
+    CHECK(restored.report.stop == Stop::Breach);
+    CHECK_FALSE(restored.trip.active());
+    CHECK(bank.totalCoins() == 585 - restored.report.raided);
+    CHECK(std::count_if(restored.machine.damage.begin(), restored.machine.damage.end(), [](int d){return d>0;}) == 1);
+    const auto saved = restored.encode();
+    restored.restore(saved);
+    CHECK(restored.encode() == saved);
+}
+
+TEST_CASE("Oath offline clock caps idle time, respects rollback and never double consumes a tick")
+{
+    ExpeditionClock clock;
+    clock.resume(100,300000,1);
+    CHECK(clock.cursor() == 240000);
+    CHECK(clock.steps(300000) == 64);
+    CHECK(clock.steps(1) == 0);
+    CHECK(clock.steps(240025) == 1);
+    clock.tick();
+    CHECK(clock.steps(240025) == 0);
+    clock.resume(400000,300000,1);
+    CHECK(clock.steps(300000) == 0);
+}
+
+TEST_CASE("Oath faith economies differ, active miracles have a separate per-battle budget")
+{
+    auto p = installed(1);
+    EconomyModel bank(100);
+    auto& f = p.faith;
+    CHECK(f.reward(World::Independent,false,false,false,true) == 0);
+    CHECK(f.prayers == 0);
+    CHECK(f.reward(World::Symbiosis,false,false,false,true) == 1);
+    CHECK(p.act(Action::Pray,0,bank));
+    CHECK_FALSE(p.act(Action::Pray,0,bank));
+    CHECK_FALSE(p.act(Action::Learn,0,bank));
+    CHECK(p.act(Action::Offer,0,bank));
+    CHECK(p.act(Action::Learn,0,bank));
+    CHECK_FALSE(p.act(Action::Learn,3,bank));
+    p.rules.world = World::Branch;
+    REQUIRE(p.act(Action::ChangePath,0,bank));
+    CHECK(p.price(Action::Promote) == 20);
+    Miracles m;
+    using Effect = Miracles::Effect;
+    f.tree.fill(15);
+    CHECK(m.invoke(f,0,100,100,false) == Effect::Slow);
+    CHECK(m.timeScale() < .4f);
+    CHECK(m.invoke(f,0,100,100,false) == Effect::Pierce);
+    CHECK(m.invoke(f,0,100,100,false) == Effect::None);
+    m = {}; f.selected = 1;
+    CHECK(m.invoke(f,0,10,100,false) == Effect::Shield);
+    CHECK(m.absorb(200,10) == 0);
+    CHECK(m.absorb(200,10) == 9);
+    CHECK(m.absorb(200,1) == 200);
+    m = {}; f.selected = 2;
+    CHECK(m.invoke(f,3,10,100,false) == Effect::Mark);
+    m.killed(3,4);
+    CHECK(m.breaksShield(4));
+    CHECK(m.invoke(f,4,10,100,false) == Effect::Volley);
+    m = {}; f.selected = 3;
+    CHECK(m.invoke(f,0,100,100,false) == Effect::None);
+    CHECK(m.invoke(f,0,100,100,true) == Effect::Escort);
+    CHECK(m.protection() == 7);
+    CHECK(m.invoke(f,0,100,100,true) == Effect::Recall);
+}
+
+TEST_CASE("Oath repeat selection rejects locked stages, carries pending rewards and respects boss orders")
+{
+    auto p = installed(3);
+    EconomyModel wallet;
+    const auto levels = campaign();
+    CampaignProgressionState state;
+    CHECK_FALSE(p.start(Order::Repeat, levels, 1, state, 100, 2));
+    REQUIRE(p.start(Order::Repeat, levels, 1, state, 100, 1));
+    CHECK_FALSE(p.act(Action::Promote,0,wallet));
+    state.cleared.insert("one");
+    Outcome out;
+    out.nextMs = 500;
+    out.gross = 100;
+    SettlementSummary result{true,true,true};
+    p.settle(wallet,result,1,out,levels,2,state);
+    CHECK(p.report.stop == Stop::Reward);
+    CHECK(wallet.totalCoins() == 85);
+    state.rewarded.insert("one");
+    REQUIRE(p.start(Order::Repeat,levels,2,state,100,1));
+    result.stageAdvanced = false;
+    for (int n=0; n<5; ++n) p.settle(wallet,result,1,out,levels,2,state);
+    CHECK(p.trip.level == "one");
+    CHECK(wallet.totalCoins() == 410);
+    CHECK(p.trip.transit == 0);
+    p.stop(Stop::Manual,wallet);
+    state.cleared.insert("two");
+    CHECK_FALSE(p.start(Order::Advance,levels,3,state,100));
+    p.orders.attackBoss = true;
+    REQUIRE(p.start(Order::Advance,levels,3,state,100));
+    CHECK(p.trip.level == "three");
+    p.stop(Stop::Manual,wallet);
+    p.rules.autonomy = false;
+    CHECK_FALSE(p.start(Order::Advance,levels,3,state,100));
+    CHECK_FALSE(p.start(Order::Repeat,levels,3,state,100,1));
+    CHECK(p.act(Action::Auto,0,wallet));
+}
+
+TEST_CASE("Oath empty and malformed save extensions cannot unlock capabilities")
+{
+    auto p = installed(6);
+    p.restore("");
+    CHECK(p.machine.tier == 0);
+    p.restore(R"({"v":1,"player":55,"tier":1,"levels":[65,5,5,5,5,5,5,5,5,5,5],"damage":[101,40],"selected":29,"tree":[15],"order":2,"start":20,"level":"!"})");
+    CHECK(p.machine.levels[Ring] == 1);
+    CHECK(p.machine.levels[Core] == 0);
+    CHECK(p.machine.damage[Ring] == 0);
+    CHECK(p.machine.damage[Motor] == 40);
+    CHECK(p.faith.tree[0] == 0);
+    CHECK_FALSE(p.trip.active());
+}
+
+TEST_CASE("Oath takeover requires a real alarm for rescue and cancels scheduled commands")
+{
+    auto p = installed(4);
+    Battle b;
+    b.engage(1);
+    b.coordinate(.1f,p.machine,3);
+    CHECK(b.commanded == 3);
+    b.coordinate(.001f,p.machine,4);
+    CHECK(b.commanded == 3);
+    b.takeOver(true);
+    CHECK_FALSE(b.result.rescued);
+    CHECK(b.commanded == 0);
+    b.engage(1);
+    b.alarm = true;
+    b.takeOver(true);
+    CHECK(b.result.rescued);
+    CHECK_FALSE(b.takeOver(true));
+}
+
+TEST_CASE("Oath warehouse raids are bounded, spare protected coins and damaged parts replay consistently")
+{
+    const auto levels = campaign();
+    CampaignProgressionState state;
+    int raids = 0;
+    for (int id=1; id<=80; ++id)
+    {
+        auto p = installed(5);
+        p.player = id;
+        REQUIRE(p.start(Order::Advance,levels,1,state,100));
+        EconomyModel bank(3000);
+        Outcome out;
+        out.gross = 100;
+        SettlementSummary loss{true,false,false};
+        p.settle(bank,loss,1,out,levels,1,state);
+        if (p.report.raided) ++raids;
+        CHECK(p.report.raided <= p.rules.raidCap);
+        CHECK(bank.totalCoins() == 3000 + p.report.gathered - p.report.lost - p.report.raided);
+        Progress loaded;
+        loaded.restore(p.encode());
+        loaded.stop(Stop::Breach,bank);
+        CHECK(loaded.machine.damage == p.machine.damage);
+        CHECK(loaded.report.raided == p.report.raided);
+        CHECK_FALSE(loaded.trip.active());
+    }
+    CHECK(raids > 0);
+    CHECK(raids < 80);
+}
+
+TEST_CASE("Oath purchases use the configured currency, price step and path discount")
+{
+    auto p=installed(1);
+    EconomyModel wallet(90,8);
+    auto& rates=p.rules.costs;
+    rates.improve[Ring]={Token::Crystals,{8,11},3};
+    CHECK(p.price(Action::Improve,Ring)==8);
+    CHECK(p.act(Action::Improve,Ring,wallet));
+    CHECK(wallet.totalCoins()==90);
+    CHECK(wallet.totalCrystals()==0);
+    CHECK_FALSE(p.act(Action::Improve,Ring,wallet));
+    CHECK(p.machine.levels[Ring]==2);
+    wallet.grantCrystals(11);
+    CHECK(p.act(Action::Improve,Ring,wallet));
+    CHECK(p.price(Action::Improve,Ring)==14);
+    p.rules.world=World::Branch;
+    p.faith.path=Path::Mechanical;
+    rates.mechanicalPercent=50;
+    CHECK(p.price(Action::Improve,Ring)==7);
+    rates.promote={Token::Faith,{0,7,10,12,20,25},0};
+    p.faith.points=3;
+    CHECK(p.act(Action::Promote,0,wallet));
+    CHECK(p.faith.points==0);
+    CHECK_FALSE(p.act(Action::Promote,0,wallet));
+    CHECK(wallet.totalCoins()==90);
+    rates.repair={Token::Crystals,{1,2,3,4,5,6,7,8},0};
+    p.machine.damage[Ring]=40;
+    CHECK(p.price(Action::Repair,Ring)==4);
+    CHECK(p.price(Action::Repair,Winch)==-1);
+    CHECK_FALSE(p.act(Action::Repair,Ring,wallet));
+    CHECK(p.machine.efficiency(Winch)==80);
+    wallet.grantCrystals(4);
+    CHECK(p.act(Action::Repair,Ring,wallet));
+    CHECK(p.machine.efficiency(Winch)==100);
+    CHECK(wallet.totalCrystals()==0);
+}
+
+TEST_CASE("Oath offerings and study may spend different resources, without bypassing prerequisites")
+{
+    auto p=installed(1);
+    EconomyModel wallet(72,4);
+    p.rules.world=World::Branch;
+    p.faith.path=Path::Divine;
+    p.rules.costs.offer={Token::Crystals,{6,6,6,6},0};
+    p.rules.costs.offerReduction=2;
+    p.rules.costs.learn[0]={Token::Coins,{9,9,10,12},0};
+    p.rules.costs.learnReduction=3;
+    p.rules.costs.prayerGain=9;
+    p.faith.prayers=1;
+    REQUIRE(p.act(Action::Pray,0,wallet));
+    CHECK(p.faith.points==9);
+    CHECK_FALSE(p.act(Action::Learn,0,wallet));
+    CHECK(wallet.totalCoins()==72);
+    REQUIRE(p.act(Action::Offer,0,wallet));
+    CHECK(wallet.totalCrystals()==0);
+    CHECK_FALSE(p.act(Action::Offer,0,wallet));
+    CHECK_FALSE(p.act(Action::Learn,3,wallet));
+    REQUIRE(p.act(Action::Learn,0,wallet));
+    CHECK_FALSE(p.act(Action::Learn,0,wallet));
+    CHECK(wallet.totalCoins()==66);
+    CHECK(p.faith.points==9);
+}
+
+TEST_CASE("The planner currency table loads as a whole and malformed rows do not overwrite it")
+{
+    auto text=ax::FileUtils::getInstance()->getStringFromFile("config/oath.json");
+    REQUIRE_FALSE(text.empty());
+    Rollout rollout;
+    REQUIRE(rollout.parse(text));
+    auto p=installed(1);
+    p.rules=rollout.resolve(123);
+    auto before=p.quote(Action::Improve,Ring);
+    const auto key=text.find("\"currency\"");
+    REQUIRE(key!=std::string::npos);
+    text.replace(key,10,"\"invalid\"");
+    CHECK_FALSE(rollout.parse(text));
+    p.rules=rollout.resolve(123);
+    CHECK(p.quote(Action::Improve,Ring).currency==before.currency);
+    CHECK(p.quote(Action::Improve,Ring).amount==before.amount);
+}
+
+TEST_CASE("The bow holds a nocked arrow at full draw until a shot starts a new reload")
+{
+    for (const auto pose : {BowPose::sample(0, 0), BowPose::sample(0, 1), BowPose::sample(-.01f, 1)})
+    {
+        CHECK(pose.draw == 1);
+        CHECK(pose.arrow == 1);
+        CHECK(pose.progress == 1);
+        CHECK(pose.rebound == 0);
+        CHECK(BowPose::reach - pose.draw * BowPose::pullDistance == doctest::Approx(BowPose::releaseReach));
+    }
+
+    const auto fired = BowPose::sample(1, 1);
+    CHECK(fired.draw == 1);
+    CHECK(fired.arrow == 0);
+    CHECK(fired.progress == 0);
+    CHECK(BowPose::sample(.95f, 1).draw < fired.draw);
+}
+
+TEST_CASE("The bowstring never springs forward after nocking, including the final reload tick")
+{
+    for (float duration : {.05f, .18f, .8f, 1.f})
+    {
+        CAPTURE(duration);
+        auto previous = BowPose::sample(duration, duration);
+        CHECK(previous.arrow == 0);
+        CHECK(BowPose::sample(duration * .6f, duration).draw < .2f);
+        const auto drawn = BowPose::sample(duration * .1f, duration);
+        CHECK(drawn.arrow == 1);
+        CHECK(drawn.draw == doctest::Approx(1.f));
+        CHECK(drawn.progress < 1);
+        for (int i = 1; i <= 100; ++i)
+        {
+            const auto pose = BowPose::sample(duration * (100 - i) / 100, duration);
+            CHECK(pose.draw >= 0);
+            CHECK(pose.draw <= 1);
+            CHECK(pose.progress == doctest::Approx(.01 * i).epsilon(.00001));
+            CHECK(pose.arrow >= previous.arrow);
+            if (previous.arrow > 0) CHECK(pose.draw >= previous.draw);
+            previous = pose;
+        }
+        CHECK(previous.draw == 1);
+        CHECK(previous.arrow == 1);
+    }
+}
+
+TEST_CASE("Only the empty string overshoots, once per release and before the next arrow")
+{
+    for (float duration : {.05f, .2f, 1.f, 2.f})
+    {
+        CAPTURE(duration);
+        const auto peak = BowPose::sample(.9275f * duration, duration);
+        CHECK(peak.rebound == doctest::Approx(1.f));
+        CHECK(peak.draw == 0);
+        CHECK(peak.arrow == 0);
+        int impulses = 0;
+        float previous = 0;
+        for (int tick = 0; tick <= 200; ++tick)
+        {
+            const auto pose = BowPose::sample(duration * (1 - tick / 200.f), duration);
+            CHECK(pose.rebound >= 0);
+            CHECK(pose.rebound <= 1);
+            if (pose.rebound > 0)
+            {
+                if (previous == 0) ++impulses;
+                CHECK(pose.progress <= .145f);
+                CHECK(pose.draw == 0);
+                CHECK(pose.arrow == 0);
+            }
+            previous = pose.rebound;
+        }
+        CHECK(impulses == 1);
+    }
+}
+
+TEST_CASE("The light on the nock travels with the back of a constant-length arrow")
+{
+    for (int tick = 54; tick <= 100; ++tick)
+    {
+        const auto pose = BowPose::sample((100 - tick) / 100.f, 1.f);
+        const float head = BowPose::releaseReach + BowPose::pullDistance * (1 - pose.draw);
+        CHECK(head + pose.nockDepth() == doctest::Approx(95 * .64f * 1.075f));
+        CHECK(pose.nockDepth() > pose.tipDepth());
+    }
+}
+
+TEST_CASE("Release, vibration, nocking and draw all scale with the actual shot interval")
+{
+    // 同一阶段在敏捷、疾射增益、自动机绞盘和战损影响下都应呈现相同姿态。
+    for (float duration : {.05f, .16f, .18f, .2f, .5f, .8f, 1.36f, 2.f})
+    {
+        CAPTURE(duration);
+        for (float elapsed : {.03f, .07f, .12f, .25f, .55f, .67f, .81f, .95f})
+        {
+            CAPTURE(elapsed);
+            const float left = 1 - elapsed;
+            const auto normal = BowPose::sample(left, 1.f);
+            const auto pose = BowPose::sample(duration * left, duration);
+            CHECK(pose.draw == doctest::Approx(normal.draw).epsilon(.00001));
+            CHECK(pose.arrow == doctest::Approx(normal.arrow).epsilon(.00001));
+            CHECK(pose.rebound == doctest::Approx(normal.rebound).epsilon(.00001));
+            CHECK(pose.progress == doctest::Approx(elapsed).epsilon(.00001));
+        }
+    }
+}

@@ -50,8 +50,14 @@ bool HudBar::init(const Style& style)
     _back = makeQuad(this, 0, style.back);
     if (!_back) return true;
     _fill = makeQuad(this, 1, _fillColor);
-    for (auto& edge : _edges)
-        edge = makeQuad(this, 2, style.border);
+    if (_style.gilded)
+    {
+        _rim = PanelArt::create();
+        addChild(_rim, 2);
+    }
+    else
+        for (auto& edge : _edges)
+            edge = makeQuad(this, 2, style.border);
     return true;
 }
 
@@ -89,6 +95,13 @@ void HudBar::applyGeometry()
     const float h = _size.height;
     const float t = _style.borderWidth;
     placeQuad(_back, 0.0f, 0.0f, w, h);
+    if (_rim)
+    {
+        const float edge = h * .34f;
+        _rim->clear();
+        _rim->image("meter-rim", {-edge, -edge * .5f, w + 2 * edge, h + edge}, {11, 6});
+        return;
+    }
     placeQuad(_edges[0], -t * 0.5f, -t * 0.5f, w + t, t);
     placeQuad(_edges[1], -t * 0.5f, h - t * 0.5f, w + t, t);
     placeQuad(_edges[2], -t * 0.5f, t * 0.5f, t, h - t);

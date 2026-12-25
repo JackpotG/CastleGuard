@@ -1,6 +1,8 @@
 #include "UI/WallFacilityView.h"
 
 #include "Scene/WallFacilityArt.h"
+#include "Scene/KingdomLayout.h"
+#include "UI/KingdomArt.h"
 #include "UI/FlameView.h"
 #include "UI/IconView.h"
 
@@ -8,9 +10,10 @@ using namespace ax;
 using wall_facility::Kind;
 using wall_facility::Slot;
 
-WallFacilityView* WallFacilityView::create()
+WallFacilityView* WallFacilityView::create(bool illustrated)
 {
     auto* view = new WallFacilityView();
+    view->_illustrated = illustrated;
     if (view->init())
     {
         view->autorelease();
@@ -26,6 +29,21 @@ bool WallFacilityView::init()
     for (int i = 0; i < wall_facility::SLOT_COUNT; ++i)
     {
         auto& mount = _mounts[static_cast<size_t>(i)];
+        if (_illustrated)
+        {
+            mount.plate = Node::create();
+            addChild(mount.plate);
+            if (wall_facility::info(wall_facility::slotAt(i)).place == wall_facility::Place::Parapet)
+                KingdomArt::place(mount.plate, "block", 0, 7, -1);
+            mount.art = Sprite::create();
+            mount.plate->addChild(mount.art);
+            mount.fire = KingdomArt::place(mount.plate, "flame", 0, 0, 1);
+            mount.fire->setVisible(false);
+            mount.fire->runAction(RepeatForever::create(Sequence::create(
+                ScaleTo::create(.17f, .47f, .54f), ScaleTo::create(.24f, .52f, .46f),
+                ScaleTo::create(.16f, .5f, .5f), nullptr)));
+            continue;
+        }
         mount.icon = IconView::create();
         mount.icon->setVisible(false);
         addChild(mount.icon, 0);
@@ -60,6 +78,14 @@ Kind WallFacilityView::kindAt(Slot slot) const
 
 Vec2 WallFacilityView::pointOn(Slot slot, Kind kind, const Vec2& designOffset) const
 {
+    if (_illustrated)
+    {
+        const float scale = kingdom_layout::wallScale(_viewport.size);
+        const bool tower = kind == Kind::RuneTower || kind == Kind::RuneTowerReinforced;
+        const float yScale = tower ? 61.f / wall_facility_art::RUNE_TOWER_CORE_HEIGHT : 1.f;
+        return kingdom_layout::facilityAnchor(slot, _viewport, _wallTop) +
+               Vec2(designOffset.x, designOffset.y * yScale) * scale;
+    }
     const float scale = wall_facility::fitScale(slot, kind, _viewport, _wallTop);
     return wall_facility::anchor(slot, _viewport, _wallTop) + designOffset * scale;
 }
@@ -67,6 +93,11 @@ Vec2 WallFacilityView::pointOn(Slot slot, Kind kind, const Vec2& designOffset) c
 void WallFacilityView::refresh(Slot slot)
 {
     auto& mount = _mounts[static_cast<size_t>(slot)];
+    if (_illustrated)
+    {
+        if (_laidOut) refreshIllustration(slot, mount);
+        return;
+    }
     const auto& spec = wall_facility_art::spec(mount.kind);
     if (!_laidOut || mount.kind == Kind::None || !spec.frame)
     {
@@ -85,4 +116,23 @@ void WallFacilityView::refresh(Slot slot)
         mount.flame->setPosition(base + spec.flameOffset * scale);
         mount.flame->setFlameScale(scale);
     }
+}
+
+void WallFacilityView::refreshIllustration(Slot slot, Mount& mount)
+{
+    mount.plate->setPosition(kingdom_layout::facilityAnchor(slot, _viewport, _wallTop));
+    mount.plate->setScale(kingdom_layout::wallScale(_viewport.size));
+    mount.fire->setVisible(mount.kind == Kind::Brazier);
+    const char* frame = nullptr;
+    switch (mount.kind)
+    {
+    case Kind::None: mount.art->setVisible(false); return;
+    case Kind::RuneTower: frame = "tower"; break;
+    case Kind::RuneTowerReinforced: frame = "tower-gold"; break;
+    case Kind::Ballista: frame = "ballista"; break;
+    case Kind::Cauldron: frame = "cauldron"; break;
+    case Kind::Brazier: frame = "brazier"; break;
+    case Kind::Banner: frame = "flag"; break;
+    }
+    KingdomArt::frame(mount.art, frame);
 }

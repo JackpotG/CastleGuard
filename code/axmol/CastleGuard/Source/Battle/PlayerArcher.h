@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Battle/RunBuff.h"
+#include "Battle/ArrowAim.h"
+#include "UI/ArrowTrail.h"
 #include "UI/IconView.h"
 #include "axmol.h"
 
@@ -13,7 +15,9 @@ class PlayerArcher
 public:
     struct Tuning
     {
-        float arrowSpeed = 1000.0f;
+        float arrowSpeed = 900.0f;
+        bool assist = true;
+        bool guide = true;
         float arrowGravity = 0.0f;
         float fastFireInterval = 0.18f;
         float campaignFireInterval = 1.0f;
@@ -21,22 +25,28 @@ public:
 
     struct ArrowHit
     {
-        ax::Vec2 position;
+        ax::Vec2 previous, position;
         int damage;
         float knockbackDistance;
         float poisonSlow = 0, poisonDuration = 0;
     };
 
-    void init(ax::Node* battleRoot);
+    void init(ax::Node* projectiles);
     void placeBow(ax::Node* parent, const ax::Vec2& position, float rotation, float scale, int zOrder);
     void removeBow();
     void clear();
     void resetCooldown();
     void resetAim();
+    void setSacred(bool sacred);
     void advanceCooldown(float delta, bool bypassCooldown);
     void refreshLoaded(const PlayerCombatStats& stats);
     void aimAt(const ax::Vec2& target);
-    void fireAt(const ax::Vec2& target, const PlayerCombatStats& stats);
+    ArrowVolley plan(const ArrowAim& aim, const ax::Vec2& touch, const PlayerCombatStats& stats) const;
+    bool fire(const ArrowVolley& shot, const PlayerCombatStats& stats);
+    float heading() const { return (90.f - (_bow ? _bow->getRotation() : 0)) * .01745329252f; }
+    float scale() const { return _bow ? _bow->getScaleX() : 1.f; }
+    float reloadRemaining() const { return _fireCooldown; }
+    float reloadDuration() const { return _reloadDuration; }
     void updateProjectiles(float delta, const ax::Rect& visibleBounds,
                            const std::function<bool(const ArrowHit&)>& hitTest);
 
@@ -47,7 +57,10 @@ public:
 private:
     struct Arrow
     {
-        IconView* node = nullptr;  // 图集精灵，帧见 BattleFrames::ARROW
+        ax::Node* node = nullptr;  // 原点在箭尖
+        ax::Sprite* sacred = nullptr;
+        ArrowTrail trail;
+        IconView* plain = nullptr;
         ax::Vec2 velocity;
         int damage = 1;
         float knockbackDistance = 0.0f;
@@ -60,14 +73,17 @@ private:
     static ax::Node* createBow(float rotation, ax::Node*& visual, ax::Node*& arrowMount);
     void reparent(Arrow& arrow, ax::Node* parent, int localZOrder);
     void park(Arrow& arrow);
+    void decorate(Arrow& arrow);
     void animateFire();
 
-    ax::Node* _battleRoot = nullptr;
+    ax::Node* _flight = nullptr;
     ax::Node* _bow = nullptr;
     ax::Node* _bowVisual = nullptr;
+    bool _sacred = false;
     ax::Node* _arrowMount = nullptr;
     ax::Vec2 _position = ax::Vec2::ZERO;
     std::vector<Arrow> _arrows;
     float _fireCooldown = 0.0f;
+    float _reloadDuration = 0.0f;
     static Tuning _tuning;
 };
