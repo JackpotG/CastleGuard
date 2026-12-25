@@ -1,12 +1,13 @@
-// 与早版王城共用广场、道路、桥、水渠和镜头。物件图、城内布局和灯光遮挡在此一次生成。
+// 保留旧版王城的镜头、中轴、广场、石桥与水渠。街巷、住户、窗灯与遮挡共用一份布局。
 "use strict";
 module.exports = function district(p) {
-  const {plate, exportDistrict, place, composite, masked, poly, line, rect, oval, halo, shine,
+  const {plate, exportDistrict, place, composite, poly, line, rect, oval, halo, shine,
     across, down, grad, gem, rosette, trim, flag, floret, tuft, grain, between, pick, cityFloor,
-    sideStreets, canal, plaza, pool, lampPost, fence, quarters, townLamps, plots,
-    smithX, towerX, groundY, civic, paintLayer} = p;
+    canal, plaza, pool, lampPost, fence, plots, civic, paintLayer} = p;
   const houses=require('./city-architecture.cjs')(p);
   const grove=require('./city-grove.cjs')(p);
+  const streets=require('./city-streets.cjs');
+  const layout=streets.plan(p,houses);
   const frames=new Map(), pieces=[];
   // 原画的 (0,0) 永远落在地面。导出裁掉透明边后仍能按脚底排序，树冠高度不参与深度计算。
   function part(key,w,h,scale,paint,light,shade) {
@@ -23,18 +24,18 @@ module.exports = function district(p) {
   landmark('workshop-court',188,202,civic,houses.workshop,houses.workshopLights);
   landmark('clocktower-court',196,230,civic,houses.tower,houses.towerLights);
   landmark('archive-court',206,210,1,houses.archive,houses.archiveLights);
-  add('workshop-court',smithX,groundY);
-  add('clocktower-court',towerX,groundY);
-  add('archive-court',111,674,142/176);
+  for(const {key,x,y,z} of layout.landmarks)add(key,x,y,z);
 
   for(const side of [1,-1]) {
     for(const shop of [0,1]){
       const key=(shop?'stall':'cottage')+(side===1?'-west':'-east');
-      part(key,204,180,1.35,()=>houses.home(side,shop),()=>houses.homeLights(side,shop),'home');
+      part(key,204,180,1.35,
+        ()=>houses.faceStreet(side,()=>houses.home(side,shop)),
+        ()=>houses.faceStreet(side,()=>houses.homeLights(side,shop)),'home');
     }
     part('banner'+side,110,160,1.5,()=>flag(0,0,.7,side));
   }
-  for(const [x,y,z,shop] of quarters)add((shop?'stall':'cottage')+(x<360?'-west':'-east'),x,y,z);
+  for(const {key,x,y,z} of layout.dwellings)add(key,x,y,z);
   for(let k=0;k<4;k++){
     for(let shape=0;shape<2;shape++)part('oak'+k+shape,118,142,1.5,()=>grove.tree(k,shape),null,'tree');
     part('hedge'+k,68,48,1.6,()=>grove.hedge(k,k<3),null,'hedge');
@@ -47,29 +48,30 @@ module.exports = function district(p) {
       gem(360,690,18,31,.83);shine(354,681,6.6);
     })));
   add('fountain',360,776);
-  for(const [x,y] of townLamps)add('street-lamp',x,y);
+  for(const [x,y] of [[287,326],[433,326],[279,573],[441,573],[222,771],[498,771],[272,1023],[448,1023]])
+    add('street-lamp',x,y);
 
   // 城门保留进出车道，河岸两侧只在各自的陆地生根。近处的树可以挡住远处的围栏和墙角。
   for(const s of [-1,1]){
     const local=x=>360+s*x;
     for(const [d,y,z,c,shape] of [
       [346,326,.78,3,0],[268,302,.53,0,1],[126,289,.46,0,0],[219,324,.54,s<0?1:0,0],
-      [343,406,.76,0,0],[254,410,.66,1,1],[349,481,.65,3,1],[302,550,.63,s<0?1:0,0],
-      [346,609,.85,1,0],[193,580,.53,0,1],[331,759,.81,3,0],
-      [210,753,.54,0,0],[176,785,.55,s>0?2:1,1],[93,796,.38,0,0],
-      [349,891,.68,s<0?2:0,1],[337,1042,.89,3,0],[231,1030,.58,1,0],
+      [345,397,.60,0,0],[253,312,.50,1,1],[349,481,.65,3,1],[335,555,.63,s<0?1:0,0],
+      [346,609,.85,1,0],[207,581,.50,0,1],[331,759,.81,3,0],
+      [212,762,.57,0,0],[174,786,.52,s>0?2:1,1],[112,325,.48,0,0],
+      [351,891,.62,s<0?2:0,1],[337,1042,.89,3,0],[231,1030,.58,1,0],
       [101,1122,.59,0,1],[346,1162,.82,s>0?0:1,0],[330,1248,1.16,s>0?1:0,0],
       [275,1269,1.03,3,0],[233,1262,.76,0,0]
     ]) add('oak'+c+shape,local(d),y,z);
-    for(const [d,Y,n,step] of [[118,278,6,31],[246,388,2,26],[300,400,3,21],[191,547,4,24],
-      [209,659,2,24],[125,748,2,25],[135,898,2,27],[251,895,2,24],[329,900,1,25],[164,1010,5,29],[104,1228,9,28]]){
+    for(const [d,Y,n,step] of [[118,278,6,31],[215,357,2,25],[300,400,2,21],[191,547,4,24],
+      [209,659,2,24],[198,340,1,0],[153,757,2,25],[183,772,2,20],[297,766,2,23],[332,898,1,25],[164,1010,5,29],[104,1228,9,28]]){
       for(let i=0;i<n;i++){
         const y=Y+Math.round(Math.cos(1.14*i)*4);
         add('hedge'+[0,3,1,3,0][i%5],local(d+i*step),y,i%2?.65:.81);
       }
     }
     add('banner'+s,local(86),431,.75);
-    for(const [d,y,w] of [[305,506,77],[134,757,52],[237,1009,85],[303,1121,64]])
+    for(const [d,y,w] of [[253,553,51],[161,768,39],[237,1009,85],[330,1121,42]])
       add('palisade',local(d),y,w/82);
   }
   for(const [x,y,i] of plots){
@@ -83,16 +85,16 @@ module.exports = function district(p) {
     }else add(i===2?'oak20':'oak01',x,y-18,.62);
     for(const s of [-1,1]){
       add('hedge'+(i===1?1:0),x+39*s,y-30,.75);
-      add('palisade',x+56*s,y-5,.38);
+      add('palisade',x+51*s,y-9,.33);
     }
   }
 
   pieces.sort((a,b)=>a[2]-b[2]);
-  const windows=quarters.map(([x,y,z])=>{
-    const [u,v]=houses.windowPoint(x<360?1:-1);
+  const windows=layout.dwellings.map(({x,y,z,side})=>{
+    const [u,v]=houses.windowPoint(side);
     return [Math.round(x+u*z),Math.round(y+v*z)];
   });
-  exportDistrict({pieces,windows});
+  exportDistrict({pieces,windows},layout);
 
   function foundation(width,h) {
     const a=width*.5;
@@ -109,13 +111,8 @@ module.exports = function district(p) {
     }
   }
   plate('backdrop','town-ground',0,230,720,1050,1,()=>{
-    cityFloor();
-    // 小径止于主街的路缘石，保留原有砖面、菱形嵌饰与车辙。
-    masked('M0 215H306L299 455H0ZM0 506H299L289 611 234 676H0Z'+
-      'M0 746H233L290 807V842H0ZM0 886H285V1114H0Z'+
-      'M720 215H414L421 455H720ZM720 506H421L431 611 486 676H720Z'+
-      'M720 746H487L430 807V842H720ZM720 886H435V1114H720Z',
-      ()=>{for(const s of [-1,1])sideStreets(v=>360+s*v)});
+    cityFloor(layout.avenue);
+    streets.pave(p,layout);
     canal();
     for(const [x,y,i] of plots){
       if(!i)continue;
@@ -139,6 +136,7 @@ module.exports = function district(p) {
         else grove.shadow(shade);
       });
     }
+    streets.landings(p,layout);
     rect(0,228,720,103,down(228,103,'#14253ab4','#4a3a3400'));
     poly([0,228,230,225,311,274,170,280,0,282],'#18253426');
     halo(97,302,448,549,'#fff6a9',.16);

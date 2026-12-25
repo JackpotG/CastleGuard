@@ -123,7 +123,10 @@ async function main(){
       if(!groups.has(name)) groups.set(name,[]);
       groups.get(name).push(p);
     }
-  },layout=>{district=layout});
+  },(layout,streets)=>{
+    require("./check-streets.cjs")(streets,layout.pieces);
+    district=layout;
+  });
   for(const [group,plates] of groups)pack(group,plates);
   // 撤下场景入口只改变界面。保护资源库中的已有帧，尤其是仍可供其他界面复用的图标。
   const index=path.join(output,"layers.json");

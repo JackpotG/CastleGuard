@@ -1489,10 +1489,10 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         gem(0,-69,18,31,.64);shine(-4,-84,5)
       })
     }
-    function pavedWay(){
-      const road='M313 194H407L416 463H669V500H416L424 617Q461 630 481 682H732V741H480Q459 795 426 802V847H615V883H427L429 1120H696V1158H432V1260H288V1158H24V1120H291L293 883H107V847H294V802Q258 794 240 741H-12V682H239Q259 632 296 617L304 500H51V463H304Z';
+    function pavedWay(street){
+      const road=street?.outline ?? 'M313 194H407L416 463H669V500H416L424 617Q461 630 481 682H732V741H480Q459 795 426 802V847H615V883H427L429 1120H696V1158H432V1260H288V1158H24V1120H291L293 883H107V847H294V802Q258 794 240 741H-12V682H239Q259 632 296 617L304 500H51V463H304Z';
       path(road,null,'#293f3e50',24);
-      path(road,null,'#84704e',13);
+      path(road,null,'#84704e',street?.curbWidth ?? 13);
       path(road,null,'#e5c689',9);
       path(road,'#c3a579','#977958',1.6);
       masked(road,()=>{
@@ -1513,7 +1513,8 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         const x=360+s*34;
         const track=[x,229,x+s*11,549,x+s*19,640];
         stroke(track,'#ae8858',6);stroke(track,'#f3d596',3);
-        const branch=[x+s*9,512,x+s*9,480,360+s*99,480];
+        const y=street?.junctionY ?? 480;
+        const branch=[x+s*9,y+32,x+s*9,y,360+s*99,y];
         stroke(branch,'#ae8858',5);stroke(branch,'#f5d28c',2);
         for(let Y of [271,338,405,472,539]){
           const X=x+s*(Y-230)*.031;
@@ -1662,7 +1663,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
       for(const slot of plots)plotGarden(...slot);
       seed=saved
     }
-    function cityFloor(){
+    function cityFloor(street){
       rect(0,165,720,1120,grad(118,257,496,1219,'#9baf54','#749849','#94ae52','#758c46'));
       for(let j=0;j<165;j++){
         const x=between(-8,722),y=between(206,1240);
@@ -1674,7 +1675,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         let X=between(0,720);
         tuft(X,between(222,258),between(27,62),between(12,29),i%2?1:0)
       }
-      pavedWay();
+      pavedWay(street);
     }
     function cityGarden(){
       cityFloor();
@@ -2020,8 +2021,9 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
       rect, box, oval, dot, arc, masked, across, down, radial, grad, halo, shine, brass, bronze,
       stone, chalk, jade, gem, sigil, herald, rosette, bolt, wallFront, pier, portico, mullion,
       chimney, furnace, anvil, tileDormer, trim, diary, flag, floret, grass, lantern, tuft, castShade,
-      grain, rand, between, pick, cityFloor, sideStreets, canal, plaza, pool, lampPost, fence, warmLight,
-      quarters, townLamps, plots, smithX, towerX, groundY, civic,
+      grain, rand, between, pick, cityFloor, canal, plaza, pool, lampPost, fence, warmLight,
+      dashed:(route,color,w,dash)=>group(()=>{c.lineCap='butt';c.setLineDash(dash);path(route,null,color,w)}),
+      plots, smithX, towerX, groundY, civic,
       project:(a,b,d,e,x,y,draw)=>group(()=>{c.transform(a,b,d,e,x,y);draw()}),
       paintLayer:({canvas,density,ax,ay})=>c.drawImage(canvas,-ax/density,-ay/density,
         canvas.width/density,canvas.height/density)

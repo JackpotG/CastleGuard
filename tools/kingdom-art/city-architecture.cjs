@@ -1,4 +1,4 @@
-// 屋基、侧墙、前檐和屋脊共用落地点。大道两边露出朝向街心的侧面，日光从左上方照来。
+// 屋基、侧墙、前檐和屋脊共用落地点。房屋朝向随地块变化，日光始终从左上方照来。
 "use strict";
 module.exports = function architecture(p) {
   const {place, project, around, alpha, path, poly, stroke, line, rect, box, oval, dot, arc, masked,
@@ -139,9 +139,18 @@ module.exports = function architecture(p) {
     });
   }
 
-  function windowPoint(side) { return [-side*9-4,-80]; }
+  // 门廊与接道共用门轴。转向时只翻转进深，不能镜像整幅画或把窗灯留在原处。
+  const doors={workshop:41,clocktower:0,archive:-9};
+  const frontOf=side=>-9*side;
+  // 墙脚沿街偏转，竖直的门柱保持竖直，门槛正中不动。夜色和天窗使用同一个投影。
+  const pitch=.107;
+  function faceStreet(side,draw) {
+    const lean=side*pitch;
+    project(1,lean,0,1,0,-frontOf(side)*lean,draw);
+  }
+  function windowPoint(side) { return [frontOf(side)-4,-80-4*side*pitch]; }
   function home(side,market) {
-    const front=-side*9;
+    const front=frontOf(side);
     hall(front,-2,108,64,side*30,25,true,true);
     place(front,0,1,1,()=>{
       for(const x of [-51,-18,18,51]){
@@ -178,7 +187,7 @@ module.exports = function architecture(p) {
     });
   }
   function homeLights(side,market) {
-    place(-side*9,0,1,1,()=>{
+    place(frontOf(side),0,1,1,()=>{
       if(!market){
         for(const k of sides){
           mullion(k*35,-22,15,24,true);
@@ -192,13 +201,13 @@ module.exports = function architecture(p) {
       mullion(-4,-71,9,18,true);
       halo(1,-3,35,9,'#ff9a30',.48);
     });
-    warmLight(...windowPoint(side),21,24,1.12);
+    warmLight(frontOf(side)-4,-80,21,24,1.12);
   }
 
   function workshop(){
     hall(-13,-4,177,100,36,33);
     for(const x of [-94,10,71])pier(x,-5,95,.69);
-    entry(41,-8,44,66);
+    entry(doors.workshop,-8,44,66);
     furnace();
     roof(-13,-102,207,79,123,37,6);
     // 烟囱的深色右面、朝天开口和落在瓦上的斜影。
@@ -244,7 +253,7 @@ module.exports = function architecture(p) {
     // 钟腔底部有厚度，钟本身保留为能绕原轴摆动的独立部件。
     poly([-66,-90,-33,-97,39,-97,68,-66,50,-15,-53,-10],'#26193354');
     hall(1,-6,83,176,-22,20,true);
-    entry(0,-7,50,64);
+    entry(doors.clocktower,-7,50,64);
     for(const s of sides) {
       pier(s*40,-9,73,.78);lantern(s*36,-42,.7,true);
     }
@@ -273,7 +282,7 @@ module.exports = function architecture(p) {
       recessed(-9+s*41,-24,18,37);
       herald(-9+s*43,-81,.44,'#a33c45');
     }
-    entry(-9,-8,48,62);
+    entry(doors.archive,-8,48,62);
     roof(-8,-85,145,56,72,27,5);
     // 书阁正门向街面凸出一段，书徽的山墙在瓦顶上投下小块阴影。
     place(-8,0,1,1,()=>{
@@ -301,5 +310,5 @@ module.exports = function architecture(p) {
     for(const s of sides){mullion(-9+s*41,-24,18,37,true);warmLight(-9+s*41,-41,19,32,.78)}
     warmLight(-8,-105,41,32,.74);
   }
-  return {home, homeLights, windowPoint, workshop, tower, archive, towerLights, workshopLights, archiveLights};
+  return {home, homeLights, faceStreet, windowPoint, frontOf, doors, workshop, tower, archive, towerLights, workshopLights, archiveLights};
 };
