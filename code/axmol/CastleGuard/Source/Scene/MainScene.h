@@ -26,6 +26,7 @@
 #pragma once
 
 #include <optional>
+#include "Scene/GuideDirector.h"
 #include "UI/OathView.h"
 #include "UI/OathBow.h"
 #include "Oath/ExpeditionClock.h"
@@ -160,6 +161,12 @@ private:
     void updateOathView(float dt);
     ArrowAim _aim;
     ArcheryView _archeryView;
+    GuideDirector _guide;
+    void updateGuide(float dt);
+    GuideSpot cityGuideSpot(GuideTarget step);
+    GuideSpot battleGuideSpot(GuideTarget step, const ax::Rect& viewport);
+    ax::Rect guideEnemy(const ax::Rect& viewport) const;
+    int readyGuideSpell() const;
     BattleTutorial _tutorial;
     TutorialView _tutorialView;
     WallFacilityView* _wallFacilities = nullptr; // 城墙挂点上的设施（魔法塔、火盆、战旗…），战场坐标

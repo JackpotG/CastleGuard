@@ -2009,6 +2009,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
       plate, mounted, wing, physicalBow, place, around, alpha, path, poly, line,
       dot, across, down, halo, shine, between
     });
+    require('./guide-hand.cjs')({plate,path,oval,line,down,gem});
     // 新画稿单独装箱。既有图鉴、昼夜和旧入口继续占用原图页中的原有位置。
     require('./court-art.cjs')({
       plate, place, around, alpha, path, poly, stroke, line, rect, box, oval, dot, arc, masked,

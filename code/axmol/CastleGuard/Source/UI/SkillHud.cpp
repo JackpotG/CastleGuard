@@ -202,3 +202,8 @@ void SkillHud::hideIndicator()
     if (_indicator)
         _indicator->setVisible(false);
 }
+
+Rect SkillHud::buttonRect(int slot) const
+{
+    return slot >= 0 && slot < _count && _buttons[slot]->isVisible() ? _buttonRects[slot] : Rect{};
+}

@@ -146,3 +146,5 @@ input[readonly]{color:#698177;background:#e9efea}
 .flag-text{display:block;color:#a35a1a;font-size:12px;margin-top:2px}
 @media(max-width:850px){.generator-groups{grid-template-columns:1fr}.generator-groups fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .info-note.warn{color:#a3402f}
+
+.lore-sample{background:#142c3b;color:#8a9696;font-size:12px;line-height:1.6;text-align:right;padding:16px 12px 8px;overflow-wrap:anywhere}

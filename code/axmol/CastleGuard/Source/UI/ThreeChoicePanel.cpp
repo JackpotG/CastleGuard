@@ -1,4 +1,5 @@
 #include "UI/ThreeChoicePanel.h"
+#include "UI/Epigraph.h"
 #include "UI/KingdomArt.h"
 
 #include "UI/KingdomPanel.h"
@@ -70,8 +71,8 @@ bool ThreeChoicePanel::init()
         view.detail->setAnchorPoint(Vec2(0.0f, 0.5f));
         view.detail->setTextColor(Color4B(250, 220, 125, 255));
         addChild(view.detail, 3);
-        view.lore = KingdomArt::label(this, "", 0, 0, 20, Color4B(244, 202, 129, 255), 3);
-        view.lore->setAnchorPoint(Vec2(0, .5f));
+        view.lore = Epigraph::create();
+        addChild(view.lore, 3);
 
         view.button = ui::Button::create();
         view.button->ignoreContentAdaptWithSize(false);
@@ -120,6 +121,7 @@ void ThreeChoicePanel::layout(const Vec2& origin, const Size& visibleSize)
     const float listBottom = panelMin.y + 28.0f;
     const float rowH = (listTop - listBottom - CHOICE_GAP * 2.0f) / 3.0f;
     const float rowW = panelW - PANEL_PADDING * 2.0f;
+    _choices = {center.x - rowW * .5f, listBottom, rowW, listTop - listBottom};
     for (size_t i = 0; i < _views.size(); ++i)
     {
         auto& view = _views[i];
@@ -166,9 +168,13 @@ void ThreeChoicePanel::layout(const Vec2& origin, const Size& visibleSize)
         view.description->setTextAreaSize(Size(textW, 58.0f));
         view.description->setPosition(Vec2(textX, rowMax.y - 80.0f));
         view.detail->setPosition(Vec2(textX, rowMin.y + 24.0f));
-        view.lore->setVisible(!_cards[i].lore.empty());
-        KingdomArt::fit(view.lore, _cards[i].lore, textW);
-        view.lore->setPosition(textX, (rowMin.y + 24.f + rowMax.y - 80.f) * .5f);
+        const float noteW = rowW - 48;
+        view.lore->layout(_cards[i].lore, noteW);
+        const float noteH = view.lore->getContentSize().height;
+        const bool fits = noteH > 0 && noteH + 154 <= rowH;
+        view.lore->setVisible(fits);
+        view.lore->setPosition(textX + noteW * .5f, rowMin.y + 12 + noteH * .5f);
+        if (fits) view.detail->setPositionY(rowMin.y + 28 + noteH);
 
         const Vec2 buttonPos(rowMax.x - BUTTON_W * 0.5f - 20.0f, rowMin.y + rowH * 0.5f);
         view.button->setPosition(buttonPos);

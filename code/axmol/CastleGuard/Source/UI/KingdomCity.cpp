@@ -10,6 +10,10 @@
 #include <cmath>
 
 using namespace ax;
+namespace
+{
+const Rect fountain(258,-795,204,171);
+}
 
 bool KingdomCity::init()
 {
@@ -34,8 +38,6 @@ bool KingdomCity::init()
     _wallet->layout(counters);
     KingdomArt::place(this, "ledger", kingdom_layout::width * .5f, counters[0].getMidY(), 5);
     _story.init(this, _district, _wallet->goldTarget());
-    _narration = KingdomArt::place(this, "legend", 360, -1130, 6);
-    _caption = KingdomArt::label(this, "", 360, -1130, 23, Color4B(255,237,190,255), 7);
     return true;
 }
 
@@ -78,8 +80,7 @@ bool KingdomCity::reading() const { return _book && _book->isVisible(); }
 
 void KingdomCity::play(CityStory story, bool replay)
 {
-    _story.begin(story, replay, story == CityStory::Bell && !replay && _order.recalling());
-    _elapsed = 6;
+    _story.begin(story, replay, _order);
 }
 
 KingdomCity::Action KingdomCity::touch(Vec2 point)
@@ -102,7 +103,7 @@ KingdomCity::Action KingdomCity::touch(Vec2 point)
     else if (p.y >= -kingdom_layout::depth) return Action::EnterBattle;
     else if (_district->workshop()->containsWorldPoint(point)) return Action::Workshop;
     else if (_district->tower()->containsWorldPoint(point)) return Action::Tower;
-    else if (Rect(258, -795, 204, 171).containsPoint(p)) queue(CityStory::Prayer, true);
+    else if (fountain.containsPoint(p)) queue(CityStory::Prayer, true);
     return Action::None;
 }
 
@@ -134,15 +135,21 @@ void KingdomCity::advance(float dt)
     }
     _glow->setScale(.83f + .09f * std::sin(_elapsed * 4.6f));
     _glow->setOpacity(static_cast<uint8_t>(139 + 38 * std::sin(_elapsed * 7.23f)));
-    const bool caption = _story.active() || _elapsed < 5.2f;
-    _narration->setVisible(caption);
-    _caption->setVisible(caption);
-    if (caption)
+}
+
+GuideSpot KingdomCity::spot(GuideTarget target)
+{
+    using T = GuideTarget;
+    if (reading()) return target == T::Archive ? GuideSpot::done() : _book->spot(target);
+    switch (target)
     {
-        const char* line = _story.active() ? _story.text() : "「神明留下了弓，守钟匠为它造了一双手。」";
-        if (_caption->getString() != line) KingdomArt::fit(_caption, line, 528);
-        const auto alpha = static_cast<uint8_t>(_story.active() ? 255 : 255 * std::clamp((5.2f - _elapsed) * 1.7f, 0.f, 1.f));
-        _narration->setOpacity(alpha);
-        _caption->setOpacity(alpha);
+    case T::Gate: return GuideSpot::local(this, {233, -215, 254, 95});
+    case T::Workshop: return GuideSpot::control(_district->workshop());
+    case T::Tower: return GuideSpot::control(_district->tower());
+    case T::Archive: return GuideSpot::control(_district->archive());
+    case T::LeaveBook: return GuideSpot::done();
+    case T::Fountain:
+        return _next == CityStory::Prayer || illuminated() ? GuideSpot::done() : GuideSpot::local(this, fountain);
+    default: return {};
     }
 }

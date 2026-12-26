@@ -38,7 +38,6 @@ void MainScene::applyLevelModifiers()
     // 每一关开战前都有横幅：关卡名、所在章节，有战场规则时再写明规则。
     LevelBriefingView::Briefing briefing;
     briefing.levelName = level.name;
-    briefing.note = _tutorial.openingNote();
     for (const auto& chapter : CampaignCatalog::shared().campaign().chapters())
         if (chapter.id == level.chapterId) briefing.chapterName = chapter.name;
     if (_rule != BattleRule::None)

@@ -1,4 +1,5 @@
 #pragma once
+#include "UI/GuideSpot.h"
 
 #include "UI/CityChronicle.h"
 #include "UI/CityBowOrder.h"
@@ -14,6 +15,7 @@ public:
     CREATE_FUNC(KingdomCity);
     void layout(const ax::Rect& viewport);
     void open(int stage, int tier, bool autoBow);
+    GuideSpot spot(GuideTarget target);
     void requestBow(int tier, bool autoBow);
     bool awaitingBell() const { return _order.pending(); }
     CityBowOrder::Pose bowPose() const;
@@ -30,8 +32,8 @@ public:
 private:
     bool init() override;
     void play(CityStory story, bool replay);
-    ax::Sprite *_gateFoot = nullptr, *_narration = nullptr, *_glow = nullptr;
-    ax::Label *_stage = nullptr, *_caption = nullptr;
+    ax::Sprite *_gateFoot = nullptr, *_glow = nullptr;
+    ax::Label* _stage = nullptr;
     KingdomDistrict* _district = nullptr;
     KingdomWallet* _wallet = nullptr;
     MonsterBook* _book = nullptr;

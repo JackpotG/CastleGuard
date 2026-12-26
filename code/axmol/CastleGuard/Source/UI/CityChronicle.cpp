@@ -13,6 +13,7 @@
 using namespace ax;
 namespace
 {
+constexpr float DURATION = 5.85f;
 constexpr float PI = 3.14159265f;
 const Vec2 BOW(360, -74), BELL(528, -390), SPRING(360, -662);
 
@@ -48,6 +49,11 @@ void CityChronicle::init(Node* city, KingdomDistrict* district, Vec2 wallet)
     _district = district;
     _root = Node::create();
     city->addChild(_root, 5);
+    _caption = Node::create();
+    _caption->setCascadeOpacityEnabled(true);
+    _root->addChild(_caption, 5);
+    KingdomArt::place(_caption, "legend");
+    _line = KingdomArt::label(_caption, "", 0, 0, 23);
     // 闸门和车队从关卡匾下方经过。传令光球、飞入钱包的金币仍在前景。
     _gate = KingdomArt::place(city, "gate-0", 360, -kingdom_layout::depth, 3);
     _cart = KingdomArt::place(city, "cart", 360, -213, 3);
@@ -70,12 +76,14 @@ void CityChronicle::reset()
     _elapsed = 0;
 }
 
-void CityChronicle::begin(CityStory story, bool replay, bool recall)
+void CityChronicle::begin(CityStory story, bool replay, const CityBowOrder& order)
 {
     reset();
     _story = story;
     _replay = replay;
-    _recall = recall;
+    const auto cue = cityCue(story, replay, order);
+    _cueTime = cue.start;
+    KingdomArt::fit(_line, cue.text, 530);
     _root->setVisible(active());
     if (_story == CityStory::Bell) AudioEngine::play2d("audio/oath-bell.wav", false, .46f);
     AXLOGI("[OathTower][City] story={} replay={}", int(story), replay);
@@ -85,7 +93,8 @@ void CityChronicle::advance(float dt)
 {
     if (!active()) return;
     _elapsed += dt;
-    if (_elapsed > 5.85f) { reset(); return; }
+    if (_elapsed > DURATION) { reset(); return; }
+    showCaption();
     switch (_story)
     {
     case CityStory::Bell: signal(); break;
@@ -100,18 +109,15 @@ bool CityChronicle::previewMachine() const
     return _replay && _story == CityStory::Bell && _elapsed >= CityBowOrder::arrival;
 }
 
-const char* CityChronicle::text() const
+void CityChronicle::showCaption()
 {
-    for (const auto& entry : CITY_STORIES)
-    {
-        if (_story != entry.kind) continue;
-        const float cue = _story == CityStory::Bell ? 1.3f : _story == CityStory::Prayer ? 2.18f : 3.65f;
-        if (_recall) return _elapsed < cue ? "钟声再起，守钟匠收回机架。" : "「把弦交还给祂吧。光已经回来了。」";
-        if (_elapsed < cue) return entry.opening;
-        if (!_replay && _story == CityStory::Convoy) return "车队已进城，战利品已送入库房。";
-        return entry.line;
-    }
-    return "";
+    const float age = _elapsed - _cueTime;
+    const float until = std::min(2.65f - age, DURATION - _elapsed);
+    _caption->setVisible(age > 0 && until > 0);
+    if (!_caption->isVisible()) return;
+    const float rise = step(0, .34f, age);
+    _caption->setPosition(360, -1144 + 14 * rise);
+    _caption->setOpacity(static_cast<uint8_t>(255 * rise * step(0, .45f, until)));
 }
 
 void CityChronicle::signal()
@@ -145,7 +151,7 @@ void CityChronicle::pray()
         auto* p = _lights[i];
         const auto& windows = _district->windows();
         const auto start = windows[i % windows.size()];
-        if (_elapsed < 2.12f)
+        if (_elapsed < _cueTime)
         {
             const float u = (_elapsed - .34f - (i * 7 % 13) * .036f) / 1.28f;
             p->setScale(.38f);
@@ -153,7 +159,7 @@ void CityChronicle::pray()
         }
         else
         {
-            const float u = (_elapsed - 2.12f - i * .038f) / 1.4f;
+            const float u = (_elapsed - _cueTime - i * .038f) / 1.4f;
             p->setScale(.53f - i * .019f);
             flight(p, SPRING, {360 + std::sin(i * 1.12f) * 70, -327}, BOW, u);
         }

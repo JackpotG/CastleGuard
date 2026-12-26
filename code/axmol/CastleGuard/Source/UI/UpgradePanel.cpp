@@ -595,3 +595,36 @@ void UpgradePanel::showResult(const PurchaseResult& result)
         break;
     }
 }
+
+GuideSpot UpgradePanel::spot(GuideTarget target) const
+{
+    using T = GuideTarget;
+    if (target == T::LeaveShop) return GuideSpot::control(_closeButton);
+    if (target == T::Research || target == T::Defense)
+    {
+        const auto section = target == T::Research ? Section::Research : Section::Defense;
+        return _section == section ? GuideSpot::done() : GuideSpot::control(_tabs[int(section)-1]);
+    }
+    if (target == T::Price || target == T::Loadout)
+        return _details->isVisible() ? GuideSpot::control(_details) : GuideSpot{};
+    const char* key = target == T::Strength ? "arrow_damage" : target == T::Fireball ? "fireball" : "wall_health";
+    const auto& data = GameData::getInstance();
+    for (const auto& track : _tracks)
+        for (const auto& node : track.nodes)
+        {
+            if (node.skill || data.upgradeDefinition(static_cast<UpgradeId>(node.id)).key != key) continue;
+            if (_details->isSelected(node.id, false)) return GuideSpot::done();
+            const auto hit = GuideSpot::control(node.target);
+            const auto view = GuideSpot::control(_scroll).area;
+            // 列表被拖走时允许滚回对应节点，不能把被裁掉的按钮当成可点区域。
+            if (hit.area.getMinY() < view.getMinY() || hit.area.getMaxY() > view.getMaxY())
+            {
+                _scroll->jumpToTop();
+                const auto visible = GuideSpot::control(node.target);
+                if (visible.area.getMinY() < view.getMinY()) return {};
+                return visible;
+            }
+            return hit;
+        }
+    return {};
+}

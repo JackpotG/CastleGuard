@@ -46,6 +46,17 @@ module.exports=function checkStreets(streets,pieces) {
     for(let i=2;i<shape.length;i+=2)ctx.lineTo(shape[i],shape[i+1]);
     ctx.fill();
   }
+  // 院地是可步行的公共空间。每院至少两户，不能用逐户支路代替院地。
+  for(const {floor,homes} of streets.courts){
+    const area=new Path2D(floor);
+    if(homes.length<2)throw Error('[OathTower][Art] 独户院落 '+floor);
+    for(const [x,y] of homes){
+      const lot=dwellings.find(h=>h.x===x && h.y===y);
+      if(!lot || !ctx.isPointInPath(area,lot.entry,y+7))
+        throw Error(`[OathTower][Art] 门阶未落在共用院内 (${x}, ${y})`);
+    }
+    ctx.fill(area);
+  }
   const paving=pixels(),queue=new Int32Array(width*height);
   const connected=new Uint8Array(queue.length);
   let head=0,tail=0;

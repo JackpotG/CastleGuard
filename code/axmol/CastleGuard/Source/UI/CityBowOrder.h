@@ -22,6 +22,7 @@ public:
     void request(int tier, bool autoBow) { _target = {tier, tier > 0 && autoBow}; }
     Pose display() const { return _display; }
     bool pending() const { return _display.tier != _target.tier || _display.mounted != _target.mounted; }
+    int promotion() const { return _target.tier > _display.tier ? _target.tier : 0; }
     bool recalling() const { return !_target.mounted; }
 
     bool deliver(float elapsed)

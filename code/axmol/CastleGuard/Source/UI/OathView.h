@@ -1,4 +1,6 @@
 #pragma once
+#include "UI/GuideSpot.h"
+#include <map>
 #include "Oath/OathBattle.h"
 #include "UI/UpgradeVisuals.h"
 
@@ -20,6 +22,7 @@ public:
     };
     void init(ax::Scene* scene, std::function<void(Input)> callback);
     void layout(ax::Rect viewport);
+    GuideSpot spot(GuideTarget target) const;
     void open(const oath::Progress& p, const EconomyModel& wallet, int next);
     void show(const oath::Progress& p, const EconomyModel& wallet, int next, const std::string& note = "", bool report = false, bool success = false);
     static std::string feedback(oath::Action action);
@@ -39,6 +42,7 @@ private:
     UpgradeDetailPanel* _details = nullptr;
     ax::Label *_status = nullptr, *_progress = nullptr;
     std::function<void(Input)> _send;
+    std::map<GuideTarget, ax::Rect> _targets;
     int _page = 0, _branch = 0, _part = oath::PartCount, _node = 0, _repeat = 0;
     bool _monitor = false, _prayer = false;
     void activate(Input input);

@@ -24,6 +24,7 @@
  ****************************************************************************/
 
 #include "Scene/MainScene.h"
+#include "Progression/PlayerSaveStore.h"
 #include "Battle/MonsterCatalog.h"
 #include "Scene/KingdomLayout.h"
 #include "UI/KingdomArt.h"
@@ -200,6 +201,7 @@ bool MainScene::init()
     _oathView.init(this, [this](OathView::Input input) { handleOathInput(input); });
     // 技能栏同理：必须先于 buildBattlefield 创建（布局重排在重建战场时统一做）
     _skillHud.init(this, _battleRoot);
+    _guide.init(this, platformPlayerSaveStorage(), GameData::getInstance().highestClearedStage() > 0);
 
     /////////////////////////////
     // 3. 建立共用世界中的战场背景、城墙和设施。
@@ -1007,6 +1009,7 @@ void MainScene::drawSandboxTab()
         if (ImGui::Button("确认恢复"))
         {
             data.debugResetPlayerData();
+            _guide.reset();
             syncSandboxDraft();
             refreshCampaignFacilities();
             _wallMaxHP = data.wallMaxHealth();
@@ -1841,6 +1844,7 @@ void MainScene::showCampaignMenu(bool animateReturn)
         _battleRoot->setVisible(false);
         _worldRoot->setPosition(Vec2(0.0f, pan));
     }
+    _guide.enterCity(GameData::getInstance().highestClearedStage());
     AXLOGI("[CampaignCity] home opened: returnFromBattle={}", returningFromBattle);
 }
 
@@ -1945,6 +1949,7 @@ void MainScene::selectMode(GameMode mode)
 void MainScene::beginCampaignBattle()
 {
     if (_campaignTransitioning) return;
+    _guide.accept(GuideTarget::Gate);
     AXLOGI("[CampaignCity] wall selected: stage={}",
            GameData::getInstance().nextStage());
     _runBuffs.reset();
@@ -1996,6 +2001,7 @@ void MainScene::launchRun()
         _tutorial.begin(CampaignCatalog::shared().campaign().levels(), _levelIndex);
     applyLevelModifiers();
     resetOath();
+    _guide.launch(_mode->mode == GameMode::Campaign && !GameData::getInstance().tower().trip.startMs);
     refreshRunBuffHUD();
     AXLOGI("[{}] run started: stage={}, waves={}, wallHP={}, arrowDamage={}, multiShot={}, fireInterval={:.3f}",
            _mode->logTag, _levelIndex + 1, _waveDirector.waves().size(), _wallHP,
@@ -2178,6 +2184,7 @@ void MainScene::initEconomyUI()
 
     _choicePanel = ThreeChoicePanel::create();
     _choicePanel->setChoiceCallback([this](size_t index) {
+        _guide.accept(GuideTarget::Choices);
         if (_mode->offersCampaignRewards && _campaignRewards.hasPendingOffer())
         {
             chooseCampaignReward(_campaignRewards.choices()[index]);
@@ -2325,6 +2332,7 @@ void MainScene::offerRunBuff()
             accents[static_cast<size_t>(id)], ChoiceIcon::None, GrowthLore::shared().buff(definition.key),
         };
     }
+    _guide.offer();
     _choicePanel->open("无尽增益 · 三选一", "仅本次无尽守城生效，失败后全部清空", cards);
     AXLOGI("[GameModes][Roguelike] offer opened: endlessWave={}, offer={}", _endlessWaveNumber,
            _runBuffs.offerCount());
@@ -2376,6 +2384,7 @@ void MainScene::offerCampaignReward(int stage)
             icons[static_cast<size_t>(id)],
         };
     }
+    _guide.offer();
     _choicePanel->open("选择战利品", "", cards, true);
     AXLOGI("[GameModes][CampaignReward] offer opened: stage={}", stage);
 }
@@ -2490,6 +2499,7 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     presentation.rewardName = rewardName;
     _briefing.hide();
     _settlementView.present(presentation);
+    _guide.settlement(GameData::getInstance().highestClearedStage(), victory && _mode->mode == GameMode::Campaign);
     _upgradePanel->setStartRunCallback([this]() { startRun(); });
     _upgradePanel->setStartButtonText(_settlementView.restartText());
     const auto visibleSize = _director->getVisibleSize();
@@ -2617,6 +2627,7 @@ void MainScene::castSkill(const Vec2& pos)
     _skillHud.hideIndicator();
     _skillHud.hideHint();
 
+    _guide.accept(GuideTarget::Cast);
     if (_researchBattle && i < ResearchSpellLoadout::COUNT)
     {
         const auto id = _battleSpells[i];
@@ -2929,6 +2940,8 @@ void MainScene::onTouchesMoved(const std::vector<ax::Touch*>& touches, ax::Event
                 }
                 _continuousFire.move(t->getID(), t->getLocation());
                 _tutorial.dragged(_continuousFire.dragDistance());
+                if (_continuousFire.dragDistance() >= BattleTutorial::dragThreshold)
+                    _guide.accept(GuideTarget::Drag);
                 break;
             }
         }
@@ -3089,7 +3102,7 @@ void MainScene::update(float delta)
         }
 
         if (GameData::getInstance().tower().trip.startMs > 0) updateExpedition();
-        else advanceBattle(delta);
+        else if (!_guide.stopsTime() || _continuousFire.active()) advanceBattle(delta);
         break;
     }
 
@@ -3139,8 +3152,9 @@ void MainScene::update(float delta)
         if (!blessed && city->blessing()) _oathBow.bless();
     }
     updateOathView(delta);
-    refreshBattleHint();
     refreshCombatHUD();
+    updateGuide(delta);
+    refreshBattleHint();
 }
 
 MainScene::MainScene()

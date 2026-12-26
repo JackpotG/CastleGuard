@@ -62,3 +62,10 @@ test("missing and blank captions are optional, invalid input never overwrites th
   assert.deepEqual(tree,{skills:[{name:"旧技能"}],runBuffLore:{multi_shot:""}});
   assert.deepEqual(oath,{lore:{prayer:""}});
 });
+
+test("preview strips only the surrounding quotes and final full stop", () => {
+  assert.equal(lore.preview(" 「雨停了。灯还亮着。」 "), "雨停了。灯还亮着");
+  assert.equal(lore.preview("谁在敲门？"), "谁在敲门？");
+  assert.equal(lore.preview("   "), "");
+  assert.equal(lore.preview(undefined), "");
+});

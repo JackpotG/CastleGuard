@@ -13,7 +13,7 @@ void BattleTutorial::begin(const std::vector<LevelConfig>& levels, size_t index)
     if (id == "c1-03") _lesson = 3;
     if (id == "c1-04") _lesson = 4;
     if (id == "c1-05") _lesson = 5;
-    // 手记、开战前的见闻和见敌后的战法共用首次出现的关卡。多种同关初遇时只读一条，首领优先。
+    // 用手记的初遇顺序排除已遇到的敌人，战术提示在敌人实际出现时给出。
     const MonsterCatalog journal(levels);
     _flanksSeen = journal.firstFlankStage() && journal.firstFlankStage() <= index;
     for (bool bosses : {true, false})
@@ -21,7 +21,6 @@ void BattleTutorial::begin(const std::vector<LevelConfig>& levels, size_t index)
         {
             if (entry.stage <= 0) continue;
             if (size_t(entry.stage) <= index) _introduced.set(static_cast<size_t>(entry.type));
-            else if (size_t(entry.stage) == index + 1 && !*_note) _note = monsterEntry(entry.type).note;
         }
 }
 
@@ -73,7 +72,7 @@ void BattleTutorial::shot(bool continuation)
 
 void BattleTutorial::dragged(float distance)
 {
-    if (_goal == Goal::Drag && distance >= 36.0f) dismiss();
+    if (_goal == Goal::Drag && distance >= dragThreshold) dismiss();
 }
 
 void BattleTutorial::advance(float delta)

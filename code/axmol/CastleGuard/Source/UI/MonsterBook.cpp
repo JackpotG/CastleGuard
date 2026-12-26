@@ -1,4 +1,5 @@
 #include "UI/MonsterBook.h"
+#include "UI/Epigraph.h"
 
 #include "Campaign/CampaignCatalog.h"
 #include "UI/KingdomArt.h"
@@ -23,6 +24,14 @@ Vec2 slotCenter(size_t index)
 bool inside(Vec2 point, Vec2 center, float w, float h)
 {
     return Rect(center.x - w * .5f, center.y - h * .5f, w, h).containsPoint(point);
+}
+
+void verse(Node* parent, std::string_view line, float x, float y, float w)
+{
+    auto* note = Epigraph::create();
+    parent->addChild(note, 1);
+    note->layout(line, w, Epigraph::Surface::Paper);
+    note->setPosition(x, y);
 }
 
 void button(Node* parent, float x, float y, const char* frame, const std::string& title,
@@ -141,8 +150,8 @@ void MonsterBook::showEntries()
     }
     else
     {
-        const auto title = StringUtils::format("已收录 %d 种  ·  余页待续", int(_catalog->entries(bosses).size()));
-        KingdomArt::label(_list, title, 360, PAGE_Y, 23, OCHRE);
+        const auto title = StringUtils::format("已收录 %d 种", int(_catalog->entries(bosses).size()));
+        KingdomArt::label(_list, title, 585, PAGE_Y, 21, OCHRE);
     }
 }
 
@@ -174,10 +183,14 @@ void MonsterBook::showHero()
     _hero->show(item.type, radius, _guard.active(), _guard.cracked());
     button(_detail, 360, -399, "hero-name", info.name, 37);
     const std::string first = item.stage ? "初遇  ·  第 " + std::to_string(item.stage) + " 关  " + item.place : "初遇地点待考";
-    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -460, 24, OCHRE), first, 606);
-    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -498, 26, INK),
+    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -464, 23, OCHRE), first, 606);
+    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -511, 25, INK),
                     *_observation ? _observation : info.tactic, 630);
-    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -535, 23, OCHRE), "「" + std::string(info.note) + "」", 636);
+    // 单页图鉴的页脚留给见闻。翻页按钮出现时，避开两侧热区。
+    if (_catalog->pageCount(_section == 1) > 1)
+        verse(_detail, info.note, 360, -539, 614);
+    else
+        verse(_detail, info.note, 276, PAGE_Y, 446);
     if (MonsterGuard::kindOf(item.type) == MonsterGuard::Kind::None) return;
     button(_detail, 571, -245, "tag", _guard.active() ? "试射" : "复原", 23);
     if (_guard.needsMagic()) button(_detail, 571, -307, "tag", "施法破封", 22);
@@ -215,8 +228,7 @@ void MonsterBook::showStories()
     auto* bell = KingdomArt::place(_detail, "bell", 360, -217, 1);
     bell->setScale(.356f);
     button(_detail, 360, -399, "hero-name", "守誓钟楼", 37);
-    KingdomArt::label(_detail, "「神明留下了弓，守钟匠为它造了一双手。」", 360, -470, 25, INK);
-    KingdomArt::label(_detail, "轻触下方篇章，在王城重温往事", 360, -520, 23, OCHRE);
+    KingdomArt::label(_detail, "轻触下方篇章，在王城重温往事", 360, -491, 23, OCHRE);
     auto* leaf = KingdomArt::place(_list, "story-leaf", 360, -907);
     leaf->setLocalZOrder(-1);
     for (size_t i = 0; i < CITY_STORIES.size(); ++i)
@@ -225,10 +237,40 @@ void MonsterBook::showStories()
         const float y = -686.f - 176 * i;
         KingdomArt::place(_list, story.icon, 101, y - 34);
         KingdomArt::label(_list, story.title, 227, y, 29, INK);
-        KingdomArt::fit(KingdomArt::label(_list, "", 408, y - 47, 23, INK), story.line, 495);
-        KingdomArt::fit(KingdomArt::label(_list, "", 408, y - 89, 22, OCHRE), story.detail, 502);
+        auto* detail = KingdomArt::label(_list, "", 151, y - 44, 22, OCHRE);
+        detail->setAnchorPoint({0, .5f});
+        KingdomArt::fit(detail, story.detail, 502);
+        verse(_list, story.note, 402, y - 89, 502);
     }
     KingdomArt::label(_detail, "重温故事不消耗资源，也不改变守城指令", 360, PAGE_Y, 21, OCHRE);
+}
+
+GuideSpot MonsterBook::spot(GuideTarget target)
+{
+    using T = GuideTarget;
+    if (target == T::Enemy)
+    {
+        if (_section || _page)
+        {
+            _page = _cell = 0;
+            showSection(0);
+        }
+        for (size_t i = 0; i < MonsterCatalog::pageSize; ++i)
+            if (auto* entry = entryAt(i); entry && entry->type == MonsterType::Buckler)
+                return _cell == i ? GuideSpot::done() :
+                    GuideSpot::local(this, {slotCenter(i) - Vec2(70,65), {140,116}});
+        return {};
+    }
+    if (target == T::Strike)
+        return *_observation ? GuideSpot::done() : GuideSpot::local(this, {503,-273,136,56});
+    if (target == T::Boss || target == T::Stories)
+    {
+        const int section = target == T::Boss ? 1 : STORIES;
+        return _section == section ? GuideSpot::done() :
+            GuideSpot::local(this, {51.f + section * 212, TAB_Y - 29, 194, 58});
+    }
+    if (target == T::LeaveBook) return GuideSpot::local(this, {594,-106,80,80});
+    return {};
 }
 
 CityStory MonsterBook::touch(const Vec2& p)

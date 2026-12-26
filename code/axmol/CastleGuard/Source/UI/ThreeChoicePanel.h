@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
@@ -9,6 +8,7 @@
 #include <string>
 #include <utility>
 
+class Epigraph;
 class PanelArt;
 
 class IconView;
@@ -38,6 +38,7 @@ public:
     void open(const std::string& title, const std::string& subtitle,
               const std::array<ThreeChoiceCard, CHOICE_COUNT>& cards,
               bool iconLayout = false);
+    ax::Rect choicesRect() const { return _choices; }
     void setChoiceCallback(std::function<void(size_t)> callback)
     {
         _choiceCallback = std::move(callback);
@@ -51,7 +52,7 @@ private:
         ax::ui::Text* title       = nullptr;
         ax::ui::Text* description = nullptr;
         ax::ui::Text* detail      = nullptr;
-        ax::Label* lore           = nullptr;
+        Epigraph* lore           = nullptr;
         ax::ui::Button* button    = nullptr;
         PanelArt* buttonBg    = nullptr;
     };
@@ -63,6 +64,7 @@ private:
     std::array<ChoiceView, CHOICE_COUNT> _views;
     std::array<ThreeChoiceCard, CHOICE_COUNT> _cards;
     std::function<void(size_t)> _choiceCallback;
+    ax::Rect _choices;
     bool _iconLayout = false;
     ax::Vec2 _lastOrigin       = ax::Vec2::ZERO;
     ax::Size _lastVisibleSize  = ax::Size::ZERO;

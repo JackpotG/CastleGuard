@@ -1,4 +1,5 @@
 #pragma once
+#include "UI/GuideSpot.h"
 
 #include "Battle/MonsterCatalog.h"
 #include "Battle/MonsterGuard.h"
@@ -14,6 +15,7 @@ class MonsterBook final : public ax::Node
 public:
     CREATE_FUNC(MonsterBook);
     void open(int guardHits);
+    GuideSpot spot(GuideTarget target);
     CityStory touch(const ax::Vec2& point);
     void advance(float dt);
 

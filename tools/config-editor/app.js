@@ -582,7 +582,7 @@ function renderOath() {
   const header=`<div class="page-head"><h1>守誓钟楼</h1></div><div class="segment">${tabs}</div>`;
   if (tab==="lore") {
     $("#main-content").innerHTML=header+OathEditor.renderLore(data,field);
-    $("#inspector").innerHTML='<h2>节点题记</h2><p class="info-note">选中机件或神迹，就能读到对应的一句话。整机显示当前阶段的题记，装配前先读木制篇。</p><p class="info-note">游戏自动加上引号。留空即可隐藏，较长的句子会另起一行。</p><h3>游戏预览</h3><p id="lore-sample" class="info-note"></p>';
+    $("#inspector").innerHTML='<h2>节点题记</h2><p class="info-note">选中机件或神迹，就能读到对应的一句话。整机显示当前阶段的题记，装配前先读木制篇。</p><p class="info-note">题记以淡色小字收在详情右下角，留空隐藏。外层直角引号和末尾句号不显示。</p><h3>游戏预览</h3><p id="lore-sample" class="lore-sample"></p>';
     showLoreSample(data.lore?.["tier.1"]);
     return;
   }
@@ -812,7 +812,7 @@ function renderNodeInspector(node) {
   if (!node) { $("#inspector").innerHTML = '<p class="info-note">新建节点开始配置</p>'; return; }
   const isSkill = state.track === "spells";
   let html = `<p class="eyebrow">${isSkill ? "SPELL" : "UPGRADE"} / ${escapeHtml(node.id)}</p><h2>${escapeHtml(node.name)}</h2><div class="stack">${field("node", "name", "名称", node.name)}${field("node", "description", "解锁后说明", node.description, "textarea")}${field("node", "lockedDescription", "未解锁说明（选填）", node.lockedDescription ?? "", "textarea")}`;
-  html += field("node","lore","守城题记（选填，游戏自动加引号）",node.lore ?? "");
+  html += field("node","lore","守城题记（选填，详情页脚）",node.lore ?? "");
   html += renderIconPicker(node);
   if (!isSkill) html += `<div class="line"><button class="secondary-button" data-action="add-child-node">＋ 子节点</button><button class="small-button danger-button" data-action="delete-node" aria-label="删除节点" title="删除节点">×</button></div>${field("node", "id", "节点 ID · 保存后保持稳定", node.id)}${field("node", "unlockStage", "可进入第几关时解锁 · 0 不限制", node.unlockStage ?? 0, "number")}`;
   if (isSkill) {
@@ -944,7 +944,7 @@ function previewTick(timestamp) {
 }
 function showLoreSample(text) {
   const preview = $("#lore-sample");
-  if (preview) preview.textContent = text?.trim() ? "「" + text + "」" : "不显示题记";
+  if (preview) preview.textContent = GrowthLore.preview(text) || "不显示题记";
 }
 function editLore(input) {
   const {scope,field:key} = input.dataset;

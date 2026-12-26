@@ -13,7 +13,6 @@ namespace
 constexpr float FADE_SECONDS = 0.6f;
 constexpr float LINE_GAP = 8.0f;
 constexpr float PADDING = 24.0f;
-constexpr float MIN_NOTE_SCALE = 21.0f / 24.0f;
 constexpr float ORNAMENT_GAP = 18.0f;         // 给这条短线留的高度
 }  // namespace
 
@@ -38,7 +37,6 @@ void LevelBriefingView::init(Scene* scene)
     _levelTitle = makeLabel(40, Color4B(255, 232, 168, 255));
     _ruleTitle = makeLabel(28, Color4B(255, 214, 120, 255));
     _ruleSummary = makeLabel(22, KingdomPanel::ivory);
-    _note = makeLabel(24, Color4B(153, 231, 233, 255));
     _statusPanel = Node::create();
     scene->addChild(_statusPanel, 7);
     KingdomArt::place(_statusPanel, "tag");
@@ -74,8 +72,6 @@ void LevelBriefingView::show(const Briefing& briefing)
     _levelTitle->setVisible(!briefing.levelName.empty());
     _ruleTitle->setVisible(hasRule);
     _ruleSummary->setVisible(hasRule);
-    _note->setString(briefing.note.empty() ? "" : "「" + briefing.note + "」");
-    _note->setVisible(!briefing.note.empty());
     _bannerTimer = BANNER_SECONDS;
     _layer->setVisible(true);
     _layer->setOpacity(255);
@@ -117,24 +113,13 @@ void LevelBriefingView::relayout()
 {
     if (_visibleSize.width <= 0.0f)
         return;
-    Label* lines[] = {_chapterTitle, _levelTitle, _ruleTitle, _ruleSummary, _note};
-    // 两侧保留钟楼接管与法术按钮的位置，长题记在内衬中换行。
+    Label* lines[] = {_chapterTitle, _levelTitle, _ruleTitle, _ruleSummary};
+    // 两侧保留钟楼接管与法术按钮的位置。
     const float width = std::min(630.f, _visibleSize.width - 188 * battle_hud_layout::headerScale(_visibleSize));
     const float textWidth = width - PADDING * 2.0f;
-    for (auto* line : lines)
-    {
-        if (!line->isVisible()) continue;
-        if (line == _note)
-        {
-            // 略长的题记连同句号和后引号一起缩排。低于可读字号时恢复原字号换行。
-            line->setDimensions(0, 0);
-            KingdomArt::fit(line, line->getString(), textWidth);
-            if (line->getScale() >= MIN_NOTE_SCALE) continue;
-            line->setScale(1);
-        }
-        line->setDimensions(textWidth, 0.0f);
-    }
-    const bool ornament = _levelTitle->isVisible() && (_ruleTitle->isVisible() || _note->isVisible());  // 只在后面还有规则时才需要分隔线
+    for (auto* label : lines)
+        if (label->isVisible()) label->setDimensions(textWidth, 0);
+    const bool ornament = _levelTitle->isVisible() && _ruleTitle->isVisible();  // 只在后面还有规则时才需要分隔线
     float height = PADDING * 2.0f - LINE_GAP + (ornament ? ORNAMENT_GAP : 0.0f);
     for (auto* line : lines)
         if (line->isVisible())

@@ -204,7 +204,7 @@ void MainScene::showOathMonitor()
 
 void MainScene::refreshBattleHint()
 {
-    if (_gameState != GameState::update || _oathView.opened() || _campaignTransitioning || _briefingHold > 0)
+    if (_guide.visible() || _gameState != GameState::update || _oathView.opened() || _campaignTransitioning || _briefingHold > 0)
         return _tutorialView.show("");
     if (!_skillHud.hint().empty())
         return _tutorialView.show(_skillHud.hint().c_str(), TutorialView::Placement::Field);
@@ -213,7 +213,8 @@ void MainScene::refreshBattleHint()
         return _tutorialView.show("城墙告危 · 轻触战场，神明即刻接管");
     if (const char* line = _oathBow.transitionText(); *line) return _tutorialView.show(line);
     if (_oath.automatic) return _tutorialView.show("守钟匠接防中 · 轻触战场，神明即刻接管");
-    _tutorialView.show(_tutorial.text(), TutorialView::Placement::Field);
+    // 按住和拖动由手势引导带领，避免重复提示，也尊重跳过教学的选择。
+    _tutorialView.show(_tutorial.tactic(), TutorialView::Placement::Field);
 }
 
 void MainScene::updateOathView(float dt)

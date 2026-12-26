@@ -9,7 +9,7 @@ class CityChronicle
 {
 public:
     void init(ax::Node* city, KingdomDistrict* district, ax::Vec2 wallet);
-    void begin(CityStory story, bool replay, bool recall);
+    void begin(CityStory story, bool replay, const CityBowOrder& order);
     bool sending() const { return _story == CityStory::Bell && !_replay; }
     float elapsed() const { return _elapsed; }
     void reset();
@@ -18,9 +18,9 @@ public:
     bool blessing() const { return lanterns() && _elapsed >= 3.5f; }
     bool lanterns() const { return _story == CityStory::Prayer; }
     bool active() const { return _story != CityStory::None; }
-    const char* text() const;
 
 private:
+    void showCaption();
     void signal();
     void pray();
     void convoy();
@@ -34,5 +34,7 @@ private:
     float _elapsed = 0;
     CityStory _story = CityStory::None;
     bool _replay = false;
-    bool _recall = false;
+    ax::Node* _caption = nullptr;
+    ax::Label* _line = nullptr;
+    float _cueTime = 0;
 };

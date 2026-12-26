@@ -1,12 +1,12 @@
 #pragma once
 
-
 #include "Progression/ProgressionTypes.h"
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
 #include <functional>
 
+class Epigraph;
 class PanelArt;
 
 class IconView;
@@ -57,7 +57,7 @@ private:
     PanelArt* _frame = nullptr;
     ax::ui::ScrollView* _content = nullptr;
     ax::Label* _title = nullptr;
-    ax::Label* _lore = nullptr;
+    Epigraph* _lore = nullptr;
     ax::Label* _description = nullptr;
     ax::Label* _current = nullptr;
     ax::Label* _next = nullptr;

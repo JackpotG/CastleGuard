@@ -19,7 +19,7 @@ GrowthLore::GrowthLore(const std::string& workshopJson, const std::string& tower
         const std::string text(raw.GetString(), raw.GetStringLength());
         if (text.find_first_not_of(" \t\r\n") == std::string::npos || text.find_first_of("\n\r") != std::string::npos ||
             text.find('\0') != std::string::npos) return;
-        _entries.emplace(key, "「" + text + "」");
+        _entries.emplace(key, text);
     };
     const auto readTable = [&](const rapidjson::Document& doc, const char* name, const std::string& prefix) {
         if (!doc.IsObject() || !doc.HasMember(name) || !doc[name].IsObject()) return;

@@ -1,4 +1,5 @@
 #pragma once
+#include "UI/GuideSpot.h"
 #include "UI/UpgradeVisuals.h"
 
 
@@ -35,6 +36,7 @@ public:
     bool init() override;
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize);
     void open();
+    GuideSpot spot(GuideTarget target) const;
     void openAt(Section section);
     void setStartRunCallback(std::function<void()> callback) { _startRunCallback = std::move(callback); }
     void setStartButtonText(const std::string& text) { _startButton->setTitleText(text); }

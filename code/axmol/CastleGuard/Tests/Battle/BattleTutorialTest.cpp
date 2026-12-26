@@ -13,6 +13,7 @@ TEST_CASE("tutorial waits for a spawn, tracks the same hold, resets on retry and
     CHECK_FALSE(*lesson.text());
     lesson.spawned(MonsterType::Normal, false);
     CHECK(*lesson.text());
+    CHECK_FALSE(*lesson.tactic());
     touch.begin(7, ax::Vec2(0, 50));
     lesson.shot(touch.recordVolley());
     CHECK(*lesson.text());
@@ -52,6 +53,7 @@ TEST_CASE("tactics use first encounter including mixed groups, time out, and do 
     CHECK_FALSE(*lesson.text());
     lesson.spawned(MonsterType::Ghost, false);
     CHECK(*lesson.text());
+    CHECK(*lesson.tactic());
     lesson.advance(5);
     CHECK_FALSE(*lesson.text());
     lesson.spawned(MonsterType::Ghost, false);

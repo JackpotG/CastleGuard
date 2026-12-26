@@ -145,9 +145,11 @@ TEST_SUITE("Monster guard and field journal")
         CHECK_EQ(seen.size(), static_cast<size_t>(MonsterType::Count));
         BattleTutorial lesson;
         lesson.begin(stages, 1);
-        CHECK_EQ(std::string_view(lesson.openingNote()), monsterEntry(MonsterType::Boss).note);
+        CHECK_FALSE(*lesson.text());
+        lesson.spawned(MonsterType::Boss, false);
+        CHECK_EQ(std::string_view(lesson.tactic()), monsterEntry(MonsterType::Boss).tactic);
         lesson.begin(stages, 2);
-        CHECK_FALSE(*lesson.openingNote());
+        CHECK_FALSE(*lesson.text());
         lesson.spawned(MonsterType::Buckler, false);
         CHECK_FALSE(*lesson.text());
         lesson.spawned(MonsterType::Shield, false);

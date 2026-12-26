@@ -17,7 +17,7 @@ const GrowthLore = (() => {
   function renderOther(data, field) {
     const wrap = (title, rows) => '<h3>'+title+'</h3><div class="stack">'+rows.join("")+'</div>';
     return '<summary>守城题记 · 无尽增益与基础技能</summary>'+
-      '<p class="info-note">每项一句。游戏会加上引号，留空即可隐藏。工坊节点的题记在右侧详情中编辑。</p>'+
+      '<p class="info-note">每项一句。游戏内以淡色小字放在页脚，留空即可隐藏。工坊节点的题记在右侧详情中编辑。</p>'+
       wrap("无尽增益",Object.entries(buffs).map(([id,name])=>field("buff-lore",id,name,data.runBuffLore?.[id] ?? "")))+
       wrap("基础技能",data.skills.map((skill,index)=>field("skill-lore",index,skill.name,skill.lore ?? "")));
   }
@@ -30,6 +30,9 @@ const GrowthLore = (() => {
     else return false;
     return true;
   }
-  return {buffs,valid,validateTable,renderOther,edit};
+  function preview(text) {
+    return (text ?? "").trim().replace(/^「(.*)」$/, "$1").replace(/。$/, "");
+  }
+  return {buffs,valid,preview,validateTable,renderOther,edit};
 })();
 if (typeof module !== "undefined") module.exports = GrowthLore;

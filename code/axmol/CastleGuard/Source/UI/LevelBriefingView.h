@@ -20,7 +20,6 @@ public:
         std::string levelName;    // 例如“第 1 关 · 城下试探”
         std::string ruleName;     // 没有战场规则时为空
         std::string ruleSummary;
-        std::string note;
 
         bool empty() const { return levelName.empty() && ruleName.empty(); }
     };
@@ -45,7 +44,6 @@ private:
     ax::Label* _levelTitle = nullptr;
     ax::Label* _ruleTitle = nullptr;
     ax::Label* _ruleSummary = nullptr;
-    ax::Label* _note = nullptr;
     ax::Node* _statusPanel = nullptr;
     ax::Label* _status = nullptr;
     ax::Vec2 _origin;

@@ -25,7 +25,11 @@ void MainScene::aimAndFire()
     else
         _archeryView.hideGuide();
     if (fireVolley(volley, stats))
-        _tutorial.shot(_continuousFire.recordVolley());
+    {
+        const bool repeated = _continuousFire.recordVolley();
+        _tutorial.shot(repeated);
+        if (repeated) _guide.accept(GuideTarget::Hold);
+    }
 }
 
 bool MainScene::fireVolley(const ArrowVolley& volley, const PlayerCombatStats& stats)

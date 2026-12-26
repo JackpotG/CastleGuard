@@ -89,6 +89,12 @@ void OathView::activate(Input input)
 }
 void OathView::target(Vec2 center,Size size,Input input)
 {
+    using T = GuideTarget;
+    auto key = T::None;
+    if (input.command == Command::Close) key = T::LeaveTower;
+    if (input.command == Command::Part && input.item == Ring) key = T::Drive;
+    if (input.command == Command::Prayer) key = T::Pray;
+    if (key != T::None) _targets[key] = {center - size * .5f, size};
     auto* button=ui::Button::create();
     button->ignoreContentAdaptWithSize(false);
     button->setContentSize(size);
@@ -187,9 +193,12 @@ void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const 
     {
         const float cx=(i-1.5f)*154;
         bool active=_page==i;
-        KingdomPanel::tab(_frame,{cx-75,365,150,43},active);
+        constexpr GuideTarget keys[] = {GuideTarget::None, GuideTarget::Parts, GuideTarget::Miracles, GuideTarget::Report};
+        const Rect tab(cx-75,365,150,43);
+        KingdomPanel::tab(_frame,tab,active);
         label(tabs[i],cx,387,20,active ? KingdomPanel::ink : KingdomPanel::pale);
-        target({cx,387},{150,43},{Command::Page,oath::Action::Auto,i});
+        target({cx,tab.getMidY()},tab.size,{Command::Page,oath::Action::Auto,i});
+        if (i) _targets[keys[i]] = tab;
     }
     switch(_page)
     {
@@ -202,6 +211,7 @@ void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const 
 }
 void OathView::close()
 {
+    _targets.clear();
     _pageRoot->removeAllChildren();
     _details->clearSelection();
     _panel->setVisible(false);
@@ -269,4 +279,21 @@ void OathView::hud(bool playing,const Progress& p,const Battle& b,bool crisis)
     show(2,p.trip.startMs>0,oath_art::CART,"战报");
     const auto status=b.rite.remaining()>0 ? StringUtils::format("%s %.1fs",b.rite.sacrificed()?"献祭":"引导",b.rite.remaining()):"";
     if(_status->getString()!=status) _status->setString(status);
+}
+
+GuideSpot OathView::spot(GuideTarget target) const
+{
+    using T = GuideTarget;
+    if (target == T::Auto || target == T::Miracle)
+    {
+        auto* control = _controls[target == T::Auto ? 0 : 1].root;
+        if (!_hud->isVisible() || !control->isVisible()) return {};
+        return GuideSpot::local(control, {-40,-46,80,78});
+    }
+    if (target == T::Orders) return GuideSpot::local(_panel, {-308,-460,616,806});
+    if ((target == T::Parts && _page == 1) || (target == T::Miracles && _page == 2) ||
+        (target == T::Report && _page == 3) || (target == T::Drive && _part == Ring) ||
+        (target == T::Pray && _prayer)) return GuideSpot::done();
+    const auto it = _targets.find(target);
+    return it == _targets.end() ? GuideSpot{} : GuideSpot::local(_panel, it->second);
 }

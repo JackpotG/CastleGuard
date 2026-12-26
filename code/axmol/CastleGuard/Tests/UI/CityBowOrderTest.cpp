@@ -1,4 +1,7 @@
 #include "UI/CityBowOrder.h"
+#include "UI/CityStories.h"
+#include <set>
+#include <string_view>
 #include "doctest/doctest.h"
 
 TEST_SUITE("City bell orders")
@@ -42,5 +45,33 @@ TEST_SUITE("City bell orders")
         order.reset(3, false);
         CHECK_FALSE(order.pending());
         CHECK_FALSE(order.display().mounted);
+    }
+
+    TEST_CASE("a quiet city has no caption and each ceremony has a single timed cue")
+    {
+        CityBowOrder order;
+        order.reset(0, false);
+        CHECK_FALSE(*cityCue(CityStory::None, false, order).text);
+        std::set<std::string_view> lines;
+        for (int tier = 1; tier <= 6; ++tier)
+        {
+            order.request(tier, false);
+            const auto cue = cityCue(CityStory::Bell, false, order);
+            CHECK(cue.start == CityBowOrder::arrival);
+            CHECK(lines.insert(cue.text).second);
+            CHECK(order.deliver(cue.start));
+        }
+        order.request(6, true);
+        CHECK(lines.insert(cityCue(CityStory::Bell, false, order).text).second);
+        REQUIRE(order.deliver(CityBowOrder::arrival));
+        order.request(6, false);
+        CHECK(lines.insert(cityCue(CityStory::Bell, false, order).text).second);
+        for (const auto& entry : CITY_STORIES)
+        {
+            const auto cue = cityCue(entry.kind, true, order);
+            CHECK(cue.start > 0);
+            CHECK(std::string_view(cue.text) == entry.caption);
+            CHECK(std::string_view(cue.text) != entry.note);
+        }
     }
 }

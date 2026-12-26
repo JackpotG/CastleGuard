@@ -1,6 +1,7 @@
 #include "Battle/RunBuff.h"
 #include "Oath/OathCosts.h"
 #include "UI/GrowthLore.h"
+#include "UI/Epigraph.h"
 #include "doctest/doctest.h"
 #include "rapidjson/document.h"
 
@@ -29,9 +30,9 @@ TEST_SUITE("Growth lore")
         std::set<std::string> seen;
         const auto check = [&seen](const std::string& text) {
             CAPTURE(text);
-            CHECK(text.size() > std::string("「」").size());
-            CHECK(text.find("「") == 0);
-            CHECK(text.rfind("」") + std::string("」").size() == text.size());
+            CHECK_FALSE(text.empty());
+            CHECK(text.find("「") == std::string::npos);
+            CHECK(text.find("」") == std::string::npos);
             CHECK(seen.insert(text).second);
         };
         rapidjson::Document data;
@@ -64,13 +65,22 @@ TEST_SUITE("Growth lore")
         GrowthLore lore(R"({"upgrades":[{"id":"ice"},{"id":"fireball","lore":"日落"}],
                              "skills":[{"id":"fireball","lore":"草火"}],"runBuffLore":{"critical":"盔缝"}})",
                         R"({"lore":{"part.winch":"绞盘","miracle.return.2":"来信","tier.1":"木匠"}})");
-        CHECK(lore.workshop("fireball", false) == "「日落」");
-        CHECK(lore.workshop("fireball", true) == "「草火」");
+        CHECK(lore.workshop("fireball", false) == "日落");
+        CHECK(lore.workshop("fireball", true) == "草火");
         CHECK(lore.workshop("ice", false).empty());
-        CHECK(lore.buff("critical") == "「盔缝」");
-        CHECK(lore.part(oath::Winch) == "「绞盘」");
-        CHECK(lore.miracle(3, 2) == "「来信」");
-        CHECK(lore.tier(0) == "「木匠」");
+        CHECK(lore.buff("critical") == "盔缝");
+        CHECK(lore.part(oath::Winch) == "绞盘");
+        CHECK(lore.miracle(3, 2) == "来信");
+        CHECK(lore.tier(0) == "木匠");
+    }
+
+    TEST_CASE("margin notes keep the original voice and inner punctuation")
+    {
+        CHECK(Epigraph::plain("  「雨停了。灯还亮着。」 ") == "雨停了。灯还亮着");
+        CHECK(Epigraph::plain("「金光碎了。城头有人喊，别松弦！」") == "金光碎了。城头有人喊，别松弦！");
+        CHECK(Epigraph::plain("是谁？") == "是谁？");
+        CHECK(Epigraph::plain("「」").empty());
+        CHECK(Epigraph::plain("   ").empty());
     }
 
     TEST_CASE("old configs, blank text and invalid fields never leave dangling quotes")

@@ -35,6 +35,7 @@ public:
     void hide();
     void blockForPreview();
     bool isVisible() const { return _visible; }
+    ax::Rect homeRect() const { return _homeRect; }
     const char* restartText() const;
     Action actionAt(const ax::Vec2& point) const;
 

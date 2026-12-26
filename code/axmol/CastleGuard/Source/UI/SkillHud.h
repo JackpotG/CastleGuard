@@ -22,6 +22,7 @@ public:
     void refresh(const SkillResources& resources, int aimingSkill,
                  const std::function<bool(int)>& isUnlocked);
     void setControlsVisible(bool visible);
+    ax::Rect buttonRect(int slot) const;
     int buttonAt(const ax::Vec2& point) const;
     const ax::Rect& manaRect() const { return _manaBarRect; }
 

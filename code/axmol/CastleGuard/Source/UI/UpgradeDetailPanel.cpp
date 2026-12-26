@@ -1,4 +1,5 @@
 #include "UI/UpgradeDetailPanel.h"
+#include "UI/Epigraph.h"
 
 #include "UI/KingdomPanel.h"
 #include "UI/GrowthLore.h"
@@ -33,8 +34,8 @@ bool UpgradeDetailPanel::init()
     _content->setScrollBarColor(Color3B(173, 141, 82));
     addChild(_content);
     _title = KingdomArt::label(_content, "", 0, 0, 24, UpgradeVisuals::TEXT);
-    _lore = KingdomArt::label(_content, "", 0, 0, 19, Color4B(244, 202, 129, 255));
-    _lore->setAnchorPoint(Vec2(1, 1));
+    _lore = Epigraph::create();
+    _content->addChild(_lore);
     _description = KingdomArt::label(_content, "", 0, 0, 17, UpgradeVisuals::MUTED);
     _current = KingdomArt::label(_content, "", 0, 0, 18, UpgradeVisuals::TEXT);
     _next = KingdomArt::label(_content, "", 0, 0, 18, UpgradeVisuals::GREEN);
@@ -219,8 +220,7 @@ void UpgradeDetailPanel::render(const DetailContent& content, int balance, const
     const bool affordable = balance >= content.cost;
     const bool enabled = content.ready && affordable;
     _title->setString(content.title);
-    _lore->setString(content.lore);
-    _lore->setVisible(!content.lore.empty());
+    _lore->layout(content.lore, contentWidth - 8);
     _description->setString(content.description);
     _current->setString(content.current);
     _next->setString(content.next);
@@ -277,14 +277,9 @@ void UpgradeDetailPanel::layoutContent(float width)
     _title->setDimensions(0, 0);
     if (_title->getContentSize().width > width - 8) _title->setDimensions(width - 8, 0);
     _description->setDimensions(width - 8, 0);
-    // 题记和标题优先同行，长文另起一行并允许换行，购买按钮始终留在固定底栏。
-    _lore->setDimensions(0, 0);
     const float titleH = _title->getContentSize().height;
-    const float freeWidth = width - _title->getContentSize().width - 28;
-    const bool separate = _lore->isVisible() && _lore->getContentSize().width > freeWidth;
-    if (separate) _lore->setDimensions(width - 8, 0);
-    const float loreH = _lore->isVisible() ? _lore->getContentSize().height : 0;
-    const float headerH = separate ? titleH + loreH + 3 : std::max(titleH, loreH);
+    const float loreH = _lore->getContentSize().height;
+    const float marginH = loreH > 0 ? loreH + 6 : 0;
     for (auto* label : {_current, _next}) label->setDimensions((width - 40) * .5f, 0);
     const float descriptionH = _description->getString().empty() ? 0 : _description->getContentSize().height + 6;
     const bool hasComparison = !_current->getString().empty();
@@ -296,7 +291,7 @@ void UpgradeDetailPanel::layoutContent(float width)
     const float footerH = FOOTER_HEIGHT + loadoutH;
     _loadout->setPosition(Vec2(CONTENT_INSET, footerH - 4));
     _content->setPosition(Vec2(CONTENT_INSET, footerH));
-    const float contentH = headerH + 5 + descriptionH + comparisonH + requirementsGap + requirementsH + 4;
+    const float contentH = titleH + 6 + descriptionH + comparisonH + requirementsGap + requirementsH + marginH + 4;
     const float viewportH = std::min(contentH, std::max(1.f, _maxHeight - footerH - CONTENT_PADDING));
     const Size size(_width, footerH + viewportH + CONTENT_PADDING);
     setContentSize(size);
@@ -311,8 +306,7 @@ void UpgradeDetailPanel::layoutContent(float width)
     _content->jumpToTop();
     float y = contentH;
     _title->setPosition(Vec2(0, y));
-    _lore->setPosition(Vec2(width - 8, y - (separate ? titleH + 3 : (headerH - loreH) * .5f)));
-    y -= headerH + 6;
+    y -= titleH + 6;
     _description->setPosition(Vec2(0, y));
     y -= descriptionH;
     _current->setPosition(Vec2(0, y));
@@ -326,6 +320,7 @@ void UpgradeDetailPanel::layoutContent(float width)
     }
     y -= comparisonH + requirementsGap;
     _requirements->setPosition(Vec2(0, y));
+    _lore->setPosition((width - 8) * .5f, y - requirementsH - 6 - loreH * .5f);
 }
 
 void UpgradeDetailPanel::purchase()
