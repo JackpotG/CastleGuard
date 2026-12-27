@@ -36,10 +36,17 @@ void ArcheryView::layout(const Rect& bounds)
 
 void ArcheryView::hideGuide() { _guide->setVisible(false); }
 
-void ArcheryView::guide(const ArrowVolley& volley)
+void ArcheryView::guide(const ArrowVolley& volley, const Rect& reserved)
 {
     _guide->clear();
     _guide->setVisible(true);
+    // 只略过会穿过状态字的短划。间距和命中点仍从原射路计算，避免整条引导线跳动。
+    const auto drawDash = [&](const Vec2& start, const Vec2& end, const Color4F& color) {
+        const Rect dashBounds(std::min(start.x, end.x) - 1.5f, std::min(start.y, end.y) - 1.5f,
+                              std::abs(end.x - start.x) + 3.f, std::abs(end.y - start.y) + 3.f);
+        if (reserved.size.width > 0 && reserved.intersectsRect(dashBounds)) return;
+        _guide->line(start, end, color, 3.f);
+    };
     const float spacing = volley.count > 2 ? 42.0f : 30.0f;
     for (int i = 0; i < volley.count; ++i)
     {
@@ -53,7 +60,7 @@ void ArcheryView::guide(const ArrowVolley& volley)
             {
                 const auto tip = path.origin + path.direction * end;
                 const auto tail = path.origin + path.direction * std::max(0.f, end - dash);
-                if (_bounds.containsPoint(tail)) _guide->line(tail, tip, color, 3.f);
+                if (_bounds.containsPoint(tail)) drawDash(tail, tip, color);
             }
             continue;
         }
@@ -62,7 +69,7 @@ void ArcheryView::guide(const ArrowVolley& volley)
         {
             const auto start = path.origin + path.direction * d;
             if (!_bounds.containsPoint(start)) break;
-            _guide->line(start, start + path.direction * dash, color, 3.f);
+            drawDash(start, start + path.direction * dash, color);
         }
     }
 }

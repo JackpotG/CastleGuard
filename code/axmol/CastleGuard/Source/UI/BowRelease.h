@@ -1,28 +1,25 @@
 #pragma once
 
-#include "axmol.h"
+#include "UI/BowPart.h"
 #include <array>
 
-struct BowPose;
-
-// 一次齐射只有一个离弦方向。光波留在出箭方向，飞羽和蓄光仍随玩家瞄准。
+// 飞羽跟随瞄准，离弦的冲击和金印锚在齐射发生时的方向，后续转火不带走金印。
 class BowRelease
 {
 public:
-    void init(ax::Node* pivot, ax::Node* rotor);
-    void launch(float heading, float interval, float time);
-    void update(const BowPose& pose, float pulse, float lift, float beat);
+    void init(ax::Node* pivot, ax::Node* front);
+    void launch(float heading, float interval, float time, bool divine);
+    void update(const bow_motion::Pose& pose, float dt, float beat, float turn);
+    void clear();
 
 private:
-    void spread(float age, float pulse, float lift, float beat);
-    void radiate(float age);
-    void gather(const BowPose& pose, float pulse);
+    void wings(const bow_motion::Pose& pose, float beat, float turn);
+    void imprint();
 
-    ax::Node *_wings = nullptr, *_burst = nullptr;
-    std::array<std::array<ax::Sprite*, 3>, 2> _feathers{};
-    std::array<ax::Sprite*, 8> _sparks{};
-    std::array<ax::Sprite*, 2> _charge{};
-    ax::Sprite *_wave = nullptr, *_core = nullptr;
-    float _strength = 1.f;
-    float _nextSound = 0.f;
+    ax::Node *_wings = nullptr, *_burst = nullptr, *_foreground = nullptr;
+    std::array<std::array<BowPart, 3>, 2> _feathers;
+    std::array<BowPart, 2> _sparks;
+    BowPart _seal, _edge, _wave, _shock, _flash, _light;
+    float _strength = 1, _nextSound = 0, _seconds = 1;
+    bool _divine = false;
 };

@@ -211,8 +211,8 @@ void MainScene::refreshBattleHint()
     if (_mode->mode != GameMode::Campaign || _aimingSkill >= 0) return _tutorialView.show("");
     if (_oath.automatic && _wallHP <= .3f * _wallMaxHP)
         return _tutorialView.show("城墙告危 · 轻触战场，神明即刻接管");
-    if (const char* line = _oathBow.transitionText(); *line) return _tutorialView.show(line);
-    if (_oath.automatic) return _tutorialView.show("守钟匠接防中 · 轻触战场，神明即刻接管");
+    if (_oathBow.crisis()) return _tutorialView.show("三声急钟，神明降临。");
+    if (_oath.automatic) return _tutorialView.show("");
     // 按住和拖动由手势引导带领，避免重复提示，也尊重跳过教学的选择。
     _tutorialView.show(_tutorial.tactic(), TutorialView::Placement::Field);
 }
@@ -228,8 +228,12 @@ void MainScene::updateOathView(float dt)
     const auto pose = city ? _campaignMenuPanel->city()->bowPose()
                            : CityBowOrder::Pose{p.machine.tier, playing && _oath.automatic};
     _castleWall->setColor(city ? _campaignMenuPanel->city()->wallTint() : Color3B::WHITE);
-    _oathBow.update(dt, true, playing && !_oathView.monitoring(), pose.tier, pose.mounted,
-                    _archer.heading(), _archer.reloadRemaining(), _archer.reloadDuration());
+    const bool watching = playing && !_oathView.monitoring();
+    const auto reload = _archer.reloadPose();
+    _archer.present(_oathBow.update(dt, watching, pose.tier, pose.mounted, _archer.heading(),
+                                   reload, _archer.departingNock()));
+    _oathBow.showCaption(watching && !_guide.visible() && !_oathView.opened() && !_campaignTransitioning
+                         && _briefingHold <= 0 && _aimingSkill < 0 && _skillHud.hint().empty());
 }
 
 void MainScene::handleOathInput(OathView::Input input)

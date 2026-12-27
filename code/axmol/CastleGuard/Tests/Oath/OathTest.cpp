@@ -459,7 +459,7 @@ TEST_CASE("Only the empty string overshoots, once per release and before the nex
     for (float duration : {.05f, .2f, 1.f, 2.f})
     {
         CAPTURE(duration);
-        const auto peak = BowPose::sample(.9275f * duration, duration);
+        const auto peak = BowPose::sample(.932f * duration, duration);
         CHECK(peak.rebound == doctest::Approx(1.f));
         CHECK(peak.draw == 0);
         CHECK(peak.arrow == 0);
@@ -473,7 +473,7 @@ TEST_CASE("Only the empty string overshoots, once per release and before the nex
             if (pose.rebound > 0)
             {
                 if (previous == 0) ++impulses;
-                CHECK(pose.progress <= .145f);
+                CHECK(pose.progress <= .136f);
                 CHECK(pose.draw == 0);
                 CHECK(pose.arrow == 0);
             }

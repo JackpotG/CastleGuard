@@ -1,8 +1,39 @@
 {
     "version": "2.0.0",
+    "options": { "cwd": "${workspaceFolder}" },
+    "presentation": { "panel": "shared", "reveal": "silent", "showReuseMessage": false },
     "tasks": [
         {
             "label": "CastleGuard: build Windows game",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "CastleGuard: prepare Windows debug",
+                "CastleGuard: update bow artwork",
+                "CastleGuard: compile and link Windows",
+                "CastleGuard: verify Windows launch"
+            ],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "CastleGuard: prepare Windows debug",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", "${workspaceFolder}/tools/build-windows.ps1", "-Action", "prepare"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "CastleGuard: update bow artwork",
+            "type": "process",
+            "command": "node",
+            "args": ["${workspaceFolder}/tools/kingdom-art/prepare-bow.cjs"],
+            "problemMatcher": []
+        },
+        {
+            "label": "CastleGuard: compile and link Windows",
             "type": "process",
             "command": "powershell.exe",
             "args": [
@@ -12,14 +43,17 @@
                 "-Action", "build",
                 "-GameOnly"
             ],
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            },
             "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "CastleGuard: verify Windows launch",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", "${workspaceFolder}/tools/build-windows.ps1", "-Action", "verify"
+            ],
+            "problemMatcher": []
         }
     ]
 }

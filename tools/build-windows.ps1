@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('all', 'configure', 'build', 'test', 'run')]
+    [ValidateSet('all', 'prepare', 'configure', 'build', 'verify', 'test', 'run')]
     [string]$Action = 'all',
     [ValidateSet('win32', 'wasm')]
     [string]$Platform = 'win32',
@@ -32,7 +32,7 @@ if (!$vsRoot) {
 $cmake = Join-Path $vsRoot 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
 $ninjaBin = Join-Path $vsRoot 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja'
 
-if ($Platform -eq 'win32') {
+function Initialize-DeveloperEnvironment {
     $vsDevCmd = Join-Path $vsRoot 'Common7\Tools\VsDevCmd.bat'
     $developerEnvironment = & cmd.exe /s /c "`"$vsDevCmd`" -arch=x64 -host_arch=x64 >nul && set"
     if ($LASTEXITCODE -ne 0) {
@@ -90,8 +90,15 @@ function Invoke-BuildCommand {
     Write-Host "$Name succeeded. Log: $stdout"
 }
 
+# VS Code runs the artwork task before its game-only subtask. Other entry
+# points must prepare the same generated resources, including WASM packaging.
+if (!$GameOnly -and $Action -in @('all', 'build', 'run')) {
+    & node (Join-Path $PSScriptRoot 'kingdom-art\prepare-bow.cjs')
+    if ($LASTEXITCODE -ne 0) { throw 'CastleGuard bow artwork preparation failed.' }
+}
+
 if ($Platform -eq 'wasm') {
-    if ($Action -in @('test', 'run')) {
+    if ($Action -notin @('all', 'configure', 'build')) {
         throw 'Use all, configure, or build for the WASM target.'
     }
     $buildRoot = Join-Path $projectRoot 'build_wasm'
@@ -141,6 +148,74 @@ function Reset-DesktopCompilerProbes {
     Rename-Item -LiteralPath (Join-Path $buildRoot '.ninja_deps') -NewName ('.ninja_deps' + $suffix)
 }
 
+function Assert-DesktopLaunch {
+    $bin = Join-Path $buildRoot 'bin\CastleGuard'
+    $game = Get-Item -LiteralPath (Join-Path $bin 'CastleGuard.exe') -ErrorAction Stop
+    if (!$game.Length) { throw 'CastleGuard.exe is empty.' }
+    # The Windows debug build must see this checkout, including resource-only edits.
+    $links = @{ Content = "$projectRoot\Content"; axslc = "$buildRoot\runtime\axslc" }
+    foreach ($name in $links.Keys) {
+        $link = Get-Item -LiteralPath (Join-Path $bin $name) -Force
+        if ($link.LinkType -notin 'Junction', 'SymbolicLink' -or $link.Target -notcontains $links[$name] -or
+            ![IO.Directory]::Exists($links[$name])) {
+            throw "Unexpected runtime link: $($link.FullName). Expected $($links[$name])."
+        }
+    }
+    Write-Host "Launch verified: $($game.FullName) (linked $($game.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')))"
+}
+
+function Invoke-DesktopBuild {
+    $cacheFile = Join-Path $buildRoot 'CMakeCache.txt'
+    $configured = (Test-Path -LiteralPath (Join-Path $buildRoot 'build.ninja') -PathType Leaf) -and
+                  (Test-Path -LiteralPath $cacheFile -PathType Leaf)
+    $gameTarget = $GameOnly -or $Action -eq 'run'
+    $needsDebug = $false
+    if ($configured) {
+        $cache = Get-Content -LiteralPath $cacheFile -Encoding UTF8
+        $source = $projectRoot.Replace('\', '/')
+        if ($cache -notcontains "CMAKE_HOME_DIRECTORY:INTERNAL=$source" -or
+            $cache -notcontains 'CMAKE_GENERATOR:INTERNAL=Ninja') {
+            throw "CMake cache does not belong to $source with Ninja. Check $cacheFile."
+        }
+        $needsDebug = $Action -eq 'prepare' -and (
+            $cache -notcontains 'CMAKE_BUILD_TYPE:STRING=Debug' -or
+            $cache -notcontains 'CG_DEBUG_TOOLS:BOOL=ON' -or
+            $cache -notcontains 'CG_ATLAS_EXPERIMENT:BOOL=OFF')
+    }
+    $repair = $configured -and (Test-MissingHeaderDependencies)
+    if ($Action -eq 'prepare' -and $configured -and !$repair -and !$needsDebug) {
+        Write-Host "Windows Debug ready: $buildRoot. Ninja will evaluate all dependencies."
+        return
+    }
+
+    Initialize-DeveloperEnvironment
+    if ($repair) { Reset-DesktopCompilerProbes }
+    if ($Action -in @('all', 'configure') -or !$configured -or $repair -or $needsDebug) {
+        $options = @('-S', $projectRoot, '-B', $buildRoot, '-G', 'Ninja')
+        if (!$configured -or $Action -in @('all', 'configure')) {
+            $options += @('-DCMAKE_BUILD_TYPE=Debug', '-D_AX_TESTS=ON', '-DCG_DEBUG_TOOLS=ON')
+        }
+        if ($Action -eq 'prepare') {
+            $options += @('-DCMAKE_BUILD_TYPE=Debug', '-DCG_DEBUG_TOOLS=ON', '-DCG_ATLAS_EXPERIMENT=OFF')
+        }
+        Invoke-BuildCommand -Name 'configure' -Arguments $options
+    }
+    if ($Action -in @('all', 'build', 'run')) {
+        $targets = @('CastleGuard')
+        if (!$gameTarget) { $targets += 'CastleGuard_test' }
+        Invoke-BuildCommand -Name 'build' -Arguments (@('--build', $buildRoot, '--target') + $targets)
+        # Always ask the real build graph, including CMake regeneration and resource sync.
+        $steps = Select-String -LiteralPath (Join-Path $buildRoot 'build.stdout.log') -Pattern 'Building C(XX)? object|Linking C(XX)? executable|no work to do' -Encoding UTF8
+        $steps | Select-Object -Last 6 | ForEach-Object { Write-Host $_.Line }
+        if (!$steps) { Write-Host 'Ninja checked the build graph. No code needed recompilation.' }
+        if (Test-MissingHeaderDependencies) {
+            throw 'Ninja still recorded no MSVC header dependencies. Check /showIncludes in build.stdout.log.'
+        }
+    }
+}
+
+if ($Action -eq 'verify') { Assert-DesktopLaunch; return }
+
 if ($Action -ne 'test') {
     # CMake's compiler probe and Ninja must see the same /showIncludes bytes.
     # In VS Code, Windows PowerShell can start with different input/output code pages.
@@ -149,24 +224,7 @@ if ($Action -ne 'test') {
     try {
         [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-        $configured = Test-Path (Join-Path $buildRoot 'build.ninja') -PathType Leaf
-        $repair = $configured -and (Test-MissingHeaderDependencies)
-        if ($repair) { Reset-DesktopCompilerProbes }
-        if ($Action -in @('all', 'configure') -or !$configured -or $repair) {
-            $options = @('-S', $projectRoot, '-B', $buildRoot, '-G', 'Ninja')
-            if (!$configured -or $Action -in @('all', 'configure')) {
-                $options += @('-DCMAKE_BUILD_TYPE=Debug', '-D_AX_TESTS=ON', '-DCG_DEBUG_TOOLS=ON')
-            }
-            Invoke-BuildCommand -Name 'configure' -Arguments $options
-        }
-        if ($Action -in @('all', 'build', 'run')) {
-            $targets = @('CastleGuard')
-            if (!$GameOnly) { $targets += 'CastleGuard_test' }
-            Invoke-BuildCommand -Name 'build' -Arguments (@('--build', $buildRoot, '--target') + $targets)
-            if (Test-MissingHeaderDependencies) {
-                throw 'Ninja still recorded no MSVC header dependencies. Check /showIncludes in build.stdout.log.'
-            }
-        }
+        Invoke-DesktopBuild
     }
     finally {
         [Console]::InputEncoding = $inputEncoding
@@ -193,8 +251,6 @@ if ($Action -in @('all', 'test')) {
 
 if ($Action -eq 'run') {
     $gameExecutable = Join-Path $buildRoot 'bin\CastleGuard\CastleGuard.exe'
-    if (!(Test-Path $gameExecutable -PathType Leaf)) {
-        throw 'The game executable is missing after the build.'
-    }
+    Assert-DesktopLaunch
     Start-Process -FilePath $gameExecutable -WorkingDirectory (Join-Path $projectRoot 'Content')
 }

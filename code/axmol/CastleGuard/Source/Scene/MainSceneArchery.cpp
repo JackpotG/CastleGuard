@@ -21,7 +21,7 @@ void MainScene::aimAndFire()
     const auto stats = currentCombatStats();
     const auto volley = _archer.plan(_aim, _continuousFire.target(), stats);
     if (tuning.guide && tuning.arrowGravity == 0 && volley.speed > 0)
-        _archeryView.guide(volley);
+        _archeryView.guide(volley, _oathBow.captionBounds());
     else
         _archeryView.hideGuide();
     if (fireVolley(volley, stats))
@@ -34,9 +34,11 @@ void MainScene::aimAndFire()
 
 bool MainScene::fireVolley(const ArrowVolley& volley, const PlayerCombatStats& stats)
 {
-    if (!_archer.fire(volley, stats)) return false;
+    // 只在离弦时读取控制权。飞行中交接不能重涂这一轮已经发射的箭。
+    const bool divine = !_oath.automatic;
+    if (!_archer.fire(volley, stats, divine)) return false;
     // 手动和自动共用出箭事件。多重箭只响一次，后台补算不能重放离线期间的出箭声。
     if (_battleRoot->isVisible() && !_oathView.monitoring())
-        _oathBow.release(_archer.heading(), _archer.reloadDuration());
+        _oathBow.release(_archer.heading(), _archer.reloadDuration(), divine);
     return true;
 }

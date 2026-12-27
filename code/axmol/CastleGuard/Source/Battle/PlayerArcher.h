@@ -2,7 +2,7 @@
 
 #include "Battle/RunBuff.h"
 #include "Battle/ArrowAim.h"
-#include "UI/ArrowTrail.h"
+#include "UI/OathArrow.h"
 #include "UI/IconView.h"
 #include "axmol.h"
 
@@ -42,7 +42,10 @@ public:
     void refreshLoaded(const PlayerCombatStats& stats);
     void aimAt(const ax::Vec2& target);
     ArrowVolley plan(const ArrowAim& aim, const ax::Vec2& touch, const PlayerCombatStats& stats) const;
-    bool fire(const ArrowVolley& shot, const PlayerCombatStats& stats);
+    bool fire(const ArrowVolley& shot, const PlayerCombatStats& stats, bool divine);
+    void present(const bow_motion::Pose& pose);
+    BowPose reloadPose() const;
+    std::optional<float> departingNock() const;
     float heading() const { return (90.f - (_bow ? _bow->getRotation() : 0)) * .01745329252f; }
     float scale() const { return _bow ? _bow->getScaleX() : 1.f; }
     float reloadRemaining() const { return _fireCooldown; }
@@ -58,8 +61,7 @@ private:
     struct Arrow
     {
         ax::Node* node = nullptr;  // 原点在箭尖
-        ax::Sprite* sacred = nullptr;
-        ArrowTrail trail;
+        OathArrow visual;
         IconView* plain = nullptr;
         ax::Vec2 velocity;
         int damage = 1;
@@ -68,6 +70,7 @@ private:
         int loadedShotIndex = -1;
         bool loaded = false;
         bool active = false;
+        bool relicShot = false;
     };
 
     static ax::Node* createBow(float rotation, ax::Node*& visual, ax::Node*& arrowMount);
@@ -83,6 +86,8 @@ private:
     ax::Node* _arrowMount = nullptr;
     ax::Vec2 _position = ax::Vec2::ZERO;
     std::vector<Arrow> _arrows;
+    Arrow* _lastShot = nullptr;  // 指向固定池，齐射只取中间一支约束弦心。
+    float _poseTime = 0, _handoff = 1;
     float _fireCooldown = 0.0f;
     float _reloadDuration = 0.0f;
     static Tuning _tuning;

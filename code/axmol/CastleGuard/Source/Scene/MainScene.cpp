@@ -197,7 +197,7 @@ bool MainScene::init()
     _archeryView.init(_battleRoot);
     _tutorialView.init(this, _battleRoot);
     _battleSettings.init(this);
-    _oathBow.init(_worldRoot);
+    _oathBow.init(_worldRoot, _battleRoot);
     _oathView.init(this, [this](OathView::Input input) { handleOathInput(input); });
     // 技能栏同理：必须先于 buildBattlefield 创建（布局重排在重建战场时统一做）
     _skillHud.init(this, _battleRoot);
@@ -209,7 +209,7 @@ bool MainScene::init()
 
     /////////////////////////////
     // 4. 射箭系统 + 怪物系统：对象池都在 init 时一次性建好（第一天就上，别后补）
-    _archer.init(_projectiles);
+    _archer.init(_oathBow.createFlightLayer(_projectiles));
     _archer.setSacred(true);
     _archer.refreshLoaded(currentCombatStats());
     initMonsterPool();
@@ -528,12 +528,14 @@ void MainScene::onExit()
 void MainScene::onImGuiDraw()
 {
     if (_debugPanelHidden) return;
-    const ImVec2 viewport = ImGui::GetIO().DisplaySize;
+    const auto* mainViewport = ImGui::GetMainViewport();
+    const ImVec2 origin = mainViewport->WorkPos;
+    const ImVec2 viewport = mainViewport->WorkSize;
     const ImVec2 initialSize(std::min(460.0f, viewport.x - 32.0f),
                              std::min(350.0f, viewport.y - 32.0f));
-    ImGui::SetNextWindowPos(ImVec2(viewport.x - initialSize.x - 16.0f,
-                                   viewport.y - initialSize.y - 16.0f),
-                            ImGuiCond_FirstUseEver);
+    const ImVec2 expanded(origin.x + viewport.x - initialSize.x - 16.f,
+                          origin.y + viewport.y - initialSize.y - 16.f);
+    ImGui::SetNextWindowPos(expanded, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(initialSize, ImGuiCond_FirstUseEver);
     // 开发工具在正式界面下沿收起，避免默认盖住第三个玩法入口和弹窗按钮。
     const bool parkTools = (_developmentMenuPanel && _developmentMenuPanel->isVisible()) ||
@@ -541,20 +543,35 @@ void MainScene::onImGuiDraw()
         (_choicePanel && _choicePanel->isVisible()) || _battleSettings.isVisible() || _settlementView.isVisible() ||
         (_upgradePanel && _upgradePanel->isVisible()) || _oathView.opened() || isCampaignCityMenuOpen() ||
         (_mode->mode == GameMode::Campaign && _gameState == GameState::update);
+    // 多视口模式的原点可能是窗口的桌面位置。收起后停在两只钱包之间，避开弓和弦。
+    const ImVec2 parkedSize(std::min(initialSize.x, 144.f), initialSize.y);
+    const ImVec2 dock(origin.x + (viewport.x - parkedSize.x) / 2,
+                      origin.y + std::max(8.f, viewport.y - ImGui::GetFrameHeight() - 8.f));
     if (parkTools != _debugPanelParked)
     {
         ImGui::SetNextWindowCollapsed(parkTools, ImGuiCond_Always);
+        ImGui::SetNextWindowSize(parkTools ? parkedSize : initialSize, ImGuiCond_Always);
         const ImVec2 position = parkTools
-            ? ImVec2(viewport.x - initialSize.x - 16.0f, viewport.y - 28.0f)
-            : (_debugPanelSavedPos.isZero() ? ImVec2(viewport.x - initialSize.x - 16.f, viewport.y - initialSize.y - 16.f)
+            ? dock
+            : (_debugPanelSavedPos.isZero() ? expanded
                                              : ImVec2(_debugPanelSavedPos.x, _debugPanelSavedPos.y));
         ImGui::SetNextWindowPos(position, ImGuiCond_Always);
         _debugPanelParked = parkTools;
     }
     if (!ImGui::Begin("开发者工具"))
     {
+        if (parkTools && ImGui::IsWindowCollapsed())
+        {
+            ImGui::SetWindowSize(parkedSize);
+            ImGui::SetWindowPos(dock);
+        }
         ImGui::End();
         return;
+    }
+    if (parkTools && ImGui::GetWindowWidth() <= parkedSize.x + 1)
+    {
+        ImGui::SetWindowSize(initialSize);
+        ImGui::SetWindowPos(expanded);
     }
     if (!parkTools)
     {

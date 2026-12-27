@@ -1,139 +1,126 @@
 #include "UI/BowRelease.h"
-
-#include "Battle/BowPose.h"
-#include "UI/KingdomArt.h"
 #include "audio/AudioEngine.h"
 
-#include <algorithm>
-#include <cmath>
-
 using namespace ax;
+using namespace bow_motion;
 
 namespace
 {
-constexpr float PI = 3.14159265f;
 constexpr const char* DIVINE_SHOT = "audio/divine-shot.wav";
 constexpr const char* DIVINE_SALVO = "audio/divine-salvo.wav";
-
-float ramp(float t)
-{
-    t = std::clamp(t, 0.f, 1.f);
-    return t * t * (3 - 2 * t);
 }
 
-void intensity(Sprite* sprite, float amount)
-{
-    sprite->setVisible(amount > .005f);
-    if (sprite->isVisible()) sprite->setOpacity(static_cast<uint8_t>(std::min(1.f, amount) * 255));
-}
-}  // namespace
-
-void BowRelease::init(Node* pivot, Node* rotor)
+void BowRelease::init(Node* pivot, Node* front)
 {
     _wings = Node::create();
-    _wings->setCascadeOpacityEnabled(true);
-    rotor->addChild(_wings);
-    for (int side = 0; side < 2; ++side)
-    {
-        const float sign = side ? 1.f : -1.f;
+    pivot->addChild(_wings, 2);
+    for (auto& wing : _feathers)
         for (int rank = 0; rank < 3; ++rank)
-        {
-            auto* plume = KingdomArt::place(_wings, "pinion-" + std::to_string(rank), sign * 16, 0, 2 - rank);
-            plume->setScaleX(sign * plume->getScaleX());
-            _feathers[side][rank] = plume;
-        }
-        _charge[side] = KingdomArt::place(rotor, "shot-star", 0, 0, 3);
-        _charge[side]->setVisible(false);
-    }
+            wing[rank].init(_wings, "pinion-" + std::to_string(rank), 2 - rank);
     _burst = Node::create();
-    pivot->addChild(_burst, 4);
-    _wave = KingdomArt::place(_burst, "shot-arc");
-    _core = KingdomArt::place(_burst, "shot-core", 0, 0, 1);
-    for (int i = 0; i < static_cast<int>(_sparks.size()); ++i)
-        _sparks[i] = KingdomArt::place(_burst, i % 4 < 2 ? "shot-feather" : "shot-star", 0, 0, 2);
-    _burst->setVisible(false);
+    pivot->addChild(_burst, 5);
+    _foreground = Node::create();
+    front->addChild(_foreground);
+    _seal.init(_burst, "oath-seal-0");
+    _edge.init(_foreground, "oath-edge-2");
+    _shock.init(_burst, "oath-shock", 1);
+    _wave.init(_burst, "oath-wave", 2);
+    _light.init(_burst, "oath-glow-gold", 3);
+    _flash.init(_burst, "oath-flash", 4);
+    for (auto& spark : _sparks) spark.init(_burst, "oath-flicker-0", 2);
+    clear();
     AudioEngine::preload(DIVINE_SHOT);
     AudioEngine::preload(DIVINE_SALVO);
 }
 
-void BowRelease::launch(float heading, float interval, float time)
+void BowRelease::clear()
 {
-    _burst->setRotation(90.f - AX_RADIANS_TO_DEGREES(heading));
-    _burst->setVisible(true);
-    // 连射收敛亮度和声压。极端攻速下只限制叠音，不限制箭数。
-    _strength = .36f + .64f * ramp((interval - .06f) / .59f);
+    _seconds = 1;
+    _burst->setVisible(false);
+    _foreground->setVisible(false);
+}
+
+void BowRelease::launch(float heading, float interval, float time, bool divine)
+{
+    _seconds = 0;
+    _divine = divine;
+    _burst->setRotation(90.f - degrees * heading);
+    _foreground->setRotation(_burst->getRotation());
+    _strength = .36f + .64f * ease(.06f, .65f, interval);
     if (time >= _nextSound)
     {
-        // 快速连射只留下气浪的前半拍，避免长尾在多次齐射之间积累。
         AudioEngine::play2d(interval < .48f ? DIVINE_SALVO : DIVINE_SHOT, false, .25f + .53f * _strength);
         _nextSound = time + .105f;
     }
 }
 
-void BowRelease::update(const BowPose& pose, float pulse, float lift, float beat)
+void BowRelease::imprint()
 {
-    const float age = _burst->isVisible() ? std::min(1.f, pose.progress / .48f) : 1.f;
-    spread(age, pulse, lift, beat);
-    gather(pose, pulse);
-    if (age < 1.f) radiate(age);
-    else _burst->setVisible(false);
+    const int frame = _divine ? sealFrame(_seconds) : -1;
+    // 近侧的金线短暂掠过箭杆。前后两层严格共用帧号与同一个发射方向。
+    const bool edge = frame >= 2 && frame <= 6;
+    _foreground->setVisible(edge);
+    if (frame < 0) { _seal.hide(); return; }
+    constexpr float y = -(Bolt::reach + 925.f * sealAt);
+    _seal.frame("oath-seal-", frame);
+    _seal.show(0, y, 1, 1, 0, _strength);
+    if (edge)
+    {
+        _edge.frame("oath-edge-", frame);
+        _edge.show(0, y, 1, 1, 0, _strength);
+    }
 }
 
-void BowRelease::spread(float age, float pulse, float lift, float beat)
+void BowRelease::update(const Pose& v, float dt, float beat, float turn)
 {
-    _wings->setScale(.85f + .15f * lift, .74f + .26f * lift + .022f * pulse + .08f * beat);
-    _wings->setOpacity(static_cast<uint8_t>(255 * (.95f + .05f * lift)));
-    // 羽根先随弓臂向下吃力，羽尖错开时间向上掀开，最后回到各自的静止角度。
+    wings(v, beat, turn);
+    if (_seconds >= 1) return;
+    _seconds += dt;
+    if (_seconds > .40f) { clear(); return; }
+    _burst->setVisible(true);
+    imprint();
+    const float power = _strength * (_divine ? 1.f : .4f);
+    const float strike = power * impulse(_seconds, 0, .038f, .148f);
+    _flash.show(0, -v.height, 3.3f, .82f, 0, strike);
+    _light.show(0, -v.height, 2.4f, .9f, 0, .88f * strike);
+    const float u = saturate(_seconds / .28f);
+    const float spread = u * (2 - u);
+    const float x = (11 + 100 * spread) / 56;
+    const float y = (5 + 20 * spread) / 14;
+    _shock.show(0, -5 - 14 * spread + 11.3f * y, x, y, 0,
+                power * v.open * impulse(_seconds, .01f, .071f, .28f));
+    _wave.show(0, 0, .6f + .9f * spread, 1, 0, power * impulse(_seconds, 0, .033f, .19f));
+    const float spark = impulse(_seconds, .068f, .12f, .37f);
+    for (int i = 0; i < 2; ++i)
+    {
+        if (spark <= 0) { _sparks[i].hide(); continue; }
+        _sparks[i].frame("oath-flicker-", std::clamp(int((_seconds - .068f) / .042f), 0, 6));
+        _sparks[i].show(0, 0, i ? 1 : -1, 1, 0, power * v.open * spark);
+    }
+}
+
+void BowRelease::wings(const Pose& v, float beat, float turn)
+{
+    _wings->setRotation(turn * degrees);
+    // 从 pinion-0..2 的铰点量至羽尖，剔除外围的透明光晕。
+    constexpr float width[] = {116.f, 99.f, 96.5f};
+    constexpr float height[] = {81.f, 57.f, 33.f};
     for (int rank = 0; rank < 3; ++rank)
     {
-        const float t = std::clamp((age - .045f * rank) / .88f, 0.f, 1.f);
-        const float impulse = -8.f * ramp(t / .11f) + (21.f - rank * 3.f) * ramp((t - .11f) / .25f)
-                              - (13.f - rank * 3.f) * ramp((t - .36f) / .64f);
-        const float angle = impulse * (.58f + .42f * _strength);
-        _feathers[0][rank]->setRotation(angle);
-        _feathers[1][rank]->setRotation(-angle);
-    }
-}
-
-void BowRelease::radiate(float age)
-{
-    const float open = 1 - (1 - age) * (1 - age);
-    const float fade = 1 - ramp((age - .17f) / .83f);
-    _core->setScale(.47f + .18f * age);
-    // 连射首帧可能已经过了十几毫秒。低亮度的亮峰稍作停留，仍在搭箭前熄灭。
-    const float peak = .53f * (1.f - _strength);
-    intensity(_core, _strength * (1 - ramp((age - peak) / .46f)));
-    _wave->setScale(.16f + .42f * open, .18f + .36f * open);
-    _wave->setPositionY(9 + 47 * open);
-    intensity(_wave, _strength * fade);
-    for (size_t i = 0; i < _sparks.size(); ++i)
-    {
-        const float side = i % 2 ? 1.f : -1.f;
-        const int band = static_cast<int>(i / 2);
-        auto* spark = _sparks[i];
-        const float t = std::max(0.f, open - band * .04f);
-        const float x = 20 + (42 + band * 23) * t;
-        const float y = 3 + (165 - band * 26) * t - 49 * age * age;
-        spark->setPosition(side * x, y);
-        spark->setRotation(side * (15 + 13 * band + 98 * age));
-        spark->setScale((band % 2 ? .25f : .19f) * (1.f - .42f * age));
-        intensity(spark, _strength * fade * ramp(t / .14f));
-    }
-}
-
-void BowRelease::gather(const BowPose& pose, float pulse)
-{
-    // 两端的弦光随新箭向箭尾会合。满弦后只留一点呼吸光，不重复播放放箭。
-    const float glow = std::sin(PI * pose.draw);
-    const float t = 1 - pose.draw;
-    for (int side = 0; side < 2; ++side)
-    {
-        auto* light = _charge[side];
-        const float hold = side ? 0.f : (.32f + pulse * .10f) * pose.draw;
-        intensity(light, pose.arrow * (.96f * glow + hold));
-        if (!light->isVisible()) continue;
-        light->setPosition((side ? 1.f : -1.f) * BowPose::halfSpan * t,
-                           -(pose.nockDepth() * pose.draw + pose.tipDepth() * t));
-        light->setScale(.23f + .15f * glow);
+        const float spread = ease(.01f + rank * .08f, .78f + rank * .11f, v.lift);
+        const float age = v.age - (2 - rank) * .017f;
+        const float wave = impulse(age, 0, .084f, .265f) - .23f * impulse(age, .18f, .293f, .448f);
+        const float fan = wave * (.2f + .8f * v.open);
+        const float sx = .85f + .11f * spread + .028f * fan;
+        const float sy = .74f + .21f * spread + .019f * std::sin(v.time * tau / 3) - .078f * fan + .08f * beat;
+        const float y = -11 * v.lift - 8 * v.open - v.wings + 1.9f * fan;
+        for (int side = 0; side < 2; ++side)
+        {
+            const float s = side ? 1.f : -1.f;
+            const float angle = s * (.008f * spread - .014f * v.open * v.follow + (.162f + .048f * rank) * fan);
+            const float x = s * ((16 + 2 * v.open) * sx + 2 * fan);
+            const float fold = featherFit(turn, x, y, angle, s * sx * width[rank], sy * height[rank]);
+            _feathers[side][rank].show(x, y, s * sx * fold, sy * fold, angle);
+        }
     }
 }

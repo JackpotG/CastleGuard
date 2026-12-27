@@ -4,7 +4,8 @@ const {createCanvas, GlobalFonts} = require("@napi-rs/canvas");
 const sharp = require("sharp");
 const fs = require("node:fs");
 const path = require("node:path");
-const artwork = require("./artwork.cjs");
+const bowBuild = require("./prepare-bow.cjs");
+const bowOnly = process.argv.includes("--bow");
 
 const content = path.resolve(__dirname, "../../code/axmol/CastleGuard/Content");
 const output = path.join(content, "kingdom");
@@ -115,7 +116,12 @@ async function main(){
   if(!verify)fs.mkdirSync(output,{recursive:true});
   const groups=new Map();
   let district;
-  artwork((name,p)=> {
+  const index=path.join(output,"layers.json");
+  if (bowOnly) {
+    const previous = JSON.parse(fs.readFileSync(index, "utf8"));
+    for (const [key, layer] of Object.entries(previous))
+      if (!bowBuild.isBow(layer[0])) manifest[key] = layer;
+  } else require("./artwork.cjs")((name,p)=> {
     if(name==="backdrop"){
       record(p.key,{...p,w:p.canvas.width,h:p.canvas.height,x0:0,y0:0},0,0);
       pages.push([p.key,p.canvas]);
@@ -127,9 +133,9 @@ async function main(){
     require("./check-streets.cjs")(streets,layout.pieces);
     district=layout;
   });
+  groups.set("oath-bow", require("./bow-art.cjs")());
   for(const [group,plates] of groups)pack(group,plates);
   // 撤下场景入口只改变界面。保护资源库中的已有帧，尤其是仍可供其他界面复用的图标。
-  const index=path.join(output,"layers.json");
   if(fs.existsSync(index)){
     const previous=JSON.parse(fs.readFileSync(index,"utf8"));
     const omitted=Object.keys(previous).filter(key=>!Object.hasOwn(manifest,key));
@@ -142,6 +148,8 @@ async function main(){
     console.log(name,canvas.width+"×"+canvas.height,Math.ceil(bytes.length/1024)+" KiB");
   }
   emit("layers.json",Buffer.from(JSON.stringify(manifest,null,0).replaceAll('],"','],\n"')+"\n"));
+  bowBuild.record(verify);
+  if (bowOnly) return;
   for(const [key] of district.pieces){
     if(!Object.hasOwn(manifest,key))throw new Error("王城物件没有对应图层 " + key);
   }

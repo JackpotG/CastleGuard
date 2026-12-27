@@ -2,7 +2,6 @@
 
 #include "Battle/BattleFrames.h"
 #include "Battle/BowPose.h"
-#include "UI/KingdomArt.h"
 
 #include <algorithm>
 #include <array>
@@ -79,12 +78,13 @@ void PlayerArcher::park(Arrow& arrow)
     arrow.loaded = false;
     arrow.loadedShotIndex = -1;
     arrow.node->setScale(1.0f);
-    arrow.trail.hide();
+    arrow.visual.hide();
     arrow.node->setVisible(false);
 }
 
 void PlayerArcher::clear()
 {
+    _lastShot = nullptr;
     for (auto& arrow : _arrows)
         park(arrow);
 }
@@ -121,16 +121,13 @@ void PlayerArcher::setSacred(bool sacred)
     if (_sacred == sacred) return;
     _sacred = sacred;
     for (auto& arrow : _arrows)
-        if (arrow.active || arrow.loaded) decorate(arrow);
+        if (arrow.loaded) decorate(arrow);
 }
 
 void PlayerArcher::decorate(Arrow& arrow)
 {
-    if (_sacred && !arrow.sacred)
-    {
-        arrow.sacred = KingdomArt::place(arrow.node, "bolt", -BowPose::reach);
-        arrow.sacred->setRotation(90);  // 原稿朝上，弹道局部 +X 朝前
-    }
+    if (_sacred) arrow.visual.attach(arrow.node);
+    else arrow.visual.hide();
     if (!_sacred && !arrow.plain)
     {
         arrow.plain = IconView::create();
@@ -138,8 +135,31 @@ void PlayerArcher::decorate(Arrow& arrow)
         arrow.node->addChild(arrow.plain);
     }
     if (arrow.plain) arrow.plain->setVisible(!_sacred);
-    if (arrow.sacred) arrow.sacred->setVisible(_sacred);
-    if (!_sacred || !arrow.active) arrow.trail.hide();
+}
+
+void PlayerArcher::present(const bow_motion::Pose& pose)
+{
+    _poseTime = pose.time;
+    _handoff = pose.p;
+    if (!_sacred || !_arrowMount) return;
+    _arrowMount->setOpacity(static_cast<uint8_t>(255 * pose.load));
+    if (pose.load <= 0) return;
+    int count = 0;
+    for (const auto& arrow : _arrows) if (arrow.loaded) ++count;
+    for (auto& arrow : _arrows)
+        if (arrow.loaded) arrow.visual.nock(pose, count);
+}
+
+BowPose PlayerArcher::reloadPose() const
+{
+    const bool leaving = _lastShot && _lastShot->active && _lastShot->relicShot;
+    return BowPose::sample(_fireCooldown, _reloadDuration, leaving ? _lastShot->visual.flightAge() : 0.f);
+}
+
+std::optional<float> PlayerArcher::departingNock() const
+{
+    if (!_lastShot || !_lastShot->active || !_lastShot->relicShot) return std::nullopt;
+    return _lastShot->visual.departingNock();
 }
 
 void PlayerArcher::resetAim()
@@ -156,10 +176,8 @@ void PlayerArcher::advanceCooldown(float delta, bool bypassCooldown)
 void PlayerArcher::refreshLoaded(const PlayerCombatStats& stats)
 {
     if (!_arrowMount || (!_sacred && _fireCooldown > 0)) return;
-    const auto pose = BowPose::sample(_fireCooldown, _reloadDuration);
+    const auto pose = reloadPose();
     if (pose.arrow <= 0) return;
-    // Move only the nocked arrow. The shot plan retains its original muzzle and trajectory.
-    _arrowMount->setPositionY(_sacred ? BowPose::pullDistance * (1 - pose.draw) : 0.f);
     _arrowMount->setOpacity(static_cast<uint8_t>(255*pose.arrow));
 
     const int count = std::clamp(stats.multiShotCount, 1, MAX_MULTI_SHOT_COUNT);
@@ -194,6 +212,7 @@ void PlayerArcher::refreshLoaded(const PlayerCombatStats& stats)
     if (reservedCount != count)
         return;
 
+    const auto drawing = bow_motion::Pose::sample(_poseTime, _handoff, pose);
     const float bowScale = _bow ? _bow->getScaleX() : 1.0f;
     for (int shot = 0; shot < count; ++shot)
     {
@@ -203,6 +222,7 @@ void PlayerArcher::refreshLoaded(const PlayerCombatStats& stats)
         arrow.active = false;
         arrow.loaded = true;
         decorate(arrow);
+        if (_sacred) arrow.visual.nock(drawing, count);
         arrow.loadedShotIndex = shot;
         arrow.node->setPosition(ArrowAim::loadedPosition(shot, count));
         arrow.node->setRotation(-90.0f - offset * RAD2DEG);
@@ -240,7 +260,7 @@ ArrowVolley PlayerArcher::plan(const ArrowAim& aim, const Vec2& touch, const Pla
                     straight && _tuning.assist, straight && _tuning.guide);
 }
 
-bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats)
+bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats, bool divine)
 {
     const int count = plan.count;
     if (count == 0 || !_bow) return false;
@@ -259,6 +279,8 @@ bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats)
             return false;
         }
 
+    _lastShot = volley[count / 2];
+    const auto release = bow_motion::Pose::sample(_poseTime, _handoff, {});
     for (int shot = 0; shot < count; ++shot)
     {
         Arrow& arrow = *volley[shot];
@@ -267,6 +289,7 @@ bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats)
         arrow.node->setPosition(path.origin);
         const bool critical = static_cast<float>(rand()) / static_cast<float>(RAND_MAX) < stats.criticalChance;
         arrow.active = true;
+        arrow.relicShot = _sacred;
         arrow.loaded = false;
         decorate(arrow);
         arrow.loadedShotIndex = -1;
@@ -277,8 +300,12 @@ bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats)
         arrow.poisonDuration = stats.poisonDuration;
         arrow.velocity = path.direction * plan.speed;
         arrow.node->setRotation(-atan2f(path.direction.y, path.direction.x) * RAD2DEG);
-        arrow.node->setScale((_sacred ? scale() : ARROW_VISUAL_SCALE) * (critical ? 1.22f : 1.f));
-        if (_sacred) arrow.trail.launch(arrow.node, count, stats.fireInterval);
+        arrow.node->setScale(_sacred ? scale() : ARROW_VISUAL_SCALE * (critical ? 1.22f : 1.f));
+        if (_sacred)
+        {
+            arrow.visual.nock(release, count);
+            arrow.visual.launch(divine, count, stats.fireInterval, critical);
+        }
         arrow.node->setVisible(true);
     }
     animateFire();
@@ -301,7 +328,7 @@ void PlayerArcher::updateProjectiles(float delta, const Rect& bounds,
         const Vec2 previous = arrow.node->getPosition();
         const Vec2 pos = previous + arrow.velocity * delta;
         arrow.node->setPosition(pos);
-        arrow.trail.travel(pos - previous);
+        if (arrow.relicShot) arrow.visual.travel(delta, (pos - previous).length() / std::max(.01f, arrow.node->getScaleX()));
         const bool outside = pos.x < bounds.getMinX() - OUT_OF_BOUNDS_MARGIN ||
                              pos.x > bounds.getMaxX() + OUT_OF_BOUNDS_MARGIN ||
                              pos.y < bounds.getMinY() - OUT_OF_BOUNDS_MARGIN ||
@@ -309,7 +336,7 @@ void PlayerArcher::updateProjectiles(float delta, const Rect& bounds,
         if (hitTest({previous, pos, arrow.damage, arrow.knockbackDistance, arrow.poisonSlow, arrow.poisonDuration}) || outside)
         {
             arrow.active = false;
-            arrow.trail.hide();
+            arrow.visual.hide();
             arrow.node->setVisible(false);
         }
     }

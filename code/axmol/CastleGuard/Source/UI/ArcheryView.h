@@ -11,7 +11,7 @@ class ArcheryView
 public:
     void init(ax::Node* field);
     void layout(const ax::Rect& bounds);
-    void guide(const ArrowVolley& volley);
+    void guide(const ArrowVolley& volley, const ax::Rect& reserved);
     void hideGuide();
     void guardImpact(MonsterGuard::Impact hit, ax::Vec2 center, float radius);
     void impact(MonsterInstanceId id, ax::Vec2 contact, ax::Vec2 travel, float radius, bool killed);

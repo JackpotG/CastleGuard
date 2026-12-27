@@ -1,4 +1,7 @@
 {
     "cmake.sourceDirectory": "${workspaceFolder}/code/axmol/CastleGuard",
-    "cmake.configureOnOpen": false
+    "cmake.configureOnOpen": false,
+    "task.saveBeforeRun": "always",
+    "debug.saveBeforeStart": "allEditorsInActiveGroup",
+    "debug.onTaskErrors": "abort"
 }

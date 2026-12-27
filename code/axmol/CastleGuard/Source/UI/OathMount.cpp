@@ -11,6 +11,7 @@ void OathMount::init(Node* parent)
     _hatch = KingdomArt::place(parent, "hatch-0");
     _linkage = Node::create();
     parent->addChild(_linkage, 1);
+    _linkage->setCascadeOpacityEnabled(true);
     _gear = KingdomArt::place(_linkage, "cog", 0, -33.9f, 1);
     _gear->setScale(.32f);
     for (auto& link : _links)
@@ -29,7 +30,8 @@ void OathMount::pose(float deployment, int tier, float turn, float spin)
         _frame = index;
         KingdomArt::frame(_hatch, "hatch-" + std::to_string(index));
     }
-    _linkage->setVisible(index >= 20);
+    _linkage->setVisible(deployment >= .67f);
+    _linkage->setOpacity(static_cast<uint8_t>(255 * std::clamp((deployment - .67f) / .09f, 0.f, 1.f)));
     if (!_linkage->isVisible()) return;
     const float t = std::clamp((deployment - .73f) / .24f, 0.f, 1.f);
     const float lock = t * t * (3 - 2 * t);
