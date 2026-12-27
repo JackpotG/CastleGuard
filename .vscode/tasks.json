@@ -9,7 +9,8 @@
                 "-NoProfile",
                 "-ExecutionPolicy", "Bypass",
                 "-File", "${workspaceFolder}/tools/build-windows.ps1",
-                "-Action", "build"
+                "-Action", "build",
+                "-GameOnly"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"

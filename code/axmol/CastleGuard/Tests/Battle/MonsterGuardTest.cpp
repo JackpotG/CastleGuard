@@ -4,6 +4,7 @@
 #include "Battle/MonsterGuard.h"
 #include "doctest/doctest.h"
 
+#include <ostream>
 #include <set>
 #include <string_view>
 

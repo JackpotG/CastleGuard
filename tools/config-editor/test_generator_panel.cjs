@@ -5,7 +5,8 @@ const path = require("node:path");
 const GeneratorPanel = require("./generator-panel.js");
 
 // The real description from the server, so the form is tested against the numbers the game side enforces.
-const info = JSON.parse(execFileSync("python3", ["-c",
+const python = process.env.CG_PYTHON || (process.platform === "win32" ? "python" : "python3");
+const info = JSON.parse(execFileSync(python, ["-c",
   "import json; from campaign_generator import describe; print(json.dumps(describe()))"],
   {cwd: __dirname, encoding: "utf8"}));
 

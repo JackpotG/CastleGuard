@@ -1,5 +1,6 @@
 #include "UI/CityBowOrder.h"
 #include "UI/CityStories.h"
+#include <ostream>
 #include <set>
 #include <string_view>
 #include "doctest/doctest.h"

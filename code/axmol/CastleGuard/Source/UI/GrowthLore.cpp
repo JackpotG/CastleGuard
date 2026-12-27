@@ -23,7 +23,9 @@ GrowthLore::GrowthLore(const std::string& workshopJson, const std::string& tower
     };
     const auto readTable = [&](const rapidjson::Document& doc, const char* name, const std::string& prefix) {
         if (!doc.IsObject() || !doc.HasMember(name) || !doc[name].IsObject()) return;
-        for (const auto& item : doc[name].GetObject()) remember(prefix + item.name.GetString(), item.value);
+        const auto& table = doc[name];
+        for (auto item = table.MemberBegin(); item != table.MemberEnd(); ++item)
+            remember(prefix + item->name.GetString(), item->value);
     };
     rapidjson::Document workshop, tower;
     workshop.Parse(workshopJson.c_str());

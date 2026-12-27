@@ -6,7 +6,8 @@ const path = require("node:path");
 const ModifierEditor = require("./modifier-editor.js");
 
 // The real description and the real file, so the form is tested against the numbers the game enforces.
-const info = JSON.parse(execFileSync("python3", ["-c",
+const python = process.env.CG_PYTHON || (process.platform === "win32" ? "python" : "python3");
+const info = JSON.parse(execFileSync(python, ["-c",
   "import json; from modifier_schema import describe; print(json.dumps(describe()))"],
   {cwd: __dirname, encoding: "utf8"}));
 const production = JSON.parse(fs.readFileSync(

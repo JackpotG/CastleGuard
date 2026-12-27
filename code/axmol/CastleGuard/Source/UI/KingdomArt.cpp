@@ -29,17 +29,17 @@ Index loadIndex()
         AXLOGE("[OathTower][Art] cannot load kingdom/layers.json");
         return layers;
     }
-    for (const auto& item : doc.GetObject())
+    for (auto item = doc.MemberBegin(); item != doc.MemberEnd(); ++item)
     {
-        const auto& a = item.value;
+        const auto& a = item->value;
         if (!a.IsArray() || a.Size() != 8 || !a[0].IsString()) continue;
         bool valid = true;
         for (unsigned i = 1; i < 8; ++i) valid = valid && a[i].IsNumber();
         if (!valid || a[3].GetFloat() <= 0 || a[4].GetFloat() <= 0 || a[7].GetFloat() <= 0) continue;
         const Rect rect(a[1].GetFloat(), a[2].GetFloat(), a[3].GetFloat(), a[4].GetFloat());
         const Vec2 pivot(a[5].GetFloat() / rect.size.width, 1 - a[6].GetFloat() / rect.size.height);
-        layers.emplace(item.name.GetString(), Layer{std::string("kingdom/") + a[0].GetString() + ".png",
-                                                    rect, pivot, 1.f / a[7].GetFloat()});
+        layers.emplace(item->name.GetString(), Layer{std::string("kingdom/") + a[0].GetString() + ".png",
+                                                     rect, pivot, 1.f / a[7].GetFloat()});
     }
     AXLOGI("[OathTower][Art] loaded {} layers", layers.size());
     return layers;
