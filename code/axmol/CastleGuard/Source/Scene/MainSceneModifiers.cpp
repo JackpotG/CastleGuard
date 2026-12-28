@@ -45,6 +45,8 @@ void MainScene::applyLevelModifiers()
         briefing.ruleName = _modifiers.text(_rule).name;
         briefing.ruleSummary = _modifiers.text(_rule).summary;
     }
+    if (GameData::getInstance().attendanceAt(int(_levelIndex) + 1) != Attendance::Free)
+        briefing.chapterName += "  ·  神明亲征";
     _briefing.show(briefing);
     _briefingHold = LevelBriefingView::BANNER_SECONDS;
     AXLOGI("[Campaign][Briefing] level briefing: stage={}, id={}, rule={}, arrowSpeedScale={}, manaRegenScale={}",

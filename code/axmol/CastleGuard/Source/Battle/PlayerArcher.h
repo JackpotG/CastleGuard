@@ -36,7 +36,7 @@ public:
     void removeBow();
     void clear();
     void resetCooldown();
-    void resetAim();
+    void settleAim(float dt);
     void setSacred(bool sacred);
     void advanceCooldown(float delta, bool bypassCooldown);
     void refreshLoaded(const PlayerCombatStats& stats);
@@ -46,7 +46,8 @@ public:
     void present(const bow_motion::Pose& pose);
     BowPose reloadPose() const;
     std::optional<float> departingNock() const;
-    float heading() const { return (90.f - (_bow ? _bow->getRotation() : 0)) * .01745329252f; }
+    float rotation() const { return _bow ? _bow->getRotation() : 0.f; }
+    float heading() const { return (90.f - rotation()) * .01745329252f; }
     float scale() const { return _bow ? _bow->getScaleX() : 1.f; }
     float reloadRemaining() const { return _fireCooldown; }
     float reloadDuration() const { return _reloadDuration; }

@@ -376,7 +376,7 @@ def insert_position(data, chapter_id):
 
 
 def replaceable(level):
-    return not level.get("locked", False) and "generated" in level
+    return not level.get("locked", False) and "presence" not in level and "generated" in level
 
 
 def generate_chapter(data, chapter_id, monsters, generator=None):

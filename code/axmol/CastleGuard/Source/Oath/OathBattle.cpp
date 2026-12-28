@@ -132,8 +132,18 @@ void Battle::coordinate(float delta, const Machine& m, MonsterInstanceId target)
     commandDelay = 1.f / (1.f + .25f * m.power(Command));
 }
 
+void Battle::begin(Attendance reason, const Progress& progress, bool continueControl, float heading)
+{
+    // 重试和直接进入下一普通关沿用上场操弓者。强制亲征不覆盖钟楼的普通关指令。
+    const bool mounted = continueControl && canDelegate() ? automatic : progress.orders.autoBow;
+    *this = {};
+    require(reason);
+    if (progress.machine.tier && (mounted || progress.trip.active())) engage(heading);
+}
+
 void Battle::engage(float heading)
 {
+    if (!canDelegate()) return;
     drive.engage(heading);
     automatic = result.delegated = true;
 }

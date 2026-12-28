@@ -34,12 +34,12 @@
 <main>
   <header><h1>守誓钟楼 · 圣弓交接</h1><button type="button" id="camera">看整面城墙</button></header>
   <figure>
-    <canvas width="840" height="488" role="button" tabindex="0" aria-label="接管圣弓并试射。神明接手时金色阵纹点亮，蓝晶绕弓悬浮。圣箭离弦时绽开一次金印，星芒随箭尖破风。"></canvas>
+    <canvas width="840" height="488" role="button" tabindex="0" aria-label="降临守城并试射。神明降临时金色阵纹点亮，蓝晶绕弓悬浮。圣箭离弦时绽开一次金印，星芒随箭尖破风。"></canvas>
     <figcaption class="sr" id="phase" role="status" aria-live="polite">载入中</figcaption>
   </figure>
   <section aria-label="动作控制">
     <button id="auto">自动机接防</button>
-    <button id="god">神明接管</button>
+    <button id="god">神明降临</button>
     <button id="shoot">试射</button>
     <button id="play">循环演示</button>
   </section>
@@ -48,7 +48,7 @@
     <button id="track" type="button" aria-pressed="false">追踪飞箭</button>
     <button id="speed" type="button" aria-pressed="false">0.25× 慢放</button>
   </div>
-  <p>轻触战场即可接管并试射。开启追踪和慢放，再试射，可以看清离弦时的金印与贴着箭镞散开的气流。</p>
+  <p>轻触战场可降临守城并试射。开启慢放，观察神弓怎样先向前顶住，随后整弓后坐。两侧蓝晶、金臂和飞羽一起转动，松弦时整体回弹。手动试射可听弦响，循环演示静音。</p>
   <small>王城美术 · 与游戏共用圣弓画稿</small>
 </main>
 <script src="../../../../tools/kingdom-art/oath-paint.js"></script>
@@ -97,6 +97,7 @@ const atlas = {
   "hatch-18": ["relic",1474,798,237,63,118.5,-17,1.5],
   "hatch-19": ["relic",1719,798,237,63,118.5,-17,1.5],
   "hatch-20": ["relic",4,869,237,63,118.5,-17,1.5],
+  "oath-tip": ["oath-bow",1212,4,66,129,26.4,97,1.8],
   "pinion-0": ["light",468,4,264,236,30,191,2],
   "pinion-1": ["light",1449,4,244,191,12,143,2],
   "pinion-2": ["light",4,352,156,87,-38,66,2],
@@ -106,7 +107,7 @@ const $ = selector => document.querySelector(selector);
 const ctx = $('canvas').getContext('2d', {alpha:false});
 const {
   tau,sides,clamp,ease,group,path,line,gradient,light,star,paintGlow,glint,impulse,
-  innerLimb,outerLimb,bowHeart,haloHeart,haloBehind,jointLight,tipGleam,sacredTip,luminousString,
+  innerLimb,outerLimb,bowHeart,haloHeart,haloBehind,jointLight,tipGleam,luminousString,
   paintBolt,nockedBolt,radiance,crown,altar,arrowWake,arrowSpeed,sealAt,sealLife,windStrokes,sunSeal,relicLight,
   dialSector,constellation,splinter,burst,sparks
 }=oathBowPaint(ctx,sprite);
@@ -138,6 +139,10 @@ function shotMotion(age){
   const vibration=impulse(age,.074,.131,.187)-.46*impulse(age,.142,.19,.25);
   return {strike,kick,flex,vibration};
 }
+// 神明执弓的受力以弓心为支点。预顶、拉满、松弦回震沿瞄准轴移动整弓。
+function drawForce(d){
+  return d<0 ? .48*d : d+.58*d*(1-d);
+}
 function suspension(t,lift,open,age){
   const phase=(t-1.62)*tau/2;
   const rise=Math.cos(phase);
@@ -145,24 +150,28 @@ function suspension(t,lift,open,age){
   const settle=Math.sin(Math.PI*ease(.12,.97,open))**2;
   const shot=shotMotion(age);
   const recoil=shot.kick;
-  const height=lift*(9+2.32*rise)+settle*1.2-5.1*open*recoil;
-  return {height,rise,follow,settle,recoil,shot,
-    lag:open*(2.25*rise-2.8*follow),
+  const rigid=ease(0,1,open);
+  const load=drawForce(drawPose(age).draw);
+  const seated=lift*(9+2.32*rise)+settle*1.2-2.1*open*recoil;
+  const brace=2.2*impulse(age,.15,.262,.39)-1.25*impulse(age,.47,.61,.752);
+  const returnKick=1.55*impulse(age,.018,.062,.12)-1.7*impulse(age,.082,.142,.216);
+  const floating=15+1.15*rise-11*load+brace+returnKick;
+  const height=seated+rigid*(floating-seated);
+  return {height,rise,follow,settle,recoil,shot,rigid,
+    lag:2.25*rise-2.8*follow,
     wings:open*(3.3*Math.cos(phase-1.25)+.55*settle),
-    // 满弦时只让箭尾随圣弓悬浮，交接不挪动分镜里的发射点。
-    arrowScale:1+.07*lift,
-    projection:1+.07*lift-height/(.688*95)};
+    arrowScale:1+.07*lift,age};
 }
 
-// 弓座到墙沿有 74 个设计单位。只加长直杆，装填时略向前送，箭尾仍取弦心。
+// 箭镞到弦槽全程固定为 104 个设计单位，整箭沿瞄准轴平移。
 const wallDepth=74;
-const fullReach=wallDepth-22;
 function arrowPose(draw,lift,motion){
-  const tip=-fullReach-4*(1-clamp(draw));  // 最前方仍有 18 个单位，放箭后才越过墙沿。
-  const depth=motion.projection+.06*lift*(1-ease(0,1,draw));
-  const pull=(16+4.1*lift)*clamp(draw);
-  const nock=(-66+25*draw)*.688+.688*95*depth+pull+(3.2+1.6*lift)*motion.shot.vibration;
-  return {tip,nock,scale:motion.arrowScale};
+  const hover=2*lift*(1-motion.rise)*ease(0,1,draw);
+  const vibration=3.2*motion.shot.vibration*(1-ease(.135,.18,motion.age));
+  const seated=13*draw+hover+vibration;
+  const floating=18.75*drawForce(draw)+1.15*(1-motion.rise)*ease(0,1,draw);
+  const nock=43+seated+motion.rigid*(floating-seated);
+  return {tip:nock-104,nock,scale:motion.arrowScale};
 }
 function handoffPose(p){
   const lift=ease(.14,.77,p);
@@ -175,59 +184,85 @@ function readyArrow(t,p){
   return arrowPose(1,lift,suspension(t,lift,open,1));
 }
 function movingArrow(origin,age){
-  const distance=age*arrowSpeed;
-  return {tip:origin.tip-distance,nock:origin.nock-distance,scale:origin.scale};
+  // 对齐游戏 Bolt::offset，箭尖出墙前收回长箭的显示偏移。
+  const reach=(66-25)*.64*1.075, distance=age*arrowSpeed;
+  const travel=distance+(origin.tip+reach)*clamp(distance/(wallDepth-reach));
+  return {tip:origin.tip-travel,nock:origin.nock-travel,scale:origin.scale};
 }
 
 // 每半根弦的长度由当前弓形决定。箭尾拉得越远，弦钉越往内收。
-// 弓心和榫口独立定位，让外弓臂承担主要的弯曲。
+// 机架保留原有分段弯曲，悬弓展开后锁定各部件的相对位置。
+function limbBend(draw,age){
+  return Math.max(draw,.44*draw)+.075*impulse(age,.104,.143,.201);
+}
 function bowRig(draw,lift,open,motion,age=1,departing=null){
-  const {height,lag,follow,settle,shot}=motion;
+  const {lag,follow,settle,shot}=motion;
   const size=1+.11*lift;
-  const tension=ease(0,1,draw);
-  const sx=.9536*size*(1-.055*tension), sy=.688*size;
-  const tip=16+7.8*draw-2.8*open*shot.flex+.91*shot.vibration;
-  const gap=open*(14.85+1.06*follow-.8*(1-draw)+.7*settle+1.8*shot.flex);
-  const drift=open*(-5.2+lag+1.5*(1-draw)-2.5*shot.flex);
-  const tilt=open*(-.188-.028*follow+.052*(1-draw)-.024*settle-.041*shot.flex);
+  const sx=.9536*size, sy=.688*size;
+  const bend=limbBend(draw,age);
+  const mix=(a,b)=>a+motion.rigid*(b-a);
+  const shoulder=mix(.08*(bend-.42),0);
+  const hingeX=37*Math.cos(shoulder),hingeY=37*Math.sin(shoulder);
+  const tip=mix(13.75+10.25*bend,18);
+  const tension=ease(16,23.8,tip);
+  const gap=mix(open*(14.85+1.06*follow-.8*(1-bend)+.7*settle+1.8*shot.flex),15);
+  const drift=mix(open*(-5.2+lag-1.2*shot.flex),1.646);
+  const tilt=mix(.065*(bend-.36)-open*(.188+.028*follow+.024*settle),-.18);
   const arrow=arrowPose(draw,lift,motion);
-  // 最初几帧由弦心推动箭尾；脱离后弦不能追过箭尾。
-  if(departing && age<.078){
-    arrow.nock=departing.nock+Math.max(0,arrow.nock-departing.nock)*ease(.019,.054,age);
+  // 弦心与弓心一起随箭尾回弹，快箭越过空弦极限后不再牵动弓臂。
+  let height=motion.height;
+  if(departing && age<.14){
+    const contact=Math.max(36.5,departing.nock);
+    const free=contact>arrow.nock ? ease(.078,.14,age) : ease(.019,.054,age);
+    const correction=(contact-arrow.nock)*(1-free);
+    arrow.nock+=correction;
+    height-=motion.rigid*(11/18.75)*correction;
   }
   const tail=(arrow.nock+height)/sy;
-  const tipY=drift+39*Math.sin(tilt)+tip*Math.cos(tilt);
-  const halfChord=.9536*size*(76+21.1*open);
-  const pull=(tail-tipY)*sy;
-  const tipX=Math.sqrt(halfChord**2-pull**2)/sx;
-  const lever=(tipX-37-gap)/(39*Math.cos(tilt)-tip*Math.sin(tilt));
-  return {sx,sy,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,halfChord,pull,tension};
+  const x=39*Math.cos(tilt)-tip*Math.sin(tilt);
+  const y=hingeY+drift+39*Math.sin(tilt)+tip*Math.cos(tilt);
+  const halfChord=sx*(76+21.1*open);
+  const pull=(tail-y)*sy;
+  const lever=mix((Math.sqrt(Math.max(0,halfChord**2-pull**2))/sx-hingeX-gap)/x,.82224);
+  const armX=(hingeX+gap+x*lever)*sx,armY=y*sy;
+  const span=tail*sy;
+  const arm2=armX**2+armY**2;
+  const depth=(arm2+span**2-halfChord**2)/(2*span);
+  const width=Math.sqrt(Math.max(0,arm2-depth**2));
+  const swing=Math.atan2(depth,width)-Math.atan2(armY,armX);
+  const tipX=width/sx,tipY=depth/sy;
+  return {sx,sy,shoulder,hingeX,hingeY,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,halfChord,pull,tension,swing,height};
 }
 
-function bow(t,lift,open,flare,age,motion=suspension(t,lift,open,age),departing=null){
+function bow(t,lift,open,flare,age,motion,rig){
   const {draw,load}=drawPose(age);
-  const {height}=motion;
-  const {sx,sy,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,tension}=bowRig(draw,lift,open,motion,age,departing);
+  const {height,sx,sy,shoulder,hingeX,hingeY,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,tension,swing}=rig;
   const joint=jointLight(t,gap,drift,open,age,draw);
-  // 收弦经过星芒下侧时，为弦留出间距。
-  const available=tail+(tipY-tail)*joint.x/tipX-joint.y;
+  joint.spread-=.17*joint.shot*motion.rigid;
+  const show=ease(.08,.92,open),loose=1-motion.rigid;
+  const beat=.5+.5*Math.cos((t-1.88)*Math.PI);
+  const spark=Math.sin(Math.PI*clamp((age-.12)/.26));
+  const blade=.4+show*(.569+loose*(.06*beat+.08*spark-.03));
+  const jx=(hingeX-37+joint.x)*sx,jy=(hingeY+joint.y)*sy;
+  const cx=(jx*Math.cos(swing)-jy*Math.sin(swing))/sx;
+  const cy=(jx*Math.sin(swing)+jy*Math.cos(swing))/sy;
+  const available=tail+(tipY-tail)*cx/tipX-cy;
   joint.pendant=Math.min(joint.pendant,clamp((available-5.5)/(14.3*joint.spread*1.49/1.075)));
-  group(0,-height,sx,sy,0,1,()=>{
-    luminousString(t,tipX,tipY,tail,open,draw,load,age);
-    for(const s of sides) group(0,0,s,1,0,1,()=>{
-      if(open>0) haloBehind(joint);
-      group(37+gap,drift,lever,1,0,1,()=>{
-        ctx.rotate(tilt);
-        ctx.translate(-37,0);
-        outerLimb(tip,open,tension);
-        tipGleam(tip,joint);
-        sacredTip(t,tip,open,age,motion,lever);
-      });
-      innerLimb(open);
-      if(open>0) haloHeart(joint);
+  group(0,-height,sx,sy,0,1,()=>luminousString(t,tipX,tipY,tail,open,draw,load,age));
+  for(const s of sides) group(0,-height,s*sx,sy,s*swing,1,()=>{
+    if(open>0) group(hingeX-37,hingeY,1,1,0,1,()=>haloBehind(joint));
+    group(hingeX+gap,hingeY+drift,lever,1,0,1,()=>{
+      ctx.rotate(tilt);
+      ctx.translate(-37,0);
+      outerLimb(tip,open,tension);
+      tipGleam(tip,joint);
+      sprite('oath-tip',76,tip,1/lever,blade,.31*motion.rigid-.038*motion.follow*loose,show);
+      star(76,tip,8,show*spark);
     });
-    bowHeart(lift,flare);
+    group(0,0,1,1,shoulder,1,()=>innerLimb(open));
+    if(open>0) group(hingeX-37,hingeY,1,1,0,1,()=>haloHeart(joint));
   });
+  group(0,-height,sx,sy,0,1,()=>bowHeart(lift,flare));
   nockedBolt(arrow,t,age,load,lift);
 }
 
@@ -249,20 +284,24 @@ function mechanism(p,t){
   });
 }
 
-function wings(t,lift,open,age,motion){
+function wings(t,lift,open,age,motion,rig){
+  const mix=(a,b)=>a+motion.rigid*(b-a);
   const breath=Math.sin(t*tau/3);
+  const bend=limbBend(drawPose(age).draw,age);
   for(let i=2;i>=0;i--){
+    const lag=2-i;
     const spread=ease(.01+i*.08,.78+i*.11,lift);
-    const k=age-(2-i)*.017;
-    const spreadShot=impulse(k,0,.084,.265)-.23*impulse(k,.18,.293,.448);
-    const fan=spreadShot*(.2+.8*open);
-    const x=.85+.11*spread+.028*fan;
-    const y=.74+.21*spread+.019*breath-.078*fan;
-    const baseY=-11*lift-8*open-motion.wings;
-    for(const s of sides){
-      const angle=s*(.008*spread-.014*open*motion.follow+(.162+.048*i)*fan);
-      sprite('pinion-'+i,s*((16+2*open)*x+2*fan),baseY+1.9*fan,s*x,y,angle);
-    }
+    const loadBend=bend-.15*lag*clamp(bend)*(1-clamp(bend));
+    const flex=1+(loadBend-1)*ease(0,.053+.014*lag,age)-.52;
+    const base=.85+.11*spread;
+    const sx=mix(base*(1-.135*flex),.937);
+    const sy=mix((.74+.21*spread+.019*breath)*(1-.11*flex),.904);
+    const x=mix((16+2*open)*base,17.3);
+    const y=mix(-11*lift-8*open-motion.wings+1.9*flex+motion.height,-10);
+    const angle=mix(.008*spread-.014*open*motion.follow+(.114+.038*i)*flex,-.027);
+    for(const s of sides) group(0,-motion.height,s,1,s*rig.swing,1,()=>{
+      sprite('pinion-'+i,x,y,sx,sy,angle);
+    });
   }
 }
 function motes(t,lift,flare){
@@ -274,7 +313,7 @@ function motes(t,lift,flare){
   }
 }
 
-function release(age,motion,arrow,sacred,camera){
+function release(age,motion,arrow,sacred,camera,caption){
   const {strike}=motion.shot;
   const flash=strike*(sacred?1:.4);
   arrowWake(age,sacred);
@@ -286,7 +325,7 @@ function release(age,motion,arrow,sacred,camera){
     light(0,0,72,3.5,'#ffd14b',.8);
     glint(0,0,56,22,1);
   });
-  flyingBolt(arrow,sacred,age,camera);
+  flyingBolt(arrow,sacred,age,camera,caption);
 }
 // 镜头在离弦后才开始跟随，箭飞出画面再回到弓座。弦和箭共用世界坐标。
 function flightCamera(age){
@@ -325,7 +364,7 @@ function scene(t,lift,flare,{pan,zoom}){
 
 // 字样沿用双形态对照稿。控制权一交接就换字，金线随后舒展，弓的动画可独立反向。
 const narrowScreen=matchMedia('(max-width: 410px)');
-const ownerLabel = divine => divine ? '神明接管' : '自动机接防';
+const ownerLabel = divine => divine ? '神明降临' : '自动机接防';
 // 独立处理飞行箭的显示。箭经过字面时仅在字高范围内淡出，两端位置仍沿用原射路。
 function modeLayout(large){
   const scale=large ? 30/29 : (narrowScreen.matches ? 18/29 : 1/1.8);
@@ -349,11 +388,18 @@ function featherWind(pen,arrow,sacred,age){
   if(sacred) paintGlow(pen,0,arrow.nock-12,16*arrow.scale,18,'#45faff',.9*power);
 }
 function paintFlight(pen,arrow,sacred,age){
+  // 金印留在离城垛 8.5 个单位处，独立于拉距和箭尖补偿。
+  const seal=front=>{
+    pen.save();
+    pen.translate(0,-wallDepth-8.5-(age-sealAt)*arrowSpeed);
+    sunSeal(pen,age-sealAt,front);
+    pen.restore();
+  };
   featherWind(pen,arrow,sacred,age);
+  if(sacred) seal(false);
   pen.save();pen.translate(0,arrow.tip);
   windStrokes(pen,age,sacred);
   if(sacred){
-    sunSeal(pen,age-sealAt,false);
     paintGlow(pen,0,10,16,20,'#12385a',.65);
     paintGlow(pen,0,10,11,20,'#29eaff',.58);
     paintGlow(pen,0,5,6,14,'#fff3a4',.5);
@@ -361,20 +407,21 @@ function paintFlight(pen,arrow,sacred,age){
   pen.restore();
   paintBolt(pen,arrow,sacred?1:0);
   if(sacred){
+    seal(true);
     pen.save();pen.translate(0,arrow.tip);
-    sunSeal(pen,age-sealAt,true);
     relicLight(pen,age);
     pen.restore();
   }
 }
-function flyingBolt(arrow,sacred,age,{pan,zoom}){
+function flyingBolt(arrow,sacred,age,{pan,zoom},caption){
   const layout=modeLayout(wide);
   const y=layout.y/zoom-pan;
   const edge=24*layout.scale/zoom;
   const top=Math.floor(arrow.tip-flightPad);
-  const bottom=Math.max(arrow.nock+10,arrow.tip+Math.min(age,sealLife)*arrowSpeed+sealMargin);
-  if((bottom+pan)*zoom<-(wide?262:161) || (!wide && bottom<=y)) return;
-  if(top>y+edge || (wide && bottom<y-edge)) return paintFlight(ctx,arrow,sacred,age);
+  const imprint=sacred && age>sealAt && age<sealAt+sealLife;
+  const bottom=imprint ? Math.max(arrow.nock+10,-wallDepth-8.5+sealMargin) : arrow.nock+10;
+  if((bottom+pan)*zoom<-(wide?262:161) || (caption && !wide && bottom<=y)) return;
+  if(!caption || top>y+edge || (wide && bottom<y-edge)) return paintFlight(ctx,arrow,sacred,age);
   // 只给状态字留出净空，实体和光效共用同一片遮罩。
   flight.setTransform(1,0,0,1,0,0);
   flight.clearRect(0,0,flightLayer.width,flightLayer.height);
@@ -488,31 +535,40 @@ function render(t,p,age,controlsGod=divine,since=t-changedAt,launch=null){
   const camera=flightCamera(age);
   scene(t,lift,flare,camera);
   const motion=suspension(t,lift,open,age);
+  const departing=age>=0 && age<.79 ? movingArrow(launch?.arrow??readyArrow(t-age,p),age) : null;
+  const rig=bowRig(drawPose(age).draw,lift,open,motion,age,departing);
+  motion.height=rig.height;
   const array=orbitPose(t,p,age,motion);
   constellation(array);
   orbit(array,false);
   radiance(t,lift,flare,motion);
   mechanism(p,t);
   altar(t,p,motion,age);
-  wings(t,lift,open,age,motion);
+  wings(t,lift,open,age,motion,rig);
   burst(array);
   orbit(array,true);
   sparks(array);
   motes(t,lift,flare);
-  const departing=age>=0 && age<.79 ? movingArrow(launch?.arrow??readyArrow(t-age,p),age) : null;
-  bow(t,lift,open,flare,age,motion,departing);
+  bow(t,lift,open,flare,age,motion,rig);
   // 同一段接缝在脱开和扣合的瞬间各闪一次，两枚光点始终贴着榫口。
   const latchFlash=Math.sin(Math.PI*ease(.31,.53,p))**4;
+  const lx=34*rig.sx*Math.cos(rig.shoulder), ly=34*rig.sy*Math.sin(rig.shoulder);
   for(const s of sides){
-    const x=s*34*.9536*(1+.11*lift)*(1-.055*ease(0,1,drawPose(age).draw));
-    const y=-motion.height;
+    const x=s*(lx*Math.cos(rig.swing)-ly*Math.sin(rig.swing));
+    const y=-motion.height+lx*Math.sin(rig.swing)+ly*Math.cos(rig.swing);
     light(x,y,14,10,'#46f5ff',.81*latchFlash);
     star(x,y,7.8,latchFlash);
     star(s*23.84,1.38,4.8,Math.sin(Math.PI*ease(.01,.235,p))**6);
   }
-  if(departing) release(age,motion,departing,launch?.divine??controlsGod,camera);
+  const caption=controlsGod ? 1-ease(1.35,1.95,since) : 1;
+  if(departing) release(age,motion,departing,launch?.divine??controlsGod,camera,caption);
   ctx.restore();
-  drawMode(controlsGod,since,wide);
+  if(caption>0){
+    ctx.save();
+    ctx.globalAlpha*=caption;
+    drawMode(controlsGod,since,wide);
+    ctx.restore();
+  }
 }
 
 const progress=$('input'), auto=$('#auto'), god=$('#god'), play=$('#play');
@@ -592,24 +648,29 @@ play.onclick=()=>{
   repaint();
 };
 function loose(byGod,at=time){
-  if(at-shot<.79) return;
+  if(at-shot<.79) return false;
   launch={arrow:readyArrow(at,position),divine:byGod};
   shot=at;
+  return true;
 }
-$('#shoot').onclick=()=>loose(divine);
-function takeShot(){
-  loose(true);
-  command(true);
+// 只在手动试射成功时播放游戏音效，慢放仍保留原音。
+const stringSound=new Audio('../../../../code/axmol/CastleGuard/Content/audio/divine-shot.wav');
+function tryShot(byGod){
+  command(byGod);
+  if(!loose(byGod)) return;
+  stringSound.currentTime=0;
+  stringSound.play().catch(()=>{ statusText.textContent='弦响暂时无法播放'; });
 }
+$('#shoot').onclick=()=>tryShot(divine);
 stage.onpointerdown=event=>{
-  if(event.isPrimary && event.button===0) takeShot();
+  if(event.isPrimary && event.button===0) tryShot(true);
 };
 // 键盘及辅助工具合成的点击没有对应的按下事件。
-stage.onclick=event=>{if(event.detail===0) takeShot()};
+stage.onclick=event=>{if(event.detail===0) tryShot(true)};
 stage.onkeydown=event=>{
   if(event.key==='Enter'||event.key===' '){
     event.preventDefault();
-    if(!event.repeat) takeShot();
+    if(!event.repeat) tryShot(true);
   }
 };
 function tick(now){

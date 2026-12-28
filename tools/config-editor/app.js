@@ -369,7 +369,7 @@ function renderChapters() {
     ${entries.length ? entries.map(({level, index}, ordinal) => `
       <article class="chapter-level">
         <div class="chapter-level-order"><b>${String(index + 1).padStart(2, "0")}</b><span class="badge">${ChapterEditor.rhythm(ordinal, level)}</span></div>
-        <button class="chapter-level-name" data-action="edit-chapter-level" data-index="${index}"><strong>${escapeHtml(level.name)}</strong><small>${escapeHtml(level.id)} · ${level.waves.length} 波 ${level.locked ? "· 锁定" : ""}</small></button>
+        <button class="chapter-level-name" data-action="edit-chapter-level" data-index="${index}"><strong>${escapeHtml(level.name)}</strong><small>${escapeHtml(level.id)} · ${level.waves.length} 波 ${level.locked ? "· 锁定" : ""}${level.presence ? " · 必须亲征" : ""}</small></button>
         <div class="chapter-level-controls"><select aria-label="移动关卡到章节" data-action="move-level-chapter" data-id="${escapeHtml(level.id)}">${options(data.chapters.map(item => item.id), chapter.id, chapterNames)}</select>
         <button class="small-button" data-action="chapter-level-up" data-id="${escapeHtml(level.id)}" title="上移" aria-label="上移关卡" ${ordinal === 0 ? "disabled" : ""}>↑</button>
         <button class="small-button" data-action="chapter-level-down" data-id="${escapeHtml(level.id)}" title="下移" aria-label="下移关卡" ${ordinal === entries.length - 1 ? "disabled" : ""}>↓</button></div>
@@ -505,6 +505,7 @@ function renderLevels() {
     <div class="field-grid">${field("level", "name", "关卡名称", level.name)}${field("level", "clearCrystals", "通关水晶", level.clearCrystals, "number")}
     <label class="field"><span>稳定关卡 ID</span><input value="${escapeHtml(level.id)}" readonly></label>
     <label class="field"><span>所属章节</span><select data-action="move-level-chapter" data-id="${escapeHtml(level.id)}">${options(documentData().chapters.map(item => item.id), level.chapter, Object.fromEntries(documentData().chapters.map(item => [item.id, item.name])))}</select></label>
+    <label class="field"><span>神明亲征</span><select data-scope="level" data-field="presence">${options(["", "tutorial", "story"], level.presence ?? "", {"":"自动识别 · 首领须亲征首胜", tutorial:"新手教学 · 必须亲征", story:"关键剧情 · 必须亲征"})}</select></label>
     <label class="line"><input type="checkbox" data-scope="level" data-field="locked" ${level.locked ? "checked" : ""}> 保留为手工关卡</label></div>
     ${renderLevelModifiers(level)}
     ${renderLevelMonsterOverrides(level)}
@@ -1043,7 +1044,8 @@ function setCurrentField(input) {
     delete target[input.dataset.field];
     markDirty(); render(); return;
   }
-  if (scope === "base-upgrade") target.effects[0].values[0] = value;
+  if (scope === "level" && input.dataset.field === "presence" && !value) delete target.presence;
+  else if (scope === "base-upgrade") target.effects[0].values[0] = value;
   else if (scope === "node" && input.dataset.field === "levelMode") UpgradeEditor.setLevelMode(target, value);
   else if (scope !== "node" || input.dataset.field !== "id") target[input.dataset.field] = value;
   if (scope === "group" && input.dataset.field === "useConfiguredSpeed" && value && !positive(target.configuredSpeed)) {

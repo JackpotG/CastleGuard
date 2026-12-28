@@ -52,7 +52,7 @@ Hint hint(T step)
     case T::Report: return {"车队归程", "点战报。自主作战后在这里核对运回的物资和机件损伤。"};
     case T::LeaveTower: return {"回到广场", "点右上角关闭钟楼。城里人正等你去看最后一盏灯。"};
     case T::Fountain: return {"泉心映灯", "点喷泉，看看万家灯火怎样汇入圣弓。"};
-    case T::Auto: return {"钟楼接防", "这里能切换自动和接管。自动时轻触战场也能接管。点亮框继续。",true};
+    case T::Auto: return {"钟楼接防", "点「自动」交给守军。点「降临」或轻触战场即可亲自操弓。点亮框继续。",true};
     case T::Miracle: return {"施展神迹", "此处能唤起携带的神迹。点亮框继续，把施放机会留给自己。",true};
     case T::None: return {"",""};
     }

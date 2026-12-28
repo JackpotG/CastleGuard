@@ -105,6 +105,7 @@ TEST_SUITE("PlayerSaveStore")
         saved.highestClearedStage = 5;
         saved.highestRewardedStage = 4;
         saved.campaign = CampaignProgressionModel::migrateLegacy(5, 4, 50);
+        saved.campaign.personalBossWins.insert("boss");
         saved.wallKitStock = 2;
         saved.manaCharmStock = 1;
         saved.upgradeLevels = {1};
@@ -118,6 +119,7 @@ TEST_SUITE("PlayerSaveStore")
         CHECK_EQ(loaded.oath, saved.oath);
         storage.texts.erase("cg.save.oath");
         CHECK(store.load({upgrade},skills).oath.empty());
+        CHECK(loaded.campaign.personalBossWins == saved.campaign.personalBossWins);
         CHECK(loaded.campaign.cleared == saved.campaign.cleared);
         CHECK(loaded.campaign.rewarded == saved.campaign.rewarded);
         CHECK_EQ(loaded.campaign.currentLevelId, "c1-06");

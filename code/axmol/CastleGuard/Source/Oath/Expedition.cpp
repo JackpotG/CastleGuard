@@ -6,13 +6,15 @@ namespace oath
 {
 namespace
 {
-bool hasBoss(const LevelConfig& level)
+Stop gate(const LevelConfig& level, const CampaignProgressionState& campaign)
 {
-    for (const auto& wave : level.waves)
-        for (const auto& group : wave.groups)
-            for (int i = 0; i < group.count; ++i)
-                if (isBossMonster(group.monsterTypeAt(i))) return true;
-    return false;
+    switch (level.requiredAttendance(campaign.personalBossWins))
+    {
+    case Attendance::Tutorial: return Stop::Tutorial;
+    case Attendance::Story: return Stop::Story;
+    case Attendance::Boss: return Stop::Boss;
+    default: return Stop::None;
+    }
 }
 uint32_t draw(uint32_t player, uint32_t& rolls)
 {
@@ -22,49 +24,54 @@ uint32_t draw(uint32_t player, uint32_t& rolls)
     return r ^ (r >> 13);
 }
 }
+Stop Progress::checkTrip(const std::vector<LevelConfig>& levels, int next,
+                         const CampaignProgressionState& campaign) const
+{
+    if (!rules.autonomy || !machine.tier) return Stop::Disabled;
+    if (!trip.active() || next < 1 || next > int(levels.size())) return Stop::Changed;
+    for (const auto& level : levels)
+    {
+        if (level.id != trip.level) continue;
+        const bool cleared = campaign.cleared.count(level.id);
+        if (cleared ? trip.order != Order::Repeat : level.id != levels[next-1].id) return Stop::Changed;
+        return gate(level, campaign);
+    }
+    return Stop::Changed;
+}
+
 Stop Progress::route(const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign)
 {
     if (!rules.autonomy || !machine.tier) return Stop::Disabled;
     if (next < 1 || next > int(levels.size())) return Stop::Changed;
-    if (trip.order == Order::Repeat && !trip.level.empty())
-        return campaign.cleared.count(trip.level) ? Stop::None : Stop::Changed;
-    const auto& target = levels[next - 1];
-    const bool complete = campaign.cleared.count(target.id);
-    if (trip.order == Order::Advance)
+    if (trip.order == Order::Repeat)
     {
-        if (!complete && (orders.attackBoss || !hasBoss(target)))
-        {
-            trip.level = target.id;
-            return Stop::None;
-        }
-        if (!orders.hold) return complete ? Stop::Complete : Stop::Boss;
-        trip.order = Order::Repeat;
+        if (!trip.level.empty()) return checkTrip(levels, next, campaign);
+        for (int i = next - 1; i >= 0; --i)
+            if (campaign.cleared.count(levels[i].id) && gate(levels[i], campaign) == Stop::None)
+            {
+                trip.level = levels[i].id;
+                return Stop::None;
+            }
+        return Stop::Changed;
     }
-    for (int i = next - 1; i >= 0; --i)
-        if (campaign.cleared.count(levels[i].id) && (orders.attackBoss || !hasBoss(levels[i])))
-        {
-            trip.level = levels[i].id;
-            return Stop::None;
-        }
-    return Stop::Boss;
+    const auto& target = levels[next - 1];
+    if (campaign.cleared.count(target.id)) return Stop::Complete;
+    const auto reason = gate(target, campaign);
+    if (reason == Stop::None) trip.level = target.id;
+    return reason;
 }
+
 bool Progress::start(Order order, const std::vector<LevelConfig>& levels, int next,
                      const CampaignProgressionState& campaign, int64_t now, int repeatStage)
 {
     if (order == Order::Rest || trip.active() || now <= 0) return false;
+    trip = {order, {}, now};
     if (order == Order::Repeat && repeatStage)
     {
-        if (!rules.autonomy || !machine.tier || repeatStage < 1 || repeatStage > int(levels.size())) return false;
-        const auto& level = levels[repeatStage - 1];
-        if ((!campaign.cleared.count(level.id) && repeatStage != next) ||
-            (!orders.attackBoss && hasBoss(level))) return false;
-        trip = {order, level.id, now};
-        report = {};
-        return true;
+        if (repeatStage < 1 || repeatStage > int(levels.size())) { trip = {}; return false; }
+        trip.level = levels[repeatStage - 1].id;
     }
-    trip = {order, {}, now};
-    const Stop reason = route(levels, next, campaign);
-    if (reason != Stop::None)
+    if (route(levels, next, campaign) != Stop::None)
     {
         trip = {};
         return false;
@@ -87,12 +94,19 @@ void Progress::stop(Stop reason, EconomyModel& wallet)
     report.stop = reason;
 }
 
+void Outcome::commitBossVictories(CampaignProgressionModel& campaign, bool victory, bool away) const
+{
+    // 亲自操弓、全场未委托且最终守住城墙。只记实战击败的种类，避免按关卡表推断。
+    if (!victory || away || delegated || !manualShot) return;
+    for (auto type : slainBosses) campaign.recordBossVictory(type);
+}
+
 void Progress::settle(EconomyModel& wallet, SettlementSummary& result, int stage, const Outcome& out,
                       const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign)
 {
     if (!result.committed) return;
     const bool away = trip.active();
-    const int devotion = result.victory ? faith.reward(rules.world, result.stageAdvanced, out.boss,
+    const int devotion = result.victory ? faith.reward(rules.world, result.stageAdvanced, !out.slainBosses.empty(),
                                                         out.rescued, away) : 0;
     if (!away && !out.delegated) return;
     if (!away) report = {};

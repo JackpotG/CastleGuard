@@ -68,6 +68,31 @@ std::vector<std::string> CampaignConfig::levelIds() const
     return ids;
 }
 
+std::set<std::string> LevelConfig::bossIds() const
+{
+    std::set<std::string> result;
+    for (const auto& wave : waves)
+        for (const auto& group : wave.groups)
+        {
+            if (group.types.empty())
+            {
+                if (isBossMonster(group.type)) result.emplace(monsterTypeId(group.type));
+                continue;
+            }
+            for (const auto type : group.types)
+                if (isBossMonster(type)) result.emplace(monsterTypeId(type));
+        }
+    return result;
+}
+
+Attendance LevelConfig::requiredAttendance(const std::set<std::string>& personalBossWins) const
+{
+    if (presence != Attendance::Free) return presence;
+    for (const auto& id : bossIds())
+        if (!personalBossWins.count(id)) return Attendance::Boss;
+    return Attendance::Free;
+}
+
 int LevelConfig::configuredEnemyCount() const
 {
     int result = 0;
@@ -154,6 +179,15 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
             level.id = legacyLevelId(static_cast<int>(parsedLevels.size()) + 1);
             level.chapterId = "c1";
             level.locked = true;
+        }
+        if (levelValue.HasMember("presence"))
+        {
+            const auto& v = levelValue["presence"];
+            if (!v.IsString()) return fail(error, "level presence must be tutorial or story");
+            const std::string_view value(v.GetString(), v.GetStringLength());
+            if (value == "tutorial") level.presence = Attendance::Tutorial;
+            else if (value == "story") level.presence = Attendance::Story;
+            else return fail(error, "level presence must be tutorial or story");
         }
         // Legacy healthMultiplier/bossHealthMultiplier no longer influence combat.
         if (levelValue.HasMember("monsterOverrides"))

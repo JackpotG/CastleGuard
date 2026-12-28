@@ -162,10 +162,13 @@ std::optional<float> PlayerArcher::departingNock() const
     return _lastShot->visual.departingNock();
 }
 
-void PlayerArcher::resetAim()
+void PlayerArcher::settleAim(float dt)
 {
-    if (_bow)
-        _bow->setRotation(0.0f);
+    // 随回城镜头收回瞄准，保持箭和弓身共用同一个旋转中心。
+    const float angle = std::remainder(rotation(), 360.f);
+    if (angle == 0.f) return;
+    const float next = angle * std::exp(-8.f * dt);
+    _bow->setRotation(std::abs(next) < .05f ? 0.f : next);
 }
 
 void PlayerArcher::advanceCooldown(float delta, bool bypassCooldown)

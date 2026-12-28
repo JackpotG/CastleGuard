@@ -26,16 +26,48 @@ inline float flare(float p, float from, float to)
     return a * a;
 }
 
+// 交接只听从武器指令。无论战斗是否在前台，推进时间都不能改变目标形态。
+class Handoff
+{
+public:
+    bool request(bool mounted, bool emergency = false);
+    void advance(float dt);
+    bool automatic() const { return _mounted; }
+    bool crisis() const { return _emergency && _elapsed < _duration; }
+    float elapsed() const { return _elapsed; }
+    float phase() const { return _duration > 0 ? saturate(_elapsed / _duration) : 1.f; }
+    float position() const { return _position; }
+
+private:
+    bool _mounted = false, _emergency = false;
+    float _position = 1, _elapsed = 0, _duration = 0;
+};
+
+// 首次让出教学、横幅的位置。出现过以后，遮挡和恢复不重播提示。
+struct CaptionTime
+{
+    float elapsed = 0;
+    float advance(float dt, bool visible, bool automatic)
+    {
+        if (visible || elapsed > 0.f) elapsed += dt;
+        if (!visible) return 0;
+        return automatic ? 1.f : 1.f - ease(1.35f, 1.95f, elapsed);
+    }
+};
+
 // 以弓座为原点。head 向前、nock 向后均为正。物理箭尖在箭节点原点。
 struct Bolt
 {
-    static constexpr float reach = 52.f;
-    float head = reach, nock = 53.f, width = 1.f;
-    float length() const { return head + nock; }
+    // 原稿的箭镞、箭杆和尾羽固定为一支箭，只有搭弦点随弓弦移动。
+    static constexpr float length = 104.f;
+    static constexpr float restNock = length - 61.f;
+    float nock = restNock, width = 1.f;
+    float head() const { return length - nock; }
     float offset(float distance) const;
+    float criticalScale(float age, float distance) const;
     float tailAt(float distance, float scale = 1.f) const
     {
-        return scale * length() - BowPose::releaseReach - distance - offset(distance);
+        return scale * length - BowPose::releaseReach - distance - offset(distance);
     }
 };
 
@@ -55,21 +87,34 @@ struct WindPose
     }
 };
 
+// 右侧飞羽在弓座坐标中的姿态。左侧复制相同的变形，再沿中轴镜像。
+struct Pinion
+{
+    float x, y, sx, sy, angle;
+};
+
 // 一次取样供真实弦端、两截弓臂、箭尾与法阵共用。age 是按装填进度映射的分镜时间。
 struct Pose
 {
     float time, p, age, draw, load;
     float lift, open, flash, rise, follow, height, wings;
-    float kick, strike, sx, sy, tip, gap, drift, tilt, lever;
+    float kick, strike, sx, sy;
+    float rigid, swing;  // 悬弓收紧的程度、每侧整臂绕弓心的转角。
+    float bend, shoulder, hingeX, hingeY, gap, drift, tilt, tip, lever;
     float tipX, tipY, tail, halfChord;
     Bolt bolt;
 
     static Pose sample(float time, float handoff, const BowPose& reload, std::optional<float> departingNock = std::nullopt);
-};
+    Pinion pinion(int rank, float beat) const;
+    // 沿金臂从榫口到弦钉的归一化横距，弧线与 oath-paint.js 的 gildedProfile 一致。
+    float gildedDepth(float u) const { return tip * (.39f * u + .61f * ease(0, 1, u)); }
 
-// 只收拢有可能碰到状态字的羽尖，弓臂和箭的瞄准角始终不受影响。
-constexpr float captionCenter = 135.f, captionClearance = 22.f;
-float featherFit(float turn, float x, float y, float angle, float width, float height);
+private:
+    float blend(float mounted, float divine) const { return (1.f - rigid) * mounted + rigid * divine; }
+    void loadBow(float settle, std::optional<float> departingNock);
+    void flexLimbs(float settle);
+    void solveString();
+};
 
 // 齐射共用一道金印。它按离弦时刻而非射速计时，箭矢本身没有重复触发入口。
 constexpr float sealAt = .033f, sealLife = .171f;

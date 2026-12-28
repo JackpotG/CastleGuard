@@ -159,6 +159,16 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertIn("重新载入", conflict["error"])
         self.assertEqual(self.request("/api/levels")[1]["data"], changed)
 
+    def test_presence_roundtrip_and_unknown_marker_rejection(self):
+        loaded = self.request("/api/levels")[1]
+        data = json.loads((PROJECT_ROOT / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
+        data["levels"][6]["presence"] = "story"
+        status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request("/api/levels")[1]["data"]["levels"][6]["presence"], "story")
+        data["levels"][6]["presence"] = "auto"
+        self.assertEqual(self.request("/api/levels", {"revision": saved["revision"], "data": data})[0], 400)
+
     def test_chapter_v2_roundtrip_and_bad_identity_preserve_revision(self):
         data = json.loads((PROJECT_ROOT / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
         loaded = self.request("/api/levels")[1]

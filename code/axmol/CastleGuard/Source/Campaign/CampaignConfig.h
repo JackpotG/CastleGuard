@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -84,6 +85,9 @@ struct MonsterStatOverride
     std::optional<int> coinDrop;
 };
 
+// 教学和剧情随关卡 ID 保存。首领由实际编队识别，不能被普通关标记覆盖。
+enum class Attendance { Free, Tutorial, Story, Boss };
+
 struct LevelConfig
 {
     std::string name;
@@ -95,6 +99,9 @@ struct LevelConfig
     std::map<MonsterType, MonsterStatOverride> monsterOverrides;
     BattleRule rule = BattleRule::None;  // 每关最多一个战场规则，开战前展示
 
+    Attendance presence = Attendance::Free;
+    std::set<std::string> bossIds() const;
+    Attendance requiredAttendance(const std::set<std::string>& personalBossWins) const;
     int configuredEnemyCount() const;
 };
 

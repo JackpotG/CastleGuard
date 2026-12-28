@@ -210,6 +210,15 @@ class ProtectionTest(unittest.TestCase):
         chapter["generator"].update(generator)
         return generate_chapter(data, "g1", MONSTERS)
 
+    def test_story_and_tutorial_markers_protect_generated_stages(self):
+        data = copy.deepcopy(self.first)
+        for n, marker in enumerate(("story", "tutorial"), start=1):
+            level = next(item for item in data["levels"] if item["id"] == f"g1-{n:03d}")
+            level["presence"] = marker
+        result, _ = self.regenerate(data, seed=99)
+        validate_campaign(result)
+        self.assertEqual([item.get("presence") for item in result["levels"][100:102]], ["story", "tutorial"])
+
     def test_locked_levels_are_never_overwritten(self):
         data = copy.deepcopy(self.first)
         tuned = next(level for level in data["levels"] if level["id"] == "g1-010")

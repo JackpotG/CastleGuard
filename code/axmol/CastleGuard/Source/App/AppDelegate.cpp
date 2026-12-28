@@ -24,6 +24,7 @@
  ****************************************************************************/
 
 #include "App/AppDelegate.h"
+#include "base/EventType.h"
 #include "App/AtlasBakeExperiment.h"
 #include "App/IconSheetCheck.h"
 #include "App/IconSheetExporter.h"
@@ -121,6 +122,9 @@ bool AppDelegate::applicationDidFinishLaunching()
 // This function will be called when the app is inactive. Note, when receiving a phone call it is invoked.
 void AppDelegate::applicationDidEnterBackground()
 {
+#if AX_TARGET_PLATFORM == AX_PLATFORM_MAC || AX_TARGET_PLATFORM == AX_PLATFORM_IOS
+    Director::getInstance()->getEventDispatcher()->dispatchCustomEvent(EVENT_COME_TO_BACKGROUND);
+#endif
     Director::getInstance()->stopAnimation();
 
 #if USE_AUDIO_ENGINE
@@ -131,6 +135,9 @@ void AppDelegate::applicationDidEnterBackground()
 // this function will be called when the app is active again
 void AppDelegate::applicationWillEnterForeground()
 {
+#if AX_TARGET_PLATFORM == AX_PLATFORM_MAC || AX_TARGET_PLATFORM == AX_PLATFORM_IOS
+    Director::getInstance()->getEventDispatcher()->dispatchCustomEvent(EVENT_COME_TO_FOREGROUND);
+#endif
     Director::getInstance()->startAnimation();
 
 #if USE_AUDIO_ENGINE

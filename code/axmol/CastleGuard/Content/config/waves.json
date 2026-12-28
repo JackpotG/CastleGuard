@@ -80,6 +80,7 @@
       "id": "c1-01",
       "chapter": "c1",
       "locked": true,
+      "presence": "tutorial",
       "name": "第 1 关 · 城下试探",
       "clearCrystals": 1,
       "waves": [
@@ -159,6 +160,7 @@
       "id": "c1-02",
       "chapter": "c1",
       "locked": true,
+      "presence": "tutorial",
       "name": "第 2 关 · 左右移弓",
       "clearCrystals": 1,
       "waves": [
@@ -243,6 +245,7 @@
       "id": "c1-03",
       "chapter": "c1",
       "locked": true,
+      "presence": "tutorial",
       "name": "第 3 关 · 列队来袭",
       "clearCrystals": 2,
       "waves": [
@@ -309,6 +312,7 @@
       "id": "c1-04",
       "chapter": "c1",
       "locked": true,
+      "presence": "tutorial",
       "name": "第 4 关 · 横阵试炼",
       "clearCrystals": 2,
       "waves": [
@@ -359,6 +363,7 @@
       "id": "c1-05",
       "chapter": "c1",
       "locked": true,
+      "presence": "tutorial",
       "name": "第 5 关 · 王城怪潮",
       "clearCrystals": 4,
       "waves": [

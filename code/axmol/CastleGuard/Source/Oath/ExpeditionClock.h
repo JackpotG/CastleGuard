@@ -19,9 +19,18 @@ public:
         _cursor = std::max(_cursor, now - _limit);
         return int(std::clamp<int64_t>((now - _cursor) / STEP_MS, 0, 64));
     }
+    void suspend() { _suspended = true; }
+    bool suspended() const { return _suspended; }
+    bool wake()
+    {
+        if (!_suspended) return false;
+        _suspended = false;
+        return true;
+    }
     int64_t tick() { return _cursor += STEP_MS; }
     int64_t cursor() const { return _cursor; }
 private:
     int64_t _cursor = 0, _limit = 0;
+    bool _suspended = false;
 };
 }

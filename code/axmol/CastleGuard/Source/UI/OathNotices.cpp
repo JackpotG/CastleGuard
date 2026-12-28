@@ -1,0 +1,113 @@
+#include "UI/OathView.h"
+#include "UI/KingdomArt.h"
+#include "UI/KingdomPanel.h"
+#include "UI/MonsterView.h"
+#include "UI/OathArt.h"
+#include "UI/IconView.h"
+#include "UI/IconFrames.h"
+#include "Battle/MonsterCatalog.h"
+#include <ctime>
+
+using namespace ax;
+using namespace oath;
+namespace V = UpgradeVisuals;
+
+const char* oathStopText(Stop reason)
+{
+    switch (reason)
+    {
+    case Stop::Boss: return "初遇首领 · 等候神明";
+    case Stop::Story: return "剧情 · 等候神明";
+    case Stop::Tutorial: return "教学 · 等候神明";
+    case Stop::Complete: return "已全部通关";
+    case Stop::Breach: return "城破停机";
+    case Stop::Manual: return "主动召回";
+    case Stop::Disabled: return "权限关闭";
+    case Stop::Reward: return "待领首通奖励";
+    case Stop::Changed: return "关卡已变更";
+    default: return "本场记录";
+    }
+}
+
+void OathView::dialog(float height)
+{
+    close();
+    _modal=true;
+    _panel->setVisible(true);
+    _frame=PanelArt::create();
+    _pageRoot->addChild(_frame);
+    _frame->fill({-2000,-2000},{2000,2000},KingdomPanel::shade);
+    KingdomPanel::frame(_frame,{-314,-height/2,628,height});
+}
+
+void OathView::summons(Attendance reason,int stage)
+{
+    dialog(780);
+    const bool boss=reason==Attendance::Boss;
+    label(StringUtils::format("第 %d 关   ·   守钟人的急信",stage),0,322,23,KingdomPanel::pale);
+    KingdomPanel::divider(_frame,{0,281},482);
+    KingdomArt::place(_pageRoot,"aura",0,154,1);
+    if (boss)
+    {
+        auto* lord=MonsterView::create();
+        _pageRoot->addChild(lord,2);
+        lord->setPosition(0,72);
+        lord->show(MonsterType::Boss,61,false);
+        lord->runAction(RepeatForever::create(Sequence::create(
+            EaseSineInOut::create(MoveBy::create(1.8f,{0,7})),
+            EaseSineInOut::create(MoveBy::create(1.8f,{0,-7})),nullptr)));
+    }
+    else KingdomPanel::crest(_frame,{0,154},1.35f);
+    label(boss?monsterEntry(MonsterType::Boss).name:"王城在等您",0,12,34,KingdomPanel::gold);
+    label(boss?"雾谷沉入黑暗，雾中升起一顶王冠。":"城门前的灯火，正一盏盏亮起。",0,-57,23);
+    label(boss?"守钟人敲响第三声钟，城头的弓手齐齐抬头。":"守军已在城墙上列队，等您执弓。",0,-98,22);
+    label(boss?"「请您带我们射出第一箭。」":"「请您亲临，见证这一刻。」",0,-148,24,KingdomPanel::gold);
+    label(boss?"此战获胜后，守军可自行迎战雾冠领主":"这一关由神明亲自操弓",0,-215,19,KingdomPanel::pale);
+    button("稍后再战",-134,-302,230,{Command::Close});
+    button("降临守城",126,-302,255,{Command::Answer},oath_art::FAITH);
+}
+
+void OathView::receipt(const OfflineJournal& journal,int index,bool arriving)
+{
+    const auto& rows=journal.entries();
+    if (index<0 || index>=int(rows.size())) return;
+    const bool monitoring = _monitor;
+    dialog(864);
+    _monitor = monitoring;
+    const auto& r=rows[index];
+    const std::time_t when=r.returnedAt/1000;
+    char stamp[40]={};
+    if (const auto* time=std::localtime(&when)) std::strftime(stamp,sizeof(stamp),"%m/%d  %H:%M",time);
+    label(arriving?"离线守城战报":"离线记录",0,365,32,KingdomPanel::ivory);
+    label(stamp,0,317,18,KingdomPanel::pale);
+    KingdomPanel::divider(_frame,{0,287},515);
+    KingdomArt::place(_pageRoot,"aura",-144,193,1)->setScale(.59f);
+    KingdomArt::place(_pageRoot,"cart",-144,180,2)->setScale(.78f);
+    label(StringUtils::format("入库金币    %+d",r.delivered-r.raided),88,218,27,KingdomPanel::gold);
+    label(StringUtils::format("守住 %d 场   ·   在途 %d 金币",r.wins,r.transit),88,165,20,KingdomPanel::pale);
+    KingdomPanel::inset(_frame,{-270,-84,540,190});
+    const auto stat=[&](int col,const std::string& frame,const char* title,int amount) {
+        const float x=(col-1)*170.f;
+        auto* icon=IconView::create();
+        _pageRoot->addChild(icon,2);
+        icon->setPosition(x,55);
+        oath_art::showIcon(icon,frame,23);
+        label(title,x,0,18,KingdomPanel::pale);
+        label(StringUtils::format("+%d",amount),x,-43,23);
+    };
+    stat(0,V::currencyFrame(Currency::Crystals,10),"水晶",r.crystals);
+    stat(1,oath_art::FAITH,"信仰",r.faith);
+    stat(2,IconFrames::RESULT_TARGET,"经验",r.experience);
+    label(StringUtils::format("运回 %d    搜集损耗 %d    途损 %d    洗劫 %d",r.delivered,r.costs,r.lost,r.raided),
+          0,-128,19,KingdomPanel::pale);
+    label(StringUtils::format("第 %d 关   ·   %s",r.stage,r.stop==Stop::None?"守军继续作战":oathStopText(r.stop)),
+          0,-188,22,KingdomPanel::gold);
+    if (arriving) label("已记入「守誓钟楼 · 战报 · 离线记录」",0,-261,19,KingdomPanel::pale);
+    else
+    {
+        button("较新",-175,-264,150,{Command::History,oath::Action::Auto,index-1},"",index>0);
+        label(StringUtils::format("%d / %d",index+1,int(rows.size())),0,-264,20);
+        button("较早",175,-264,150,{Command::History,oath::Action::Auto,index+1},"",index+1<int(rows.size()));
+    }
+    button(arriving?"我知道了":"返回战报",0,-356,304,{Command::DismissReceipt});
+}

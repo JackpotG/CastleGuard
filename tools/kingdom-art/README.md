@@ -21,7 +21,7 @@
 
 - `gate-foot.cjs` 绘制城内墙脚、门槛、车道、灌木和投影。原点在城墙内沿，向上压住立面，向下接王城道路。活动闸门和车队画在其上。
 - `shot-art.cjs` 复用圣弓原画，拆分三对光羽、三帧空弦回振，绘制弦光、离弦光弧、箭尾和命中碎光。整翼 `wings` 原稿与九张拉弦帧均保留。城内墙脚与射击演出合用新增的 `light.png`。
-- `divine-shot.cjs` 用同一组气浪、低音和合声分别生成 `divine-shot.wav` 与 `divine-salvo.wav`。两份都是 32000 Hz 单声道 16 位 PCM。保留 `shot-sound.cjs` 及其生成的早期弦响 `bow-release.wav`，供单独调用。
+- `divine-shot.cjs` 用单次拨弦和逐次衰减的弦振动生成 `divine-shot.wav` 与 `divine-salvo.wav`。单发 165 毫秒，连射 95 毫秒。两份共用起音，均为 32000 Hz 单声道 16 位 PCM。在本目录运行 `node --test test-divine-shot.cjs` 检查游戏资源、格式、起音和尾音衰减。保留 `shot-sound.cjs` 及其生成的早期弦响 `bow-release.wav`，供单独调用。
 - `city-architecture.cjs` 画屋顶、进深、背光面和窗灯，`city-grove.cjs` 画树干、树冠与灌木。`district-art.cjs` 沿用中轴、河渠与广场，生成 `town-ground`、`district`、`town-vigil` 和布局。老版 `town`、`night` 与独立建筑仍可创建。
 - `district.json` 的 `pieces` 按脚底纵坐标从小到大排列。每项为 `[图层名, 脚底横坐标, 脚底纵坐标, 比例]`。夜景用相同顺序遮住后排窗光，`windows` 记录每户祈愿光点的位置。移动建筑或调整街巷时改 `city-streets.cjs`，移树、路灯和围栏时改 `district-art.cjs`，再一起导出。
 - `city-streets.cjs` 的 `courts` 定义 8 片共用院地，院内的 `homes` 逐户保存坐标、比例、商铺标记和侧墙方向。20 户民居与商铺共享街巷。巷道在 `lanes` 中单独绘制，河埠街前场直接接入横街。侧墙填 `-1` 或 `1`，正门不随屋顶偏转。窗灯、天窗和祈愿点共用房屋朝向。
@@ -36,5 +36,5 @@
 - 单个图层保存为 `[图页, 左, 上, 宽, 高, 原点X, 原点Y, 密度]`。坐标和尺寸按图页像素记录。透明边缘在排版时被裁掉，原点可以落在裁剪矩形之外。
 - `Source/UI/KingdomArt.cpp` 还原锚点和缩放。替换色调、装饰或轮廓时保留对应的原点。切勿按裁剪后的图片中心重新定位。
 - 城墙上沿和弓心见 `Source/Scene/KingdomLayout.h`。弓身与光翼同向，舱门和底座固定。攻击起点见 `Source/Battle/BowPose.h` 和 `Source/Battle/ArrowAim.h`，改动后需复测满弦、侧射、接管和贴墙敌人。
-- 旧版 `physicalBow` 保留为独立组件。新圣弓的弓梢、箭尾和拉距由 `UI/BowMotion` 与分镜对照。每对光羽的原点距弓心 16 个设计单位。箭镞风痕从箭尖定位，尾羽风痕和羽光从弦槽定位。两处风痕共用帧序列，按 `WindPose` 错开。命中碎光沿本帧箭的实际飞行方向旋转。
+- 旧版 `physicalBow` 保留为独立组件。新圣弓的弓梢、箭尾和拉距由 `UI/BowMotion` 与分镜对照。神明形态的三层光羽共用同侧弓臂的转轴，羽根取弓心局部坐标 (17.3, −10)，左右镜像。瞄准角度和状态字的显隐不改变羽长。箭镞风痕从箭尖定位，尾羽风痕和羽光从弦槽定位。两处风痕共用帧序列，按 `WindPose` 错开。命中碎光沿本帧箭的实际飞行方向旋转。
 - 城墙边界与操作区测试见 `Tests/UI/KingdomLayoutTest.cpp`，实机对照见[守誓钟楼的实现记录](../../docs/24-守誓钟楼与神迹系统讨论稿.md#11-城门关牌与钟楼传令2026-12-25)。

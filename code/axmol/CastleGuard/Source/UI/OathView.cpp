@@ -5,6 +5,7 @@
 #include "UI/IconView.h"
 #include "UI/IconFrames.h"
 #include "UI/OathArt.h"
+#include "UI/WatchIllustration.h"
 
 using namespace ax;
 using namespace oath;
@@ -83,6 +84,8 @@ void OathView::activate(Input input)
     case C::Miracle: _node=input.item; _prayer=false; break;
     case C::Prayer: _prayer=true; break;
     case C::Stage: _repeat=input.item; break;
+    case C::Route: _repeatMode=input.item!=0; break;
+    case C::Tactics: _tactics=!_tactics; break;
     default: break;
     }
     _send(input);
@@ -115,7 +118,8 @@ void OathView::button(const std::string& text,float x,float y,float w,Input inpu
     art->setPosition(x-w/2,y-29);
     using Style = KingdomPanel::Button;
     const bool action = input.command == Command::Advance || input.command == Command::Repeat ||
-                        input.command == Command::Watch || input.command == Command::Prayer;
+                        input.command == Command::Watch || input.command == Command::Prayer ||
+                        input.command == Command::Answer || input.command == Command::DismissReceipt;
     const Style style = !enabled ? Style::Disabled : input.command == Command::Stop ? Style::Danger :
                         action ? Style::Primary : Style::Secondary;
     KingdomPanel::button(art, Rect(Vec2::ZERO, size), style);
@@ -163,7 +167,8 @@ void OathView::open(const Progress& p,const EconomyModel& wallet,int next)
     _branch=p.faith.selected;
     _node=0;
     _part=PartCount;
-    _repeat=next;
+    _repeat=std::max(1,next-1);
+    _repeatMode=_tactics=false;
     _prayer=false;
     show(p,wallet,next);
 }
@@ -215,12 +220,13 @@ void OathView::close()
     _pageRoot->removeAllChildren();
     _details->clearSelection();
     _panel->setVisible(false);
-    _monitor=false;
+    _monitor=_modal=false;
     _progress=nullptr;
 }
 
 void OathView::monitor(const Progress& p,int stage,int wave,int wall,int behind)
 {
+    if(_modal) return;
     if(!_monitor)
     {
         close();
@@ -229,16 +235,19 @@ void OathView::monitor(const Progress& p,int stage,int wave,int wall,int behind)
         _frame=PanelArt::create();
         _pageRoot->addChild(_frame);
         _frame->fill({-2000,-2000},{2000,2000},KingdomPanel::shade);
-        KingdomPanel::frame(_frame,{-317,-268,634,536});
-        glyph(_pageRoot,oath_art::BELL,{0,198},34);
-        label("钟楼守城",0,132,30);
-        _progress=caption(_pageRoot,"",{0,-12},22);
+        KingdomPanel::frame(_frame,{-317,-401,634,802});
+        label("钟楼守城",0,338,30,KingdomPanel::ivory);
+        WatchIllustration::place(_pageRoot,{0,213},p.machine.tier);
+        KingdomPanel::divider(_frame,{0,102},516);
+        _progress=caption(_pageRoot,"",{0,-28},22);
         _progress->setAlignment(TextHAlignment::CENTER);
-        button("进入战场",-147,-193,270,{Command::Watch},IconFrames::progression("weapon_bow"));
-        button("停止并召回",147,-193,270,{Command::Stop},oath_art::CART);
+        if (!p.journal.entries().empty())
+            button("离线记录",0,-200,246,{Command::History},oath_art::CART);
+        button("进入战场",-144,-308,258,{Command::Watch},IconFrames::progression("weapon_bow"));
+        button("停止并召回",144,-308,258,{Command::Stop},oath_art::CART);
     }
-    const auto state=behind>1?StringUtils::format("离线战斗剩余 %d 秒",behind):
-        wall<=30?std::string("城墙告急！请立即接管"):"触碰战场即可接管圣弓";
+    const auto state=p.journal.catchingUp()?StringUtils::format("正在清点离线战果 · 剩余 %d 秒",behind):
+        wall<=30?std::string("城墙告急！请您降临守城"):"进入战场，轻触即可降临守城";
     const auto text=StringUtils::format("%s    第 %d 关    第 %d 波\n\n城墙 %d%%    胜利 %d 场\n\n在途 %d    入库 %d\n\n%s",
         p.trip.order==Order::Repeat?"坚守":"推进",stage,wave,wall,p.report.wins,p.trip.transit,p.report.delivered,state.c_str());
     if(_progress->getString()!=text) _progress->setString(text);
@@ -270,8 +279,8 @@ void OathView::hud(bool playing,const Progress& p,const Battle& b,bool crisis)
         oath_art::showIcon(c.icon,frame,20);
         if(c.text->getString()!=title) c.text->setString(title);
     };
-    show(0,p.machine.tier,b.automatic?oath_art::FAITH:oath_art::part(Ring),
-         b.automatic?(crisis?"紧急接管":"接管"):"自动");
+    show(0,p.machine.tier && b.canDelegate(),b.automatic?oath_art::FAITH:oath_art::part(Ring),
+         b.automatic?(crisis?"紧急降临":"降临"):"自动");
     const char* names[]={"止息","庇护","裁决","引路"};
     const char* next[]={"贯穿","庇护","齐射","召回"};
     const std::string frames[]={oath_art::BELL,IconFrames::progression("wall_armor"),IconFrames::RESULT_TARGET,oath_art::LAMP};

@@ -32,14 +32,13 @@ void OathArrow::shape(float power)
 {
     _head.frame("oath-head-", static_cast<int>(std::round(4 * saturate(power))));
     _head.show();
-    const float stretch = std::max(.1f, (_bolt.length() - 64) / 40);
-    _shaft.show(0, 32 * (1 - stretch), 1, stretch);
-    _tail.show(0, _bolt.length());
+    _shaft.show();
+    _tail.show(0, Bolt::length);
 }
 
 void OathArrow::place()
 {
-    const float growth = _critical ? 1 + .22f * ease(.02f, .09f, _age) : 1;
+    const float growth = _critical ? _bolt.criticalScale(_age, _distance) : 1;
     _art->setPositionX(_bolt.offset(_distance));
     _art->setScale(_bolt.width * growth, growth);
 }
@@ -58,9 +57,9 @@ void OathArrow::nock(const Pose& pose, int count)
     const float lock = impulse(pose.age, .56f, .717f, .79f);
     _lamp.show(0, 0, 1, 1, 0, alpha * (.85f + .15f * pulse));
     _spark.show(0, 0, (.52f + .15f * pulse + .41f * lock), (.23f + .05f * pulse + .15f * lock), 0, alpha);
-    _lock.star(0, _bolt.length(), 4 + lock * 4, alpha * (.68f + .21f * pulse));
+    _lock.star(0, Bolt::length, 4 + lock * 4, alpha * (.68f + .21f * pulse));
     const float u = cycle(pose.time * 1.5f + .19f);
-    const float y = _bolt.length() - 6 - (_bolt.length() - 14) * u;
+    const float y = Bolt::length - 6 - (Bolt::length - 14) * u;
     for (int i = 0; i < 2; ++i)
         _stream[i].show(i ? 3.25f : -3.25f, y, .3f, .7f, 0, alpha * .87f * std::sin(pi * u));
 }
@@ -83,7 +82,7 @@ void OathArrow::travel(float dt, float distance)
     _age += dt;
     _distance += distance;
     place();
-    _trail.advance(_age, _bolt.length());
+    _trail.advance(_age, Bolt::length);
     const float beat = .5f + .5f * std::cos(32 * _age);
     const float power = _divine ? .57f + .43f * _power : 0.f;
     _point.show(0, 0, 1, 1, 0, power);

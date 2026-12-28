@@ -117,3 +117,17 @@ TEST_SUITE("LevelModifiers")
         rejects(campaignJson(normal + "}", R"("rule":3)"));
     }
 }
+
+TEST_CASE("Campaign presence is optional and only accepts explicit tutorial and story markers")
+{
+    const auto normal=R"({"type":"normal","count":1})";
+    CampaignConfig config;
+    REQUIRE(config.loadFromJson(campaignJson(normal)));
+    CHECK(config.levels()[0].requiredAttendance({})==Attendance::Free);
+    REQUIRE(config.loadFromJson(campaignJson(normal,R"("presence":"story")")));
+    CHECK(config.levels()[0].requiredAttendance({})==Attendance::Story);
+    REQUIRE(config.loadFromJson(campaignJson(normal,R"("presence":"tutorial")")));
+    CHECK(config.levels()[0].requiredAttendance({})==Attendance::Tutorial);
+    CHECK_FALSE(config.loadFromJson(campaignJson(normal,R"("presence":"auto")")));
+    CHECK_FALSE(config.loadFromJson(campaignJson(normal,R"("presence":true)")));
+}

@@ -123,14 +123,6 @@ bool Progress::act(Action action, int index, EconomyModel& wallet)
         if (!rules.casting || rules.ritual != Ritual::Either) return false;
         orders.sacrifice = !orders.sacrifice;
         break;
-    case Action::Boss:
-        if (!rules.autonomy) return false;
-        orders.attackBoss = !orders.attackBoss;
-        break;
-    case Action::Hold:
-        if (!rules.autonomy) return false;
-        orders.hold = !orders.hold;
-        break;
     case Action::Auto:
         if (!machine.tier) return false;
         orders.autoBow = !orders.autoBow;

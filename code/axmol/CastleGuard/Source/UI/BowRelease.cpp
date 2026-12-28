@@ -1,5 +1,6 @@
 #include "UI/BowRelease.h"
 #include "audio/AudioEngine.h"
+#include "Scene/KingdomLayout.h"
 
 using namespace ax;
 using namespace bow_motion;
@@ -14,9 +15,14 @@ void BowRelease::init(Node* pivot, Node* front)
 {
     _wings = Node::create();
     pivot->addChild(_wings, 2);
-    for (auto& wing : _feathers)
+    for (int side = 0; side < 2; ++side)
+    {
+        auto* mirror = Node::create();
+        mirror->setScaleX(side ? 1.f : -1.f);
+        _wings->addChild(mirror);
         for (int rank = 0; rank < 3; ++rank)
-            wing[rank].init(_wings, "pinion-" + std::to_string(rank), 2 - rank);
+            _feathers[side][rank].init(mirror, "pinion-" + std::to_string(rank), 2 - rank);
+    }
     _burst = Node::create();
     pivot->addChild(_burst, 5);
     _foreground = Node::create();
@@ -61,7 +67,8 @@ void BowRelease::imprint()
     const bool edge = frame >= 2 && frame <= 6;
     _foreground->setVisible(edge);
     if (frame < 0) { _seal.hide(); return; }
-    constexpr float y = -(Bolt::reach + 925.f * sealAt);
+    // 金印留在城垛外侧，位置不随搭弦时的拉距改变。
+    constexpr float y = -(kingdom_layout::pivotDepth + 8.5f);
     _seal.frame("oath-seal-", frame);
     _seal.show(0, y, 1, 1, 0, _strength);
     if (edge)
@@ -101,26 +108,12 @@ void BowRelease::update(const Pose& v, float dt, float beat, float turn)
 
 void BowRelease::wings(const Pose& v, float beat, float turn)
 {
+    // 瞄准只转动整对飞羽。文字由上层独立绘制，不参与弓的几何计算。
     _wings->setRotation(turn * degrees);
-    // 从 pinion-0..2 的铰点量至羽尖，剔除外围的透明光晕。
-    constexpr float width[] = {116.f, 99.f, 96.5f};
-    constexpr float height[] = {81.f, 57.f, 33.f};
     for (int rank = 0; rank < 3; ++rank)
     {
-        const float spread = ease(.01f + rank * .08f, .78f + rank * .11f, v.lift);
-        const float age = v.age - (2 - rank) * .017f;
-        const float wave = impulse(age, 0, .084f, .265f) - .23f * impulse(age, .18f, .293f, .448f);
-        const float fan = wave * (.2f + .8f * v.open);
-        const float sx = .85f + .11f * spread + .028f * fan;
-        const float sy = .74f + .21f * spread + .019f * std::sin(v.time * tau / 3) - .078f * fan + .08f * beat;
-        const float y = -11 * v.lift - 8 * v.open - v.wings + 1.9f * fan;
-        for (int side = 0; side < 2; ++side)
-        {
-            const float s = side ? 1.f : -1.f;
-            const float angle = s * (.008f * spread - .014f * v.open * v.follow + (.162f + .048f * rank) * fan);
-            const float x = s * ((16 + 2 * v.open) * sx + 2 * fan);
-            const float fold = featherFit(turn, x, y, angle, s * sx * width[rank], sy * height[rank]);
-            _feathers[side][rank].show(x, y, s * sx * fold, sy * fold, angle);
-        }
+        const auto feather = v.pinion(rank, beat);
+        for (auto& wing : _feathers)
+            wing[rank].show(feather.x, feather.y, feather.sx, feather.sy, feather.angle);
     }
 }

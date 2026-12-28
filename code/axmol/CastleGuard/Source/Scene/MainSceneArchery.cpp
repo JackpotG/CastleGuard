@@ -37,6 +37,7 @@ bool MainScene::fireVolley(const ArrowVolley& volley, const PlayerCombatStats& s
     // 只在离弦时读取控制权。飞行中交接不能重涂这一轮已经发射的箭。
     const bool divine = !_oath.automatic;
     if (!_archer.fire(volley, stats, divine)) return false;
+    _oath.recordShot();
     // 手动和自动共用出箭事件。多重箭只响一次，后台补算不能重放离线期间的出箭声。
     if (_battleRoot->isVisible() && !_oathView.monitoring())
         _oathBow.release(_archer.heading(), _archer.reloadDuration(), divine);

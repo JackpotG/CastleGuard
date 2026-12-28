@@ -176,23 +176,24 @@ bool ModeHomePanel::handleCityTouch(const Vec2& point)
     return true;
 }
 
-void ModeHomePanel::open()
+void ModeHomePanel::open(std::optional<bool> mounted)
 {
     _queuedDeparture = {};
-    refresh();
+    refresh(mounted);
     stopAllActions();
     setPosition(Vec2::ZERO);
     setVisible(true);
 }
 
-void ModeHomePanel::refresh()
+void ModeHomePanel::refresh(std::optional<bool> mounted)
 {
     const auto& data = GameData::getInstance();
     const auto& economy = data.economy();
     if (_city)
     {
         _city->setAmounts(economy.totalCoins(), economy.totalCrystals());
-        _city->open(data.nextStage(), data.tower().machine.tier, data.tower().orders.autoBow);
+        _city->open(data.nextStage(), data.tower().machine.tier,
+                    mounted.value_or(data.attendanceAt(data.nextStage()) == Attendance::Free && data.tower().orders.autoBow));
         return;
     }
     _wallet->setString(StringUtils::format("金币 %d     水晶 %d", economy.totalCoins(),

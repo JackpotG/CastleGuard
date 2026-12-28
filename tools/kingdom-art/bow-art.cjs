@@ -128,7 +128,7 @@ module.exports = function bowArt() {
     });
   }
   // 使用随项目分发的字体烘焙描金状态字，桌面和无字体的小游戏包保持一致。
-  for (const [key, text] of [["auto","自动机接防"],["divine","神明接管"]]){
+  for (const [key, text] of [["auto","自动机接防"],["divine","神明降临"]]){
     part(key,-102,-28,204,56,2,(p,c)=>{
       c.translate(0,-3.5);
       c.font='30px "CG"';

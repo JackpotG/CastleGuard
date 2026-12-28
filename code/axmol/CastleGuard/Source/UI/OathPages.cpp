@@ -5,6 +5,8 @@
 #include "UI/UpgradeDetailPanel.h"
 #include "UI/OathArt.h"
 #include "UI/GrowthLore.h"
+#include "UI/WatchIllustration.h"
+#include "Progression/GameData.h"
 
 using namespace ax;
 using namespace oath;
@@ -29,7 +31,7 @@ constexpr const char* EFFECTS[][4] = {{"敌军放缓","时长加倍","加深减�
     {"吸收墙伤","加厚屏障","挡一次重击","危城施放免死一次"},
     {"标记增伤","印记生效时，中箭驱散魔封","击杀传递","再按区域齐射"},
     {"降低途损","强化护送","加倍保全","再按召回并停收"}};
-constexpr const char* STOPS[] = {"本场记录","首领前休整","已全部通关","城破停机","主动召回","权限关闭","待领首通奖励","关卡已变更"};
+
 int balance(Token token,const EconomyModel& wallet,const Faith& faith)
 {
     if(token==Token::Faith) return faith.points;
@@ -103,10 +105,8 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
     const auto& r=p.rules;
     if(!m.tier)
     {
-        auto* bell=IconView::create();
-        _pageRoot->addChild(bell);
-        bell->show(oath_art::BELL,65);
-        bell->setPosition(0,229);
+        WatchIllustration::place(_pageRoot,{0,239},1);
+        KingdomPanel::divider(_frame,{0,142},510);
         label("神明离席时，钟楼接守圣弓",0,115,24);
         for(int i=0;i<3;++i)
         {
@@ -123,37 +123,66 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
         purchase(p,wallet,detail,A::Promote,0);
         return;
     }
-    label(tierName(m.tier),0,312,24);
-    button(o.autoBow?"开场自动":"开场亲征",-154,238,288,{C::Edit,A::Auto},o.autoBow?oath_art::part(Ring):oath_art::FAITH);
-    button(std::string("优先 · ")+PRIORITIES[int(o.priority)],154,238,288,{C::Edit,A::Priority},IconFrames::RESULT_TARGET);
-    if(r.casting)
+    const auto& data=GameData::getInstance();
+    WatchIllustration::place(_pageRoot,{0,255},m.tier);
+    label(tierName(m.tier),0,141,25,KingdomPanel::gold);
+    KingdomPanel::divider(_frame,{0,110},560);
+    const bool magic=r.casting && m.tier>=Machine::requiredTier(Core);
+    button(o.autoBow?"普通关 · 自动":"普通关 · 亲征",-150,56,282,{C::Edit,A::Auto},
+           o.autoBow?oath_art::part(Ring):oath_art::FAITH);
+    button(std::string("优先 · ")+PRIORITIES[int(o.priority)],150,56,282,
+           {C::Edit,A::Priority},IconFrames::RESULT_TARGET);
+    if(magic)
+        button(_tactics?"收起施法指令":"施法指令",0,-20,270,{C::Tactics},IconFrames::progression("magic_tower"));
+    if(magic && _tactics)
     {
-        const bool unlocked=m.tier>=Machine::requiredTier(Core);
+        button(o.cast?"自动施法 · 开":"自动施法 · 关",-150,-132,280,{C::Edit,A::Casting},oath_art::part(Core));
+        button(StringUtils::format("留蓝 %d%%",o.reserve),150,-132,280,{C::Edit,A::Reserve},IconFrames::CHOICE_MANA_CHARM,o.cast);
         const bool sacrifice=r.ritual==Ritual::Sacrifice || (r.ritual==Ritual::Either && o.sacrifice);
-        button(o.cast?"凡人施法 · 开":"凡人施法 · 关",-154,147,288,{C::Edit,A::Casting},IconFrames::progression("magic_tower"),unlocked);
-        button(StringUtils::format("留蓝 %d%%",o.reserve),154,147,288,{C::Edit,A::Reserve},IconFrames::CHOICE_MANA_CHARM,unlocked);
         const char* ritual=sacrifice?"献祭 · 击杀蓄能":"引导 · 占用一座塔";
-        if(!unlocked) label("魔导级解锁凡人施法",0,66,19,V::MUTED);
-        else if(r.ritual==Ritual::Either) button(ritual,0,66,350,{C::Edit,A::Sacrifice},oath_art::LAMP);
-        else label(ritual,0,66,20,V::MUTED);
+        if(r.ritual==Ritual::Either) button(ritual,0,-237,350,{C::Edit,A::Sacrifice},oath_art::LAMP,o.cast);
+        else label(ritual,0,-237,20,V::MUTED);
+        return;
     }
     if(!r.autonomy)
     {
-        label("进入战场后，轻触「自动」交由钟楼操弓",0,-137,21,V::MUTED);
+        label("在普通关触碰战场，随时取回圣弓",0,-151,21,V::MUTED);
         button("查看机件",0,-266,265,{C::Page,A::Auto,1},oath_art::part(Ring));
         return;
     }
-    KingdomPanel::divider(_frame,{0,0},574);
-    label("自主作战",0,-43,24);
-    button(o.attackBoss?"首领 · 继续":"首领 · 坚守",-154,-114,288,{C::Edit,A::Boss},IconFrames::progression("fatal_blow"));
-    button(o.hold?"坚守 · 重守":"坚守 · 休整",154,-114,288,{C::Edit,A::Hold},IconFrames::progression("city_wall"));
-    button("上一关",-210,-199,152,{C::Stage,A::Auto,_repeat-1},"",_repeat>1);
-    label(StringUtils::format("重守第 %d 关",_repeat),0,-199,20);
-    button("下一关",210,-199,152,{C::Stage,A::Auto,_repeat+1},"",_repeat<next);
-    label(StringUtils::format("每 %d 胜运回 · 离线 %d 分钟 · 城破损失货物和机件",r.deliveryInterval,r.offlineMinutes),0,-286,18,V::WARNING);
-    button(StringUtils::format("连续推进  %d%%",r.advancePercent),-154,-393,288,{C::Advance},oath_art::part(oath::Command));
-    button(StringUtils::format("反复守关  %d%%",r.repeatPercent),154,-393,288,{C::Repeat,A::Auto,_repeat},oath_art::CART);
+    const int stage=_repeatMode?_repeat:next;
+    const auto reason=data.attendanceAt(stage);
+    const bool blocked=reason!=Attendance::Free;
+    KingdomPanel::inset(_frame,{-292,-339,584,magic?265.f:320.f});
+    for(int i=0;i<2;++i)
+    {
+        const bool active=_repeatMode==bool(i);
+        const Rect tab(i?5:-269,magic?-142:-102,264,50);
+        KingdomPanel::tab(_frame,tab,active);
+        label(i?"重守一关":"连续推进",tab.getMidX(),tab.getMidY(),21,active?KingdomPanel::ink:KingdomPanel::pale);
+        target({tab.getMidX(),tab.getMidY()},tab.size,{C::Route,A::Auto,i});
+    }
+    const float y=magic?-191:-165;
+    if(_repeatMode)
+    {
+        button("上一关",-184,y,133,{C::Stage,A::Auto,_repeat-1},"",_repeat>1);
+        button("下一关",184,y,133,{C::Stage,A::Auto,_repeat+1},"",_repeat<next);
+    }
+    label(StringUtils::format(_repeatMode?"第 %d 关":"从第 %d 关出发",stage),0,y,24);
+    const char* gate=reason==Attendance::Boss?"须亲自战胜这位首领，守军才能接防":
+                     reason==Attendance::Story?"关键剧情，需要神明亲临":"新手教学，需要亲自操弓";
+    label(blocked?gate:StringUtils::format("回收 %d%%    ·    每 %d 胜运回    ·    离线 %d 分钟",
+          _repeatMode?r.repeatPercent:r.advancePercent,r.deliveryInterval,r.offlineMinutes),0,-254,19,
+          blocked?KingdomPanel::gold:KingdomPanel::pale);
+    label(blocked?"自动机在关前等候，等待期间没有战损":"城破可能损失物资，机件也会受损",0,-301,17,V::MUTED);
+    if(blocked)
+        button(stage==next?"响应求援":"此关须亲征",0,-407,384,{C::Summon},oath_art::BELL,stage==next);
+    else if(!_repeatMode && !data.hasUnclearedStages())
+        button("已全部通关",0,-407,384,{C::Advance},"",false);
+    else
+        button(_repeatMode?"派遣重守":"派遣守军",0,-407,384,{_repeatMode?C::Repeat:C::Advance,A::Auto,_repeatMode?_repeat:0},oath_art::CART);
 }
+
 void OathView::machine(const Progress& p,const EconomyModel& wallet)
 {
     const auto& m=p.machine;
@@ -285,6 +314,7 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
 void OathView::report(const Progress& p)
 {
     const auto& a=p.report;
+    if(!p.journal.entries().empty()) button("离线记录",0,-342,276,{C::History},oath_art::CART);
     if(!a.stage && a.stop==Stop::None)
     {
         auto* cart=IconView::create();
@@ -295,7 +325,9 @@ void OathView::report(const Progress& p)
         button("前往守城",0,-160,256,{C::Page});
         return;
     }
-    label(StringUtils::format("第 %d 关 · 第 %d 波    %s",a.stage,a.wave,STOPS[int(a.stop)]),0,286,25);
+    const auto title=a.stage?StringUtils::format("第 %d 关 · 第 %d 波    %s",a.stage,a.wave,oathStopText(a.stop)):
+        std::string(oathStopText(a.stop));
+    label(title,0,286,25);
     auto stat=[&](int ix,const std::string& frame,const std::string& name,const std::string& value) {
         const float x=(ix%3-1)*194.f, y=169.f-(ix/3)*142;
         auto* icon=IconView::create();
@@ -314,13 +346,13 @@ void OathView::report(const Progress& p)
     stat(6,IconFrames::progression("burn"),"途损",std::to_string(-a.lost));
     stat(7,IconFrames::progression("fatal_blow"),"洗劫",std::to_string(-a.raided));
     stat(8,oath_art::FAITH,"信仰","+"+std::to_string(a.faith));
-    label(StringUtils::format("入库净额  %+d 金币",a.delivered-a.raided),0,-287,26,V::GREEN);
+    label(StringUtils::format("入库净额  %+d 金币",a.delivered-a.raided),0,-260,24,V::GREEN);
     for(int i=0;i<PartCount;++i)
         if(p.machine.damage[i])
         {
-            button(std::string("检修 · ")+PARTS[i],0,-401,314,{C::Page,A::Repair,1},oath_art::part(i));
+            button(std::string("检修 · ")+PARTS[i],0,-423,314,{C::Page,A::Repair,1},oath_art::part(i));
             _part=i;
             return;
         }
-    button("返回王城",0,-401,288,{C::Close});
+    button("返回王城",0,-423,288,{C::Close});
 }

@@ -197,7 +197,7 @@ bool MainScene::init()
     _archeryView.init(_battleRoot);
     _tutorialView.init(this, _battleRoot);
     _battleSettings.init(this);
-    _oathBow.init(_worldRoot, _battleRoot);
+    _oathBow.init(_worldRoot);
     _oathView.init(this, [this](OathView::Input input) { handleOathInput(input); });
     // 技能栏同理：必须先于 buildBattlefield 创建（布局重排在重建战场时统一做）
     _skillHud.init(this, _battleRoot);
@@ -243,8 +243,7 @@ bool MainScene::init()
     // scheduleUpdate() is required to ensure update(float) is called on every loop
     scheduleUpdate();
 
-    if (GameData::getInstance().expeditionStage()) launchExpedition();
-    else showEntryMenu();
+    restoreExpedition();
 
     return true;
 }
@@ -257,6 +256,7 @@ bool MainScene::init()
 void MainScene::buildBattlefield()
 {
     clearCoinPickups();
+    const float bowRotation = _archer.rotation();
     // 已装填的真实箭属于旧弓的子节点；先取回场景池，再销毁旧战场。
     _archer.clear();
     _archer.removeBow();
@@ -359,7 +359,7 @@ void MainScene::buildBattlefield()
 
     const auto mount = kingdom_layout::bowPivot(Rect(origin, visibleSize), wallTop);
     const float scale = kingdom_layout::wallScale(visibleSize);
-    _archer.placeBow(_worldRoot, mount, 0.f, scale, 5);
+    _archer.placeBow(_worldRoot, mount, bowRotation, scale, 5);
     _oathBow.layout(mount, scale);
     _oathView.layout(Rect(origin, visibleSize));
 
@@ -1813,6 +1813,10 @@ void MainScene::showModeSelect()
 
 void MainScene::showCampaignMenu(bool animateReturn)
 {
+    // 胜负、回城和查看战报都不发出换弓指令。首次进入王城才从存档读取开场命令。
+    const bool keepBow = _mode->mode == GameMode::Campaign &&
+        (_gameState == GameState::update || _gameState == GameState::pause ||
+         _gameState == GameState::end || isCampaignCityMenuOpen());
     const bool returningFromBattle = animateReturn ||
         (_settlementView.isVisible() && _mode->home == HomeKind::CampaignCity);
     stopContinuousFire();
@@ -1831,10 +1835,9 @@ void MainScene::showCampaignMenu(bool animateReturn)
 #endif
     _oathView.close();
     _oathBow.silence();
-    _campaignMenuPanel->open();
+    _campaignMenuPanel->open(keepBow ? std::optional<bool>(_oathBow.automatic()) : std::nullopt);
+    _oathBow.setControl(_campaignMenuPanel->city()->bowPose().mounted);
     _campaignMenuPanel->city()->setGuardHits(_monsterBalance.parameters(MonsterType::Buckler).guardHits);
-    _archer.resetAim();
-    _archer.resetCooldown();
     _archer.refreshLoaded(currentCombatStats());
     _runBuffLabel->setVisible(false);
     _gameState = GameState::menu1;
@@ -1963,7 +1966,22 @@ void MainScene::selectMode(GameMode mode)
     }
 }
 
-void MainScene::beginCampaignBattle()
+bool MainScene::offerSummons()
+{
+    const auto& data = GameData::getInstance();
+    const auto reason = data.attendanceAt(data.nextStage());
+    if (reason != Attendance::Boss && reason != Attendance::Story) return false;
+    // 结算和工坊也能直接出发。先落在王城，让「稍后再战」有明确的返回位置。
+    if (!isCampaignCityMenuOpen() || _upgradePanel->isVisible())
+    {
+        _settlementView.hide();
+        showCampaignMenu();
+    }
+    _oathView.summons(reason, data.nextStage());
+    return true;
+}
+
+void MainScene::beginCampaignBattle(bool answered)
 {
     if (_campaignTransitioning) return;
     _guide.accept(GuideTarget::Gate);
@@ -1978,6 +1996,7 @@ void MainScene::beginCampaignBattle()
         offerCampaignReward(pendingStage);
         return;
     }
+    if (!answered && offerSummons()) return;
     refreshCampaignFacilities();
     _campaignTransitioning = true;
     _battleRoot->setVisible(true);
@@ -1985,15 +2004,16 @@ void MainScene::beginCampaignBattle()
         EaseSineInOut::create(MoveTo::create(1.10f, Vec2::ZERO)),
         CallFunc::create([this]() {
             _campaignTransitioning = false;
-            startRun();
+            startRun(true);
         }), nullptr));
 }
 
 // 闯关从主城里的“下一关”开局；核心与无尽没有关卡进度，从各自的起点开局。
-void MainScene::startRun()
+void MainScene::startRun(bool answered)
 {
     if (_mode->waveSource == WaveSource::CampaignLevel)
     {
+        if (!answered && offerSummons()) return;
         const int stage = GameData::getInstance().nextStage();
         _levelIndex = static_cast<size_t>(stage - 1);
     }
@@ -2003,11 +2023,11 @@ void MainScene::startRun()
 // 重开本局：闯关重打当前关（不看存档里的下一关），其余玩法与重新开局相同。
 void MainScene::restartRun()
 {
-    launchRun();
+    launchRun(true);
 }
 
 // 三种玩法共用的开局路径：重置战场 → 按档案取波次 → 刷新界面。
-void MainScene::launchRun()
+void MainScene::launchRun(bool continueControl)
 {
     _runBuffs.reset();
     resetBattleForRun();
@@ -2017,7 +2037,7 @@ void MainScene::launchRun()
         !GameData::getInstance().hasClearedLevel(currentLevel().id))
         _tutorial.begin(CampaignCatalog::shared().campaign().levels(), _levelIndex);
     applyLevelModifiers();
-    resetOath();
+    resetOath(continueControl);
     _guide.launch(_mode->mode == GameMode::Campaign && !GameData::getInstance().tower().trip.startMs);
     refreshRunBuffHUD();
     AXLOGI("[{}] run started: stage={}, waves={}, wallHP={}, arrowDamage={}, multiShot={}, fireInterval={:.3f}",
@@ -2868,6 +2888,7 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
             switch (_settlementView.actionAt(t->getLocation()))
             {
             case SettlementView::Action::Next:
+                if (_mode->mode == GameMode::Campaign && offerSummons()) break;
                 ++_levelIndex;
                 restartRun();
                 break;
@@ -3066,6 +3087,9 @@ void MainScene::advanceBattle(float delta)
     // 关卡变化：横幅淡出、开战前停顿。停顿期间不出怪，让玩家看清规则。
     updateLevelModifiers(delta);
     // 波次管理：JSON 数据驱动出怪（取代写死的固定间隔）
+    // 亲征必须实际开弓。等第一名敌人进入引导区后再等待输入，保留瞄准与手势教学。
+    if (_oath.needsFirstShot() && guideEnemy(Rect(_director->getVisibleOrigin(), _director->getVisibleSize())).size.width > 0)
+        return;
     if (_briefingHold <= 0.0f) updateWaves(delta);
 
     // 射箭冷却每帧衰减；沙盒“射箭无冷却”只在开发构建存在。
@@ -3158,14 +3182,28 @@ void MainScene::update(float delta)
 
     }  // switch
     if (_expeditionEnded) finishExpeditionStage();
+    completeOfflineReturn();
     if (_gameState != GameState::update || _oathView.monitoring())
         _archeryView.clear();
     _projectiles->setVisible(_battleRoot->isVisible());
+    if (isCampaignCityMenuOpen())
+    {
+        _archer.settleAim(delta);
+        if (_archer.reloadRemaining() > 0)
+        {
+            _archer.advanceCooldown(delta, false);
+            _archer.refreshLoaded(currentCombatStats());
+        }
+    }
     if (isCampaignCityMenuOpen() && !_campaignTransitioning && !_oathView.opened() && !_upgradePanel->isVisible())
     {
         auto* city = _campaignMenuPanel->city();
         const bool blessed = city->blessing();
+        const bool mounted = city->bowPose().mounted;
         _campaignMenuPanel->advanceCity(delta);
+        // 光球送达或书阁重温演出。出征回调可能已在同一帧移交给战场。
+        if (isCampaignCityMenuOpen() && mounted != city->bowPose().mounted)
+            _oathBow.setControl(city->bowPose().mounted);
         if (!blessed && city->blessing()) _oathBow.bless();
     }
     updateOathView(delta);

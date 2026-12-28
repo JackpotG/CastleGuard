@@ -147,7 +147,11 @@ private:
     void takeCommand();
     void invokeMiracle();
     void onOathKill(MonsterInstanceId id, MonsterType type);
-    void resetOath();
+    void resetOath(bool continueControl);
+    void restoreExpedition();
+    void beginOfflineReturn();
+    void completeOfflineReturn();
+    void showExpeditionResult();
     void launchExpedition();
     void finishExpeditionStage();
     void updateExpedition();
@@ -344,10 +348,11 @@ private:
     void showRoguelikeMenu();
     void showCurrentModeMenu();
     void selectMode(GameMode mode);
-    void beginCampaignBattle();
+    bool offerSummons();
+    void beginCampaignBattle(bool answered = false);
     // 三种玩法共用一条开局路径：重置战场 → 按档案取波次 → 刷新界面。差别只在 _mode 档案里。
-    void startRun();      // 从当前玩法的起点开局（闯关取主城里的下一关）
-    void launchRun();     // 开局公共路径：清场、取波次、刷新界面
+    void startRun(bool answered = false);      // 从当前玩法的起点开局（闯关取主城里的下一关）
+    void launchRun(bool continueControl = false);     // 开局公共路径：清场、取波次、刷新界面
     void configureWaves();
     void refreshWallPlaque();
     void resetBattleForRun();

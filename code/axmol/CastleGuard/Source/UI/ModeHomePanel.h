@@ -5,6 +5,7 @@
 #include "ui/CocosGUI.h"
 
 #include <functional>
+#include <optional>
 #include <utility>
 
 class PanelArt;
@@ -26,7 +27,7 @@ public:
     bool initWithKind(ModeHomeKind kind);
     static float cityPanDistance(const ax::Size& visibleSize);
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize);
-    void open();
+    void open(std::optional<bool> mounted = std::nullopt);
     bool handleCityTouch(const ax::Vec2& screenPoint);
     void advanceCity(float dt);
     void departAfterBell(std::function<void()> depart);
@@ -37,7 +38,7 @@ public:
     void setWorkshopCallback(std::function<void()> callback) { _workshopCallback = std::move(callback); }
 
 private:
-    void refresh();
+    void refresh(std::optional<bool> mounted);
 
     ModeHomeKind _kind = ModeHomeKind::Campaign;
     PanelArt* _backdrop       = nullptr;

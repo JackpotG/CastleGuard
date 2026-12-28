@@ -58,8 +58,12 @@ public:
     bool dispatch(oath::Order order, int64_t now, int repeatStage = 0);
     void recall(oath::Stop reason);
     void delayExpedition(int64_t delay);
+    void beginOfflineReturn(int64_t now);
+    void finishOfflineReturn();
+    void acknowledgeOfflineReturn();
     void takeCommand(bool summon);
     int expeditionStage() const;
+    Attendance attendanceAt(int stage) const;
     SettlementSummary settleEndlessRun();
     SettlementSummary settlePracticeRun(bool victory);
     std::vector<SkillId> beginStage(int stage);

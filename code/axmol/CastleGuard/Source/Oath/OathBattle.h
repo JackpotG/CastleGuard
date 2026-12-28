@@ -83,9 +83,16 @@ struct Battle
     MonsterInstanceId commanded = 0;
     float commandDelay = 0;
     bool automatic = false, alarm = false;
+    void begin(Attendance reason, const Progress& progress, bool continueControl, float heading);
+    bool canDelegate() const { return _attendance == Attendance::Free; }
+    bool needsFirstShot() const { return !canDelegate() && !result.manualShot; }
+    void require(Attendance reason) { _attendance = reason; result.manualShot = false; }
+    void recordShot() { if (!automatic) result.manualShot = true; }
     void coordinate(float delta, const Machine& machine, MonsterInstanceId target);
     void engage(float heading);
     bool takeOver(bool crisis);
     bool coordinates(const Progress& p) const { return automatic && p.machine.functional(Command); }
+private:
+    Attendance _attendance = Attendance::Free;
 };
 }

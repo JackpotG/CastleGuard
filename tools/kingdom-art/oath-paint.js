@@ -82,6 +82,12 @@ function oathBowPaint(ctx, sprite = () => {}) {
   }
 
   function outerLimb(tip,open,tension){
+    // 与 BowLimbs 的机架臂和鎏金臂交叠时序一致，展开途中也不跳轮廓。
+    group(0,0,1,1,0,1-ease(.82,1,open),()=>mountedLimb(tip,tension));
+    group(0,0,1,1,0,open,()=>gildedLimb(tip));
+  }
+
+  function mountedLimb(tip,tension){
     const mid=tip*.43-4.3*tension;
     path([36,-5,50,mid-7,65,tip-6,74,tip-2,84,tip-13,81,tip+2,74,tip+6,62,tip+1,
       49,mid+3,36,7,39,1],gradient(0,-7,0,tip+7,'#fffbd7','#ffba44','#86381e','#e29429','#ffcf69'),'#582f25',2.3);
@@ -92,23 +98,45 @@ function oathBowPaint(ctx, sprite = () => {}) {
     path([66,tip-6,74,tip-3,84,tip-14,81,tip,75,tip+5,71,tip+2],
       gradient(65,tip+1,83,tip-7,'#b7641c','#ffe88b','#fff6c6'),'#672f1a',1.3);
     line([74,tip,82,tip-10],'#fffff0',1.3);
-    group(0,0,1,1,0,open,()=>{
-      // 切面露出鎏金的榫口和一条晶蓝色凹槽。
-      path([35,-6,42,-2,46,1,42,7,35,8,38.4,1],bronze(35,11),'#6c391b',1.2);
-      path([36,-4.5,42,1,36,6.5,38.8,1],
-        gradient(36,-4,36,7,'#b3ffff','#35ebfc','#197ca3','#8bfffa'),'#0b5d74',.62);
-      line([36,-4.3,39.4,1,36.2,6.2],'#deffff',.95);
-      line([37,-5,43,-.8,41,5.3,37.5,6.6],'#fff2ae',.75);
-      path([46,mid-6,57,mid-7,54,mid-4,63,mid-2,59,mid+1,66,tip-5,55,mid+3],
-        gradient(0,mid-6,0,tip-4,'#fffff5','#fff1ab','#d47820'),'#80401a',1.1);
-      line([47,mid-5,56,mid-6],'#fffddd',1.4);
-      path([43,5,51,mid+1,68,tip+2,58,tip+1,49,mid+5],
-        gradient(43,6,68,tip,'#175782','#49f9f8','#fffad5'),'#55321c',1.1);
-      line([45,6,52,mid+2,62,tip],'#d4ffff',1);
-      line([72,tip+2,77,tip+1,83,tip-10],'#fffdd4',1);
-      light(40,0,9,10,'#61faff',.37);
-      star(81,tip-9,2.9,.86);
-    });
+  }
+
+  // 与 Pose::gildedDepth 共用轮廓。满展时榫口处的切线与内臂平行。
+  const gildedProfile=u=>.39*u+.61*ease(0,1,u);
+
+  // 包金外臂。弓根和弦钉处平缓收尾，金边、白金亮面和晶蓝凹槽共用同一条弧线。
+  function gildedLimb(tip){
+    const spine=u=>tip*gildedProfile(u);
+    const trace=(from,to,inner,outer)=>{
+      const points=[];
+      for(let i=0;i<=12;i++){
+        const f=i/12, u=from+(to-from)*f;
+        points.push(37+39*u,spine(u)+inner+(outer-inner)*f);
+      }
+      return points;
+    };
+    path([...trace(0,1,-5.6,-3.7),83,tip-10,82,tip-.4,79,tip+3.2,
+      ...trace(1,0,4.9,7.3),39,1],gradient(0,-5,0,tip+5,'#fff8c9','#eba73d','#833820','#d48728','#ffe08c'),'#582f25',2.25);
+    path([...trace(.02,.99,-2.7,-1.7),...trace(.99,.02,.5,3.1)],
+      gradient(38,0,76,tip,'#fce8a0','#fffef1','#fff9e6','#ffdb79','#ffffec'));
+    line(trace(.06,.94,-4.7,-2.9),'#fffbd3',1.2);
+    path([44,spine(.18)-4.8,51,spine(.36)-7.6,55,spine(.46)-6.5,63,spine(.67)-4.5,
+      54,spine(.44)-3.4,49,spine(.31)-3.2],brass(-4,11),'#934b1c',1);
+    line([46,spine(.23)-4.7,51,spine(.36)-6.5,60,spine(.59)-4.8],'#fffbca',1.2);
+    path([...trace(.1,.95,3,1),...trace(.91,.06,5,7)],
+      gradient(42,4,72,tip+2,'#115381','#40e5ee','#35d7ef','#2079a8'),'#6d411e',1.05);
+    line(trace(.11,.87,4.7,2.3),'#e9ffff',.93);
+    path([70,spine(.84)-2,76,tip-2.7,85,tip-12,82,tip-.6,77,tip+4.1,73,tip+3],
+      gradient(73,tip,83,tip-7,'#bf621c','#ffe797','#fffcef'),'#6f321a',1.18);
+    line([75,tip,82,tip-7],'#fffcef',1.2);
+
+    // 切面露出鎏金的榫口和一条晶蓝色凹槽。
+    path([35,-6,42,-2,46,1,42,7,35,8,38.4,1],bronze(35,11),'#6c391b',1.2);
+    path([36,-4.5,42,1,36,6.5,38.8,1],
+      gradient(36,-4,36,7,'#b3ffff','#35ebfc','#197ca3','#8bfffa'),'#0b5d74',.62);
+    line([36,-4.3,39.4,1,36.2,6.2],'#deffff',.95);
+    line([37,-5,43,-.8,41,5.3,37.5,6.6],'#fff2ae',.75);
+    light(40,0,9,10,'#61faff',.37);
+    star(81,tip-9,2.9,.86);
   }
 
   // 光印沿两处榫口的连线居中。背面的羽纹、正面的星芒分开绘制，保留实物切边。
@@ -189,13 +217,12 @@ function oathBowPaint(ctx, sprite = () => {}) {
     });
   }
 
-  // 闪光在离弦后顺着当下弓臂的折角掠过，不另起装填计时器。
+  // 离弦闪光沿同一条金臂弧线掠过。
   function tipGleam(tip,j){
     const u=j.flight;
     if(u<=0 || u>=1) return;
-    const a=clamp(u*3), b=clamp((u-1/3)*1.5);
-    const x=39+12*a+25*b;
-    const y=tip*(.43*a+.57*b);
+    const x=39+37*u;
+    const y=tip*gildedProfile((x-37)/39);
     const brightness=Math.sin(u*Math.PI)**.6;
     group(x,y,1,1,0,j.show*brightness,()=>{
       ctx.globalCompositeOperation='screen';

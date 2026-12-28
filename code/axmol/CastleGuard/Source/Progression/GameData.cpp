@@ -485,11 +485,16 @@ void GameData::rewindToCheckpoint()
 SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalReward, oath::Outcome outcome)
 {
     const bool away = _tower.trip.active();
+    const int crystalsBefore = _economy.totalCrystals();
+    const int faithBefore = _tower.faith.points;
+    const auto before = _tower.report;
     outcome.gross = _economy.runCoins();
     auto result = away ? _economy.discardRun(victory) : _economy.settle(victory, clearCrystalReward);
     if (result.committed)
     {
         const bool advanced = victory && _campaign.completeStage(stage, FIRST_CLEAR_LOOT_ENABLED);
+        const auto& levels = CampaignCatalog::shared().campaign().levels();
+        outcome.commitBossVictories(_campaign, result.victory, away);
         result.stageAdvanced = advanced;
         if (away && advanced)
         {
@@ -497,7 +502,7 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
             _economy.grantCrystals(result.crystalsEarned);
             result.totalCrystals = _economy.totalCrystals();
         }
-        _tower.settle(_economy, result, stage, outcome, CampaignCatalog::shared().campaign().levels(),
+        _tower.settle(_economy, result, stage, outcome, levels,
                       nextStage(), _campaign.state());
         if (away)
         {
@@ -507,7 +512,15 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
                    stage, victory, _tower.report.wins, _tower.trip.transit, _tower.report.delivered,
                    _tower.report.lost, _tower.report.raided, int(_tower.report.stop));
         }
-        _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
+        const int xp = _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
+        if (away && _tower.journal.catchingUp())
+        {
+            const auto& r = _tower.report;
+            const int raid = r.raided - before.raided;
+            _tower.journal.record({0, r.stop, stage, int(victory), result.coinsEarned + raid, raid,
+                _tower.trip.transit, r.costs - before.costs, r.lost - before.lost,
+                _economy.totalCrystals() - crystalsBefore, xp, _tower.faith.points - faithBefore});
+        }
         save();
         AXLOGI("[Progression][Campaign][Economy] run settled: stage={}, current={}, victory={}, advanced={}, kills={}, "
                "coinsEarned={}, crystalsEarned={}", stage, _campaign.state().currentLevelId, victory, advanced, result.kills,

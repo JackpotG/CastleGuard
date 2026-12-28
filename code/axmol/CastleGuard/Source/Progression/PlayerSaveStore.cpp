@@ -37,6 +37,9 @@ std::string encodeCampaign(const CampaignProgressionState& state)
     writer.Key("rewarded"); writer.StartArray();
     for (const auto& id : state.rewarded) writer.String(id.c_str());
     writer.EndArray();
+    writer.Key("personalBossWins"); writer.StartArray();
+    for (const auto& id : state.personalBossWins) writer.String(id.c_str());
+    writer.EndArray();
     writer.Key("currentLevelId"); writer.String(state.currentLevelId.c_str());
     writer.EndObject();
     return buffer.GetString();
@@ -55,6 +58,8 @@ CampaignProgressionState decodeCampaign(const std::string& text)
     };
     readIds("cleared", state.cleared);
     readIds("rewarded", state.rewarded);
+    // 旧档可能由自动机通关。只信亲征胜利记录，缺失时保留进度并在下次遇到时求援。
+    readIds("personalBossWins", state.personalBossWins);
     if (doc.HasMember("currentLevelId") && doc["currentLevelId"].IsString())
         state.currentLevelId = doc["currentLevelId"].GetString();
     return state;

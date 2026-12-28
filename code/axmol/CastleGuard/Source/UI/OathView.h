@@ -4,6 +4,8 @@
 #include "Oath/OathBattle.h"
 #include "UI/UpgradeVisuals.h"
 
+const char* oathStopText(oath::Stop reason);
+
 class IconView;
 class PanelArt;
 class UpgradeDetailPanel;
@@ -13,7 +15,8 @@ class OathView
 {
 public:
     enum class Command { None, Close, Edit, Advance, Repeat, Watch, Stop, Toggle, Invoke, Monitor,
-                         Page, Part, Branch, Miracle, Stage, Prayer };
+                         Page, Part, Branch, Miracle, Stage, Prayer, Route, Tactics,
+                         Answer, History, DismissReceipt, Summon };
     struct Input
     {
         Command command;
@@ -28,6 +31,9 @@ public:
     static std::string feedback(oath::Action action);
     void close();
     void monitor(const oath::Progress& p, int stage, int wave, int wall, int behind);
+    void summons(Attendance reason, int stage);
+    void receipt(const oath::OfflineJournal& journal, int index, bool arriving);
+    bool modal() const { return _modal; }
     bool monitoring() const { return _monitor; }
     bool opened() const { return _panel->isVisible(); }
     Input touch(ax::Vec2 point) const;
@@ -44,7 +50,9 @@ private:
     std::function<void(Input)> _send;
     std::map<GuideTarget, ax::Rect> _targets;
     int _page = 0, _branch = 0, _part = oath::PartCount, _node = 0, _repeat = 0;
-    bool _monitor = false, _prayer = false;
+    bool _monitor = false, _prayer = false, _modal = false;
+    bool _repeatMode = false, _tactics = false;
+    void dialog(float height);
     void activate(Input input);
     void target(ax::Vec2 center, ax::Size size, Input input);
     void label(const std::string& text, float x, float y, int size, ax::Color4B color = UpgradeVisuals::TEXT);

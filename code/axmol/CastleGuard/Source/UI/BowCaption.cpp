@@ -5,13 +5,15 @@ using namespace bow_motion;
 
 namespace
 {
+constexpr float captionCenter = 135.f;
 const Vec2 halfText(92.f, 18.f);
 }
 
-void BowCaption::init(Node* battle)
+void BowCaption::init(Node* world, int z)
 {
     _root = Node::create();
-    battle->addChild(_root, 1);
+    _root->setCascadeOpacityEnabled(true);
+    world->addChild(_root, z);
     _root->setVisible(false);
     for (auto& shade : _shade) shade.init(_root, "oath-glow-shade");
     _shade[0].show(0, 0, 13.17f, 2.52f, 0, .39f);
@@ -56,14 +58,16 @@ Rect BowCaption::textBounds() const
     return {center.x - half.x, center.y - half.y, 2 * half.x, 2 * half.y};
 }
 
-void BowCaption::update(bool visible, bool automatic, float elapsed)
+void BowCaption::update(float dt, bool visible, bool automatic)
 {
-    _root->setVisible(visible);
-    if (_mask) _mask->setVisible(visible);
-    if (!visible) return;
+    const auto opacity = static_cast<uint8_t>(255 * _time.advance(dt, visible, automatic));
+    _root->setVisible(opacity > 0);
+    if (_mask) _mask->setVisible(opacity > 0);
+    if (!opacity) return;
+    _root->setOpacity(opacity);
     _title[automatic ? 0 : 1].hide();
     _title[automatic ? 1 : 0].show();
-    const float enter = ease(0, .44f, elapsed);
+    const float enter = ease(0, .44f, _time.elapsed);
     if (enter == _enter) return;
     _enter = enter;
     _lines->clear();

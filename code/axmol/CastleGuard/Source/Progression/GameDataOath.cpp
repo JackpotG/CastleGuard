@@ -15,26 +15,42 @@ void GameData::loadTower(const std::string& saved)
         AXLOGW("[OathTower] invalid rollout, disabling autonomy and mortal casting");
     if (_tower.trip.active())
     {
-        if (!_tower.rules.autonomy) _tower.stop(oath::Stop::Disabled, _economy);
-        else if (_tower.trip.startMs <= 0) _tower.stop(oath::Stop::Manual, _economy);
-        else if (!_tower.machine.tier || !expeditionStage()) _tower.stop(oath::Stop::Changed, _economy);
-        else if (pendingCampaignRewardStage()) _tower.stop(oath::Stop::Reward, _economy);
+        auto reason = _tower.checkTrip(CampaignCatalog::shared().campaign().levels(), nextStage(), _campaign.state());
+        if (_tower.trip.startMs <= 0) reason = oath::Stop::Manual;
+        else if (pendingCampaignRewardStage()) reason = oath::Stop::Reward;
+        if (reason != oath::Stop::None)
+        {
+            // 旧指令可能已经停在亲征关。原先的在途物资照常交付，只记本次实际入库。
+            const int before = _economy.totalCoins();
+            _tower.stop(reason, _economy);
+            if (_economy.totalCoins() > before || reason == oath::Stop::Boss ||
+                reason == oath::Stop::Tutorial || reason == oath::Stop::Story)
+            {
+                using namespace std::chrono;
+                _tower.journal.begin(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
+                _tower.journal.record({0, reason, nextStage(), 0, _economy.totalCoins() - before});
+                _tower.journal.finish();
+            }
+        }
     }
     AXLOGI("[OathTower] world={}, autonomy={}, casting={}, ritual={}, tier={}", int(_tower.rules.world),
            _tower.rules.autonomy, _tower.rules.casting, int(_tower.rules.ritual), _tower.machine.tier);
 }
 
+Attendance GameData::attendanceAt(int stage) const
+{
+    const auto& levels = CampaignCatalog::shared().campaign().levels();
+    if (stage < 1 || stage > int(levels.size())) return Attendance::Free;
+    const auto& level = levels[stage - 1];
+    return level.requiredAttendance(_campaign.state().personalBossWins);
+}
+
 int GameData::expeditionStage() const
 {
-    if (!_tower.trip.active()) return 0;
     const auto& levels = CampaignCatalog::shared().campaign().levels();
+    if (_tower.checkTrip(levels, nextStage(), _campaign.state()) != oath::Stop::None) return 0;
     for (int i = 0; i < int(levels.size()); ++i)
-        if (levels[i].id == _tower.trip.level)
-        {
-            if (_tower.trip.order == oath::Order::Repeat)
-                return (hasClearedLevel(levels[i].id) || i + 1 == nextStage()) ? i + 1 : 0;
-            return i + 1 == nextStage() && hasUnclearedStages() ? i + 1 : 0;
-        }
+        if (levels[i].id == _tower.trip.level) return i + 1;
     return 0;
 }
 
@@ -53,6 +69,23 @@ bool GameData::dispatch(oath::Order order, int64_t now, int repeatStage)
         return false;
     save();
     return true;
+}
+
+void GameData::beginOfflineReturn(int64_t now)
+{
+    if (_tower.trip.startMs > 0 && now > _tower.trip.startMs) _tower.journal.begin(now);
+}
+
+void GameData::finishOfflineReturn()
+{
+    _tower.journal.finish();
+}
+
+void GameData::acknowledgeOfflineReturn()
+{
+    if (!_tower.journal.pending()) return;
+    _tower.journal.acknowledge();
+    save();
 }
 
 void GameData::delayExpedition(int64_t delay)

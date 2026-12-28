@@ -68,3 +68,16 @@ test("stage-specific numeric overrides validate and copy independently", () => {
   copy.monsterOverrides.boss.coinDrop = 2.5;
   assert.match(ChapterEditor.validate(data), /coinDrop/);
 });
+
+test("story and tutorial presence follow the level ID and reject unknown values", () => {
+  const data = fixture();
+  data.levels[0].presence = "tutorial";
+  data.levels[1].presence = "story";
+  assert.equal(ChapterEditor.validate(data), "");
+  data.levels.reverse();
+  assert.equal(data.levels.find(level => level.id === "c1-01").presence, "tutorial");
+  for (const invalid of [false, "auto", null, ""]) {
+    data.levels[0].presence = invalid;
+    assert.match(ChapterEditor.validate(data), /亲征/);
+  }
+});

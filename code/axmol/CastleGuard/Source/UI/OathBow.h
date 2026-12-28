@@ -10,21 +10,21 @@
 class OathBow
 {
 public:
-    void init(ax::Node* world, ax::Node* battle);
+    void init(ax::Node* world);
     void layout(ax::Vec2 pivot, float scale);
     ax::Node* createFlightLayer(ax::Node* projectiles) { return _caption.createFlightLayer(projectiles); }
-    const bow_motion::Pose& update(float dt, bool playing, int tier, bool automatic, float heading,
+    const bow_motion::Pose& update(float dt, bool audible, int tier, float heading,
                                    const BowPose& reload, std::optional<float> departingNock);
     ax::Rect captionBounds() const { return _caption.textBounds(); }
-    void showCaption(bool show) { _caption.update(show, _automatic, _elapsed); }
+    void showCaption(float dt, bool show) { _caption.update(dt, show, _handoff.automatic()); }
     void release(float heading, float interval, bool divine) { _release.launch(heading, interval, _time, divine); }
-    void descend(bool crisis);
+    void setControl(bool automatic, bool crisis = false);
+    bool automatic() const { return _handoff.automatic(); }
     void silence();
     void bless();
-    bool crisis() const { return _crisis && _elapsed < _duration; }
+    bool crisis() const { return _handoff.crisis(); }
 
 private:
-    void switchMode(bool automatic, bool crisis);
     void playMusic(bool playing);
 
     ax::Node *_root = nullptr, *_front = nullptr, *_rotor = nullptr;
@@ -35,7 +35,8 @@ private:
     BowRelease _release;
     BowCaption _caption;
     bow_motion::Pose _pose{};
-    float _time = 0, _elapsed = 1, _duration = 0, _handoff = 1, _blessing = 0;
-    bool _automatic = false, _crisis = false, _watchMusic = false;
+    bow_motion::Handoff _handoff;
+    float _time = 0, _blessing = 0;
+    bool _watchMusic = false;
     int _music = -1;
 };

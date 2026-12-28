@@ -93,6 +93,7 @@ void MainScene::resolveResearchBurst(const SpellBurst& burst)
 void MainScene::updateResearchBattle(float delta)
 {
     for (const auto& burst : _researchCasts.advance(delta)) resolveResearchBurst(burst);
+    if (_oath.needsFirstShot()) return;
     std::vector<DefenseTarget> targets;
     for (const auto& monster : _monsterPool)
     {

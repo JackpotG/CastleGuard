@@ -23,6 +23,9 @@ def validate_campaign(data):
     levels = data.get("levels")
     if not isinstance(levels, list):
         raise ValueError("缺少关卡列表")
+    for level in levels:
+        if isinstance(level, dict) and "presence" in level and level["presence"] not in ("tutorial", "story"):
+            raise ValueError("亲征类型必须是 tutorial 或 story")
     if version == 1:
         return
     chapters = data.get("chapters")

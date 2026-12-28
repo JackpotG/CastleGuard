@@ -22,7 +22,7 @@ std::string Progress::encode() const
     list("levels", machine.levels); list("damage", machine.damage);
     field("faith", faith.points); field("prayers", faith.prayers); field("path", int(faith.path));
     field("offered", faith.offered); field("selected", faith.selected); list("tree", faith.tree);
-    field("priority", int(orders.priority)); field("boss", orders.attackBoss); field("hold", orders.hold);
+    field("priority", int(orders.priority));
     field("cast", orders.cast); field("auto", orders.autoBow); field("reserve", orders.reserve);
     field("sacrifice", orders.sacrifice); field("order", int(trip.order));
     w.Key("level"); w.String(trip.level.c_str());
@@ -32,6 +32,18 @@ std::string Progress::encode() const
     field("hits", report.hits); field("gathered", report.gathered); field("costs", report.costs);
     field("delivered", report.delivered); field("lost", report.lost); field("raided", report.raided);
     field("earned", report.faith);
+    field("unread", journal.pending());
+    w.Key("returns"); w.StartArray();
+    for (const auto& r : journal.entries())
+    {
+        w.StartObject();
+        field("at", r.returnedAt); field("stop", int(r.stop)); field("stage", r.stage);
+        field("wins", r.wins); field("delivered", r.delivered); field("raided", r.raided);
+        field("transit", r.transit); field("costs", r.costs); field("lost", r.lost);
+        field("crystals", r.crystals); field("xp", r.experience); field("faith", r.faith);
+        w.EndObject();
+    }
+    w.EndArray();
     w.EndObject();
     return buf.GetString();
 }
@@ -69,7 +81,6 @@ void Progress::restore(const std::string& text)
         if ((faith.offered & (1 << i)) && (v & 1)) faith.tree[i] = v & 6 ? v : 1;
     }
     orders.priority = Policy(number("priority", int(Policy::Count) - 1));
-    orders.attackBoss = number("boss", 1); orders.hold = number("hold", 1);
     orders.autoBow = number("auto", 1); orders.cast = number("cast", 1);
     orders.reserve = number("reserve", 75, 25); orders.sacrifice = number("sacrifice", 1);
     if (doc.HasMember("level") && doc["level"].IsString() && validCampaignId(doc["level"].GetString()) &&
@@ -80,10 +91,28 @@ void Progress::restore(const std::string& text)
         trip.transit = number("transit");
         if (!trip.active()) trip = {};
     }
-    report.stop = Stop(number("stop", int(Stop::Changed))); report.stage = number("stage");
+    report.stop = Stop(number("stop", int(Stop::Story))); report.stage = number("stage");
     report.wave = number("wave"); report.wins = number("wins"); report.wall = number("wall", 100);
     report.shots = number("shots"); report.hits = number("hits"); report.gathered = number("gathered");
     report.costs = number("costs"); report.delivered = number("delivered"); report.lost = number("lost");
     report.raided = number("raided"); report.faith = number("earned");
+    if (doc.HasMember("returns") && doc["returns"].IsArray())
+    {
+        std::vector<OfflineReceipt> entries;
+        for (const auto& row : doc["returns"].GetArray())
+        {
+            if (entries.size() == OfflineJournal::capacity) break;
+            if (!row.IsObject() || !row.HasMember("at") || !row["at"].IsInt64() ||
+                row["at"].GetInt64() <= 0 || row["at"].GetInt64() > 253402300799999LL) continue;
+            auto read = [&](const char* key) {
+                return row.HasMember(key) && row[key].IsInt() ? std::max(0, row[key].GetInt()) : 0;
+            };
+            if (!read("stage") || read("stop") > int(Stop::Story)) continue;
+            entries.push_back({row["at"].GetInt64(), Stop(read("stop")), read("stage"), read("wins"),
+                read("delivered"), read("raided"), read("transit"), read("costs"), read("lost"),
+                read("crystals"), read("xp"), read("faith")});
+        }
+        journal.restore(std::move(entries), number("unread", 1));
+    }
 }
 }
