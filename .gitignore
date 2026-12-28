@@ -14,6 +14,8 @@ tools/wechat/capability-sdk/
 
 # ---- C++ 构建产物 ----
 /build/
+# Android 本机测试签名，独立于可清理的构建缓存
+/.castleguard/android/
 code/axmol/*/build/
 code/axmol/*/build-*/
 code/axmol/*/run.bat

@@ -4,6 +4,26 @@
     "presentation": { "panel": "shared", "reveal": "silent", "showReuseMessage": false },
     "tasks": [
         {
+            "label": "CastleGuard: Android APK（最新提交）",
+            "type": "process",
+            "command": "python3",
+            "windows": { "command": "python" },
+            "args": ["${workspaceFolder}/tools/android/build.py"],
+            "group": "build",
+            "presentation": { "reveal": "always" },
+            "problemMatcher": []
+        },
+        {
+            "label": "CastleGuard: Android APK（当前工作区）",
+            "type": "process",
+            "command": "python3",
+            "windows": { "command": "python" },
+            "args": ["${workspaceFolder}/tools/android/build.py", "--worktree"],
+            "group": "build",
+            "presentation": { "reveal": "always" },
+            "problemMatcher": []
+        },
+        {
             "label": "CastleGuard: build Windows game",
             "dependsOrder": "sequence",
             "dependsOn": [
