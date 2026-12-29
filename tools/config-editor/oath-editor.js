@@ -84,6 +84,6 @@ const OathEditor = (() => {
     return '<div class="field-grid">'+number("mechanicalPercent","机械 · 进阶与改良支付比例 %")+'</div>'+
       tables.slice(0,2).map(table).join("");
   }
-  return {validate,setValue,render,renderLore,validateLore,editLore};
+  return {validate,setValue,render,renderLore,validateLore,editLore,parts,branches,nodes,currencies,tiers:tables[0][2]};
 })();
 if (typeof module !== "undefined") module.exports = OathEditor;

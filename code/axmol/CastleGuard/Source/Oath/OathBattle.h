@@ -41,7 +41,7 @@ public:
     // A sacrificed charge is committed at preparation, mana only on release.
     int advance(float dt, const Progress& p, int towers, int readySlot);
     void cancel() { _slot = -1; _remaining = 0; }
-    void onKill() { _energy = std::min(5, _energy + 1); }
+    void onKill(const OathTuning& t = {}) { _energy = std::min(t.energyCap, _energy + 1); }
     bool busyTower() const { return _slot >= 0 && !_sacrifice; }
     bool strained() const { return _strain > 0; }
     float remaining() const { return _remaining; }
@@ -57,21 +57,21 @@ class Miracles
 {
 public:
     enum class Effect { None, Slow, Pierce, Shield, Mark, Volley, Escort, Recall };
-    Effect invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, bool away);
+    Effect invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, bool away, const OathTuning& tuning = {});
     int absorb(int damage, int hp);
     bool breaksShield(MonsterInstanceId id) const { return _expose && id == _marked; }
     bool marked(MonsterInstanceId id) const { return _marked && id == _marked; }
     void killed(MonsterInstanceId id, MonsterInstanceId successor);
     void advance(float dt);
-    float timeScale() const { return _slow > 0 ? (_echo ? .22f : .45f) : 1; }
+    float timeScale() const { return _slow > 0 ? _scale : 1; }
     bool used() const { return _used; }
     bool followUp() const { return _followUp; }
     int protection() const { return _protection; }
 private:
-    bool _used = false, _followUp = false, _echo = false, _lastStand = false;
+    bool _used = false, _followUp = false, _lastStand = false;
     bool _expose = false, _transfer = false, _heavy = false;
     int _shield = 0, _protection = 0;
-    float _slow = 0, _markTime = 0;
+    float _scale = 1, _slow = 0, _markTime = 0;
     MonsterInstanceId _marked = 0;
 };
 struct Battle

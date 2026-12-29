@@ -1,4 +1,7 @@
 #include "UI/OathView.h"
+#include "UI/TowerBoard.h"
+#include "UI/TowerIcons.h"
+#include "UI/OathLayout.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
 #include "UI/KingdomPanel.h"
@@ -30,7 +33,7 @@ constexpr const char* NODES[][4] = {{"钟声止息","凝光","回响","黎明一
 constexpr const char* EFFECTS[][4] = {{"敌军放缓","时长加倍","加深减速","再按贯穿前方"},
     {"吸收墙伤","加厚屏障","挡一次重击","危城施放免死一次"},
     {"标记增伤","印记生效时，中箭驱散魔封","击杀传递","再按区域齐射"},
-    {"降低途损","强化护送","加倍保全","再按召回并停收"}};
+    {"携带降低离线途损","携带强化离线护送","携带加倍保全","再次施展召回车队"}};
 
 int balance(Token token,const EconomyModel& wallet,const Faith& faith)
 {
@@ -42,14 +45,13 @@ std::string currency(Token token)
     if(token==Token::Faith) return oath_art::FAITH;
     return V::currencyFrame(token==Token::Crystals ? Currency::Crystals : Currency::Coins,11);
 }
-std::string symbol(int branch,int node)
+std::string nodeName(const TowerTree& tree,int i)
 {
-    static const std::string icons[][4]={
-        {oath_art::BELL,IconFrames::progression("mana_flow"),IconFrames::progression("frost_nova"),IconFrames::progression("power_shot")},
-        {IconFrames::progression("wall_armor"),IconFrames::progression("city_wall"),IconFrames::progression("thorn_armor"),oath_art::FAITH},
-        {IconFrames::RESULT_TARGET,IconFrames::progression("fatal_blow"),IconFrames::progression("lightning_strike"),IconFrames::progression("arrow_rain")},
-        {oath_art::LAMP,oath_art::CART,IconFrames::CHOICE_SUPPLIES,IconFrames::CHOICE_COINS}};
-    return icons[branch][node];
+    const auto& n=tree.nodes[i];
+    if(!n.name.empty()) return n.name;
+    if(i==TowerTree::Whole) return "整机";
+    if(i<TowerTree::Whole) return PARTS[i];
+    return NODES[n.branch][(i-TowerTree::Roots)%4];
 }
 std::string tierName(int tier)
 {
@@ -58,8 +60,6 @@ std::string tierName(int tier)
 DetailContent promotion(const Machine& m)
 {
     DetailContent detail;
-    constexpr const char* next[]={"朝向当前敌人，转向和装填需要时间","追踪同一目标，减少往返转向",
-        "按箭速和目标移动预瞄","与魔法塔协同分配目标","装配魔导核心","强化全套机件"};
     auto upgraded=m;
     detail.title=tierName(m.tier);
     detail.lore=GrowthLore::shared().tier(m.tier);
@@ -67,7 +67,13 @@ DetailContent promotion(const Machine& m)
     detail.action=detail.complete?"最高阶":m.tier?"进阶":"装配";
     if(!detail.complete)
     {
-        detail.description=next[m.tier];
+        if (!m.tier) detail.description="朝向当前敌人，转向和装填需要时间";
+        else if ((!m.levels[Computer] || !m.levels[Range]) && upgraded.levels[Computer] && upgraded.levels[Range])
+            detail.description="按箭速和目标移动预瞄";
+        else if (!m.levels[Tracker] && upgraded.levels[Tracker]) detail.description="追踪同一目标，减少往返转向";
+        else if (!m.levels[oath::Command] && upgraded.levels[oath::Command]) detail.description="与魔法塔协同分配目标";
+        else if (!m.levels[Core] && upgraded.levels[Core]) detail.description="装配魔导核心";
+        else detail.description="强化全套机件";
         detail.next=StringUtils::format("%s · 上限 %d 级\n机件至少 %d 级",TIERS[upgraded.tier],upgraded.cap(),upgraded.floorLevel());
         detail.current=m.tier?StringUtils::format("%s · 上限 %d 级",TIERS[m.tier],m.cap()):"神明亲征";
     }
@@ -80,6 +86,7 @@ std::string OathView::feedback(A action)
     switch (action)
     {
     case A::Promote: return "整机升级成功";
+    case A::Grow:
     case A::Improve: return "升级成功";
     case A::Repair: return "修复完成";
     case A::Offer: return "上供完成";
@@ -91,7 +98,42 @@ std::string OathView::feedback(A action)
 
 void OathView::purchase(const Progress& p,const EconomyModel& wallet,DetailContent detail,A action,int item)
 {
-    const auto fee=p.quote(action,item);
+    const auto fee=p.quote(action,item,_availableStage);
+    const int index=action==A::Promote ? TowerTree::Whole :
+        action==A::Learn ? TowerTree::Roots+item :
+        action==A::Offer ? TowerTree::miracle(item,0) :
+        action==A::Grow || action==A::Improve ? item : -1;
+    if(index>=0)
+    {
+        const auto& tree=p.rules.tree;
+        const auto& n=tree.nodes[index];
+        if(!n.name.empty()) detail.title=n.name;
+        if(!n.description.empty() && action==A::Promote) detail.description=n.description;
+        if(!detail.complete && n.unlockStage>_availableStage)
+            detail.addRequirement(false,StringUtils::format("第 %d 关开放",n.unlockStage));
+        if(!detail.complete && !p.meetsRequirements(index,_availableStage))
+        {
+            if(index>=TowerTree::Builtins && n.branch<0 && !p.machine.tier)
+                detail.addRequirement(false,"先装配整机");
+            if(n.branch==3 && !p.rules.autonomy && action==A::Grow) detail.addRequirement(false,"归途需要自主作战");
+            bool met=n.prerequisites.empty() || !n.any;
+            for(auto r:n.prerequisites)
+                if((p.nodeLevel(r.index)>=r.level)==n.any) { met=n.any; break; }
+            if(!met)
+            {
+                std::string required;
+                for(auto r:n.prerequisites)
+                    if(p.nodeLevel(r.index)<r.level)
+                    {
+                        if(!required.empty()) required+=n.any?" 或 ":"、";
+                        required+=nodeName(tree,r.index);
+                        if(r.level>1) required+=" "+std::to_string(r.level)+"级";
+                    }
+                detail.addRequirement(false,"需要 "+required);
+            }
+        }
+        if(!detail.requirements.empty() && !n.lockedDescription.empty()) detail.description=n.lockedDescription;
+    }
     detail.ready=!detail.complete && fee.amount>=0 && detail.requirements.empty();
     detail.cost=std::max(0,fee.amount);
     if(detail.ready && !detail.cost && action==A::Promote) detail.action="免费"+detail.action;
@@ -113,9 +155,9 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
             const char* names[]={"驱动","追踪","预瞄"};
             const int parts[]={Ring,Tracker,Computer};
             const float x=(i-1)*182.f;
-            card({x,-30},names[i],oath_art::part(parts[i]),{C::Page,A::Auto,1},false,
+            card({x,-30},names[i],tower_icons::frame(p.rules.tree,parts[i]),{C::Page,A::Auto,1},false,
                  i?State::Locked:State::Available,true);
-            label(TIERS[i+1],x,-119,19,V::MUTED);
+            label(TIERS[i==2 ? std::max(m.requiredTier(Computer),m.requiredTier(Range)) : m.requiredTier(parts[i])],x,-119,19,V::MUTED);
             if(i) link({x-182,-30},{x,-30},false);
         }
         auto detail=promotion(m);
@@ -127,7 +169,7 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
     WatchIllustration::place(_pageRoot,{0,255},m.tier);
     label(tierName(m.tier),0,141,25,KingdomPanel::gold);
     KingdomPanel::divider(_frame,{0,110},560);
-    const bool magic=r.casting && m.tier>=Machine::requiredTier(Core);
+    const bool magic=r.casting && m.tier>=std::max(m.requiredTier(Core),m.requiredTier(oath::Command));
     button(o.autoBow?"普通关 · 自动":"普通关 · 亲征",-150,56,282,{C::Edit,A::Auto},
            o.autoBow?oath_art::part(Ring):oath_art::FAITH);
     button(std::string("优先 · ")+PRIORITIES[int(o.priority)],150,56,282,
@@ -171,10 +213,11 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
     label(StringUtils::format(_repeatMode?"第 %d 关":"从第 %d 关出发",stage),0,y,24);
     const char* gate=reason==Attendance::Boss?"须亲自战胜这位首领，守军才能接防":
                      reason==Attendance::Story?"关键剧情，需要神明亲临":"新手教学，需要亲自操弓";
-    label(blocked?gate:StringUtils::format("回收 %d%%    ·    每 %d 胜运回    ·    离线 %d 分钟",
-          _repeatMode?r.repeatPercent:r.advancePercent,r.deliveryInterval,r.offlineMinutes),0,-254,19,
+    label(blocked?gate:StringUtils::format("在线全额  ·  离线 %d%%  ·  每 %d 胜运回  ·  %d 分钟",
+          _repeatMode?r.repeatPercent:r.advancePercent,r.deliveryInterval,p.offlineMinutes()),0,-254,19,
           blocked?KingdomPanel::gold:KingdomPanel::pale);
-    label(blocked?"自动机在关前等候，等待期间没有战损":"城破可能损失物资，机件也会受损",0,-301,17,V::MUTED);
+    label(blocked?"自动机在关前等候，等待期间没有战损":
+          StringUtils::format("每胜整队 %d 秒   ·   离线到时，守军回城坚守",r.regroupSeconds),0,-301,17,V::MUTED);
     if(blocked)
         button(stage==next?"响应求援":"此关须亲征",0,-407,384,{C::Summon},oath_art::BELL,stage==next);
     else if(!_repeatMode && !data.hasUnclearedStages())
@@ -186,39 +229,45 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
 void OathView::machine(const Progress& p,const EconomyModel& wallet)
 {
     const auto& m=p.machine;
-    const int placement[]={PartCount,Ring,Brake,Motor,Tracker,Winch,Stabilizer,Range,Core,Computer,Lens,oath::Command};
-    std::array<Vec2,PartCount+1> positions;
-    for(int j=0;j<=PartCount;++j) positions[placement[j]]={(j%4-1.5f)*149,242.f-(j/4)*178};
+    const auto& tree=p.rules.tree;
+    const TowerBoard board(tree,-1);
+    drawBoard(board,p,wallet);
+    // A label describes installation, never an extra purchase or a prerequisite.
+    std::vector<int> tiers(board.rows,0);
     for(int i=0;i<=PartCount;++i)
     {
         const bool whole=i==PartCount;
-        const bool installed=whole || m.levels[i]>0;
         const bool damage=!whole && m.damage[i];
-        const int supply=Machine::supplyPart(i);
-        if(supply>=0) link(positions[supply],positions[i],installed && m.functional(supply));
-        const auto fee=p.quote(whole?A::Promote:damage?A::Repair:A::Improve,i);
-        const std::string badge=whole?std::to_string(m.tier):!installed?"":m.efficiency(i)<100?"!":std::to_string(m.levels[i]);
-        card(positions[i],whole?"整机":PARTS[i],whole?oath_art::BELL:oath_art::part(i),{C::Part,A::Auto,i},i==_part,
-             !installed?State::Locked:fee.amount<0?State::Completed:State::Available,
-             !damage && fee.amount<=balance(fee.currency,wallet,p.faith),badge);
+        const bool locked=(!whole && !m.levels[i]) || (!damage && !p.meetsRequirements(i,_availableStage));
+        const auto fee=p.quote(whole?A::Promote:damage?A::Repair:A::Improve,i,_availableStage);
+        const auto pos=board.centres[i];
+        const auto badge=whole?std::to_string(m.tier):!m.levels[i]?"":m.efficiency(i)<100?"!":std::to_string(m.levels[i]);
+        card({pos.x,pos.y},nodeName(tree,i),tower_icons::frame(tree,i),
+             {C::Part,A::Auto,i},_growth<0 && i==_part,locked?State::Locked:fee.amount<0?State::Completed:State::Available,
+             !locked && !damage && fee.amount>=0 && fee.amount<=balance(fee.currency,wallet,p.faith),badge,board.scale);
+        if(whole) continue;
+        auto& tier=tiers[tree.nodes[i].row];
+        const int required=m.requiredTier(i);
+        tier=tier && tier!=required ? -1 : required;
     }
-    if(_part==PartCount)
-    {
-        purchase(p,wallet,promotion(m),A::Promote,0);
-        return;
-    }
+    for(int row=0;row<board.rows;++row)
+        if(tiers[row]>0 && (!row || tiers[row]!=tiers[row-1]))
+            label(TIERS[tiers[row]],(oath::layout::machineMargin-oath::layout::width)/2.f,
+                  oath::layout::rowY(false,board.rows,row),18,tiers[row]<=m.tier?KingdomPanel::gold:V::MUTED);
+    if(_growth>=0) return growthDetail(p,wallet);
+    if(_part==PartCount) return purchase(p,wallet,promotion(m),A::Promote,0);
     const int i=_part;
     DetailContent detail;
-    detail.title=PARTS[i];
+    detail.title=nodeName(p.rules.tree,i);
     detail.lore=GrowthLore::shared().part(i);
-    detail.description=PURPOSE[i];
+    detail.description=p.rules.tree.nodes[i].description.empty()?PURPOSE[i]:p.rules.tree.nodes[i].description;
     detail.current=StringUtils::format("%d / %d 级 · 效率 %d%%",m.levels[i],m.cap(),m.efficiency(i));
     const int source=Machine::supplyPart(i);
     if(!m.levels[i])
     {
         detail.current.clear();
         detail.action="未装配";
-        detail.addRequirement(false,tierName(Machine::requiredTier(i))+"解锁");
+        detail.addRequirement(false,tierName(m.requiredTier(i))+"解锁");
     }
     else if(m.damage[i] || (source>=0 && m.damage[source]))
     {
@@ -226,8 +275,8 @@ void OathView::machine(const Progress& p,const EconomyModel& wallet)
         auto repaired=m;
         repaired.damage[fix]=0;
         detail.next=StringUtils::format("效率 %d%%",repaired.efficiency(i));
-        detail.action=std::string("修复")+PARTS[fix];
-        detail.description+=std::string(" · ")+PARTS[fix]+"受损";
+        detail.action=std::string("修复")+nodeName(p.rules.tree,fix);
+        detail.description+=std::string(" · ")+nodeName(p.rules.tree,fix)+"受损";
         purchase(p,wallet,detail,A::Repair,fix);
         return;
     }
@@ -246,30 +295,28 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
     const int b=_branch;
     const bool offered=f.offered & (1<<b);
     const bool disabled=b==3 && !p.rules.autonomy;
-    const Vec2 pos[]={{(b-1.5f)*148,274},{-122,98},{122,98},{0,-63}};
-    auto node=[&](int branch,int n,Vec2 center) {
-        const auto fee=!n && !(f.offered & (1<<branch)) ? p.quote(A::Offer,branch) : p.quote(A::Learn,branch*4+n);
+    const TowerBoard board(p.rules.tree,b);
+    drawBoard(board,p,wallet);
+    for(int i:board.cards)
+    {
+        if(i>=TowerTree::Builtins) continue;
+        const auto& config=p.rules.tree.nodes[i];
+        const int branch=config.branch,n=(i-TowerTree::Roots)%4;
+        const auto fee=!n && !(f.offered & (1<<branch)) ? p.quote(A::Offer,branch,_availableStage) :
+            p.quote(A::Learn,branch*4+n,_availableStage);
         const bool known=f.learned(branch,n);
-        card(center,n?NODES[branch][n]:BRANCH[branch],symbol(branch,n),
-             {n?C::Miracle:C::Branch,A::Auto,n?n:branch},branch==b && (n==0 || (!_prayer && _node==n)),
+        const auto pos=board.centres[i];
+        card({pos.x,pos.y},n || !config.name.empty() ? nodeName(p.rules.tree,i) : BRANCH[branch],
+             tower_icons::frame(p.rules.tree,i),{n?C::Miracle:C::Branch,A::Auto,n?n:branch},
+             branch==b && (n==0 || (_growth<0 && !_prayer && _node==n)),
              known?State::Completed:fee.amount<0?State::Locked:State::Available,
              fee.amount<=balance(fee.currency,wallet,f),!n && known && f.selected==branch?"携":"");
-    };
-    for(int i=0;i<4;++i) node(i,0,{(i-1.5f)*148,274});
-    for(int n : {1,2})
-    {
-        // Route both branches through the gap below the row of roots.
-        const Vec2 junction(pos[0].x,185);
-        link(pos[0],junction,f.learned(b,0));
-        link(junction,{pos[n].x,185},f.learned(b,0));
-        link({pos[n].x,185},pos[n],f.learned(b,0));
-        link(pos[n],pos[3],f.learned(b,n));
     }
-    for(int n=1;n<=3;++n) node(b,n,pos[n]);
-    button(StringUtils::format("祈福 × %d",f.prayers),-176,-192,238,{C::Prayer},oath_art::LAMP);
+    button(StringUtils::format("祈福 × %d",f.prayers),-176,oath::layout::prayerY,238,{C::Prayer},oath_art::LAMP);
     if(p.rules.world==World::Branch)
-        button(std::string("路线 · ")+PATHS[int(f.path)],176,-192,238,{C::Edit,A::ChangePath},oath_art::FAITH);
-    else label(std::string(WORLDS[int(p.rules.world)])+" · 信仰",176,-192,19,V::MUTED);
+        button(std::string("路线 · ")+PATHS[int(f.path)],176,oath::layout::prayerY,238,{C::Edit,A::ChangePath},oath_art::FAITH);
+    else label(std::string(WORLDS[int(p.rules.world)])+" · 信仰",176,oath::layout::prayerY,19,V::MUTED);
+    if(_growth>=0) return growthDetail(p,wallet);
     DetailContent detail;
     if(_prayer)
     {
@@ -283,9 +330,14 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
         purchase(p,wallet,detail,A::Pray,0);
         return;
     }
-    detail.title=NODES[b][_node];
+    const int selected=TowerTree::miracle(b,_node);
+    const auto& config=p.rules.tree.nodes[selected];
+    detail.title=nodeName(p.rules.tree,selected);
     detail.lore=GrowthLore::shared().miracle(b,_node);
-    detail.description=EFFECTS[b][_node];
+    detail.description=config.description.empty()?EFFECTS[b][_node]:config.description;
+    if(b==3 && p.rules.returnNodeMinutes)
+        detail.description+=StringUtils::format(" · 离线上限常驻 +%d 分钟（现 %d）",
+                                                  p.rules.returnNodeMinutes,p.offlineMinutes());
     if(disabled || !offered)
     {
         detail.action=disabled?"未开放":"上供";
@@ -304,9 +356,7 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
     else
     {
         detail.action="研习";
-        if(_node && !f.learned(b,0)) detail.addRequirement(false,std::string("先研习")+NODES[b][0]);
-        else if(_node==3 && !(f.tree[b]&6)) detail.addRequirement(false,"先研习任一分支");
-        else { detail.current="未研习"; detail.next="习得并携带"; }
+        if(p.meetsRequirements(selected,_availableStage)) { detail.current="未研习"; detail.next="习得并携带"; }
         purchase(p,wallet,detail,A::Learn,b*4+_node);
     }
 }
@@ -339,8 +389,8 @@ void OathView::report(const Progress& p)
     };
     stat(0,oath_art::part(oath::Command),"胜利",std::to_string(a.wins));
     stat(1,IconFrames::progression("city_wall"),"城墙",std::to_string(a.wall)+"%");
-    stat(2,IconFrames::RESULT_TARGET,"命中",StringUtils::format("%d / %d",a.hits,a.shots));
-    stat(3,IconFrames::CHOICE_SUPPLIES,"搜集费",std::to_string(-a.costs));
+    stat(2,IconFrames::RESULT_TARGET,"自动机命中",StringUtils::format("%d / %d",a.hits,a.shots));
+    stat(3,IconFrames::CHOICE_SUPPLIES,"搜集损耗",std::to_string(-a.costs));
     stat(4,IconFrames::CHOICE_COINS,"实收",std::to_string(a.gathered));
     stat(5,oath_art::CART,"运回",std::to_string(a.delivered));
     stat(6,IconFrames::progression("burn"),"途损",std::to_string(-a.lost));
@@ -350,9 +400,71 @@ void OathView::report(const Progress& p)
     for(int i=0;i<PartCount;++i)
         if(p.machine.damage[i])
         {
-            button(std::string("检修 · ")+PARTS[i],0,-423,314,{C::Page,A::Repair,1},oath_art::part(i));
+            button(std::string("检修 · ")+PARTS[i],0,-423,314,{C::Page,A::Repair,1},tower_icons::frame(p.rules.tree,i));
             _part=i;
             return;
         }
     button("返回王城",0,-423,288,{C::Close});
+}
+
+void OathView::drawBoard(const TowerBoard& board,const Progress& p,const EconomyModel& wallet)
+{
+    for(const auto& wire:board.wires)
+    {
+        const auto& requirements=p.rules.tree.nodes[wire.to].prerequisites;
+        const bool active=wire.supply ? p.machine.levels[wire.to] && p.machine.functional(wire.from) :
+            std::any_of(requirements.begin(),requirements.end(),[&](auto r){
+                return r.index==wire.from && p.nodeLevel(r.index)>=r.level;
+            });
+        for(size_t j=1;j<wire.points.size();++j)
+        {
+            const auto a=wire.points[j-1],b=wire.points[j];
+            link({a.x,a.y},{b.x,b.y},active,j+1==wire.points.size());
+        }
+    }
+    for(int i:board.cards)
+    {
+        if(i<TowerTree::Builtins) continue;
+        const auto& n=p.rules.tree.nodes[i];
+        const auto fee=p.quote(A::Grow,i,_availableStage);
+        const auto pos=board.centres[i];
+        const int level=p.nodeLevel(i);
+        const bool locked=!p.meetsRequirements(i,_availableStage);
+        card({pos.x,pos.y},n.name,tower_icons::frame(p.rules.tree,i),{C::Growth,A::Auto,i},i==_growth,
+             locked?State::Locked:fee.amount<0?State::Completed:State::Available,
+             fee.amount<=balance(fee.currency,wallet,p.faith),level?std::to_string(level):"",board.scale);
+    }
+}
+
+void OathView::growthDetail(const Progress& p,const EconomyModel& wallet)
+{
+    const auto& n=p.rules.tree.nodes[_growth];
+    const int level=p.nodeLevel(_growth);
+    DetailContent detail;
+    detail.title=n.name;
+    detail.description=n.description;
+    detail.lore=n.lore;
+    detail.complete=level>=p.rules.tree.cap(_growth);
+    detail.action=detail.complete?"等级已满":level?"升级":"研习";
+    auto value=[&](int rank){
+        std::string line=std::to_string(rank)+" 级";
+        for(const auto& effect:n.effects)
+        {
+            std::string label;
+#define OATH_ROW(...)
+#define OATH_INT(key,lo,hi,base,section,title) if(effect.attribute==#key) label=title;
+#define OATH_FLOAT OATH_INT
+#include "Oath/MachineTuning.def"
+#include "Oath/OathTuning.def"
+#undef OATH_INT
+#undef OATH_FLOAT
+#undef OATH_ROW
+            const char* format=effect.operation=="multiply"?" ×%.4g":effect.operation=="set"?" =%.4g":" %+.4g";
+            line+="\n"+label+(rank?StringUtils::format(format,effect.at(rank)):" · 未生效");
+        }
+        return line;
+    };
+    detail.current=value(level);
+    if(!detail.complete) detail.next=value(level+1);
+    purchase(p,wallet,detail,A::Grow,_growth);
 }

@@ -10,9 +10,11 @@ import re
 import subprocess
 import signal
 from build_tree_router import runtime_path
+from icon_atlas import ATLAS, PAGES, icon_frames
 from campaign_schema import validate_campaign, MONSTER_TYPES
 from modifier_schema import describe as describe_modifiers, validate_modifiers
-from oath_schema import validate_oath
+from release_schema import validate_release
+from oath_schema import describe_oath, validate_oath
 from growth_lore import BUFFS, validate_caption, validate_captions
 from campaign_generator import describe
 from campaign_service import preview, review
@@ -25,6 +27,7 @@ from tempfile import NamedTemporaryFile
 EDITOR_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = EDITOR_DIR.parent.parent
 CONFIG_PATHS = {
+    "release": Path("code/axmol/CastleGuard/Content/config/release.json"),
     "oath": Path("code/axmol/CastleGuard/Content/config/oath.json"),
     "levels": Path("code/axmol/CastleGuard/Content/config/waves.json"),
     "tree": Path("code/axmol/CastleGuard/Content/config/upgrades.json"),
@@ -53,6 +56,11 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/research-spells.js": ("research-spells.js", "text/javascript; charset=utf-8"),
     "/growth-lore.js": ("growth-lore.js", "text/javascript; charset=utf-8"),
+    "/release-editor.js": ("release-editor.js", "text/javascript; charset=utf-8"),
+    "/tower-growth.js": ("tower-growth.js", "text/javascript; charset=utf-8"),
+    "/tower-inspector.js": ("tower-inspector.js", "text/javascript; charset=utf-8"),
+    "/oath-tree.js": ("oath-tree.js", "text/javascript; charset=utf-8"),
+    "/oath-workbench.js": ("oath-workbench.js", "text/javascript; charset=utf-8"),
     "/oath-editor.js": ("oath-editor.js", "text/javascript; charset=utf-8"),
     "/upgrade-editor.js": ("upgrade-editor.js", "text/javascript; charset=utf-8"),
     "/progression-icons.js": ("progression-icons.js", "text/javascript; charset=utf-8"),
@@ -283,6 +291,9 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
             if self.path == "/api/campaign/generator":
                 self.send_json(200, describe())
                 return
+            if self.path == "/api/oath/schema":
+                self.send_json(200, describe_oath())
+                return
             if self.path == "/api/modifiers/schema":
                 self.send_json(200, describe_modifiers())
                 return
@@ -292,7 +303,16 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 return
             if self.path == "/api/icons":
                 path = project_root / "code/axmol/CastleGuard/Content/config/progression-icons.json"
-                self.send_json(200, {"data": json.loads(path.read_text(encoding="utf-8"))})
+                self.send_json(200, {"data": json.loads(path.read_text(encoding="utf-8")), "frames": icon_frames()})
+                return
+            if self.path in PAGES:
+                body = (ATLAS / (PAGES[self.path]+".png")).read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(body)
                 return
             if self.path in ("/api/monster-art", "/monster-art.png", "/monster-veil.png"):
                 # 固定资源白名单。手记和工作台都从游戏的实际图集取帧。
@@ -373,8 +393,10 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     not isinstance(data.get("upgrades"), list) or not isinstance(data.get("skills"), list)
                 ):
                     raise ValueError("Missing upgrades or skills")
+                if self.path == "/api/release":
+                    validate_release(data)
                 if self.path == "/api/oath":
-                    validate_oath(data)
+                    validate_oath(data, complete=True)
                 if self.path == "/api/modifiers":
                     validate_modifiers(data, MONSTER_TYPES)
                 if self.path == "/api/monsters":

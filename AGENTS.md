@@ -2,6 +2,7 @@
 
 - For every CastleGuard task, use the installed `castleguard-project-management` skill. The repository source at `tools/codex-skills/castleguard-project-management/SKILL.md` is authoritative if the local installation is absent or out of date.
 - Read `docs/00-项目状态与任务索引.md` first. It is the only authority for the current task and task ordering; `docs/03-第一阶段-Cocos开发清单.md` holds the matching detailed checklist.
+- 新增或修改玩法、成长、经济、关卡、内容与发布开关时，主动核对策划配置工作台。可调数据须在同一任务内完成配表、入口、编辑、保存校验、游戏读取执行、旧数据兼容和测试。养成树进入「技能树配置」，节点布局、连线含义与分支切换对照游戏实机核验。灰度只进「发布配置」并独立保存。新增技能树、分支、字段或配表时，同时更新工作台和同步检查。运行 `python3 tools/config-editor/check_workbench.py --require-node` 及项目状态检查，记录覆盖证据。仅属玩家存档、战报或固定行为的内容说明归属，不提供无效开关。
 - Give each class and method one coherent reason to change. Move related state and behavior together behind an intentional API.
 - 已经确认的 UI 组件必须保留为可独立创建、布局和显示的代码组件；调整主城摆放或合并入口时，只移除场景实例，不删除旧样式。建筑组件入口见 `Source/UI/CityBuildingView`（游戏工程内），复用说明见 `docs/11-代码职责划分.md`。
 - For a comprehensive structural refactor, inventory responsibilities, complete the named boundaries, verify them, and explicitly report anything unfinished.

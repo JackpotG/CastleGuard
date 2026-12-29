@@ -82,8 +82,9 @@ bool Progress::start(Order order, const std::vector<LevelConfig>& levels, int ne
 
 void Progress::deliver(EconomyModel& wallet)
 {
+    const int before = wallet.totalCoins();
     wallet.grantCoins(trip.transit);
-    report.delivered = addClamped(report.delivered, trip.transit);
+    report.delivered = addClamped(report.delivered, wallet.totalCoins() - before);
     trip.transit = trip.trips = 0;
 }
 void Progress::stop(Stop reason, EconomyModel& wallet)
@@ -105,11 +106,12 @@ void Progress::settle(EconomyModel& wallet, SettlementSummary& result, int stage
                       const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign)
 {
     if (!result.committed) return;
-    const bool away = trip.active();
+    const bool dispatched = trip.active();
+    const auto& t = rules.tuning;
     const int devotion = result.victory ? faith.reward(rules.world, result.stageAdvanced, !out.slainBosses.empty(),
-                                                        out.rescued, away) : 0;
-    if (!away && !out.delegated) return;
-    if (!away) report = {};
+                                                        out.rescued, dispatched, t) : 0;
+    if (!dispatched && !out.delegated) return;
+    if (!dispatched) report = {};
     report.stage = stage;
     report.wave = out.wave;
     report.wall = out.wall;
@@ -122,34 +124,43 @@ void Progress::settle(EconomyModel& wallet, SettlementSummary& result, int stage
         machine.breakPart(draw(player, rolls), out.cause, out.overloaded);
         report.stop = Stop::Breach;
     }
-    if (!away)
+    if (!dispatched)
     {
         report.gathered = report.delivered = result.coinsEarned;
         return;
     }
 
-    // The wallet discarded the run. Only goods that actually arrive are spendable.
-    const int rate = result.stageAdvanced ? rules.advancePercent : rules.repeatPercent;
-    const int collected = out.protection & 8 ? 0 : int(int64_t(out.gross) * rate / 100);
+    // 派遣决定谁在推进，离线补算才决定是否承担搜集与运输风险。
+    const bool offline = journal.catchingUp();
+    const int rate = !offline ? 100 : result.stageAdvanced ? rules.advancePercent : rules.repeatPercent;
+    const int collected = int(int64_t(out.gross) * rate / 100);
     report.gathered = addClamped(report.gathered, collected);
     report.costs = addClamped(report.costs, out.gross - collected);
     trip.transit = addClamped(trip.transit, collected);
-    if (!result.victory)
+    if (!offline)
     {
-        const int loss = trip.transit / ((out.protection & 2) ? 5 : (out.protection & 1) ? 3 : 2);
+        deliver(wallet);
+        trip.absentSince = 0;
+    }
+    if (!result.victory && offline)
+    {
+        // 离线时无法点击神迹，携带归途的守军沿用已研习的护送和封库效果。
+        const int protection = out.protection | (faith.selected == 3 ? faith.tree[3] : 0);
+        const int loss = trip.transit / ((protection & 2) ? t.escortDivisor :
+                                        (protection & 1) ? t.lampDivisor : t.lossDivisor);
         report.lost = loss;
         trip.transit -= loss;
-        if (draw(player, rolls) % 100 < 40)
+        if (draw(player, rolls) % 100 < unsigned(t.raidChance))
         {
-            const int exposed = std::max(0, wallet.totalCoins() - rules.protectedCoins * ((out.protection & 4) ? 2 : 1));
-            report.raided = std::min(rules.raidCap, exposed / 5);
+            const int exposed = std::max(0, wallet.totalCoins() - rules.protectedCoins * ((protection & 4) ? 2 : 1));
+            report.raided = std::min(rules.raidCap, int(int64_t(exposed) * t.raidPercent / 100));
             wallet.spendCoins(report.raided);
         }
-        stop(Stop::Breach, wallet);
     }
+    if (!result.victory) stop(Stop::Breach, wallet);
     else
     {
-        if (++trip.trips >= rules.deliveryInterval) deliver(wallet);
+        if (offline && ++trip.trips >= rules.deliveryInterval) deliver(wallet);
         trip.startMs = out.nextMs;
         if (!trip.startMs) stop(Stop::Manual, wallet);
         else if (result.stageAdvanced && !campaign.rewarded.count(trip.level)) stop(Stop::Reward, wallet);
@@ -157,6 +168,7 @@ void Progress::settle(EconomyModel& wallet, SettlementSummary& result, int stage
         {
             const Stop reason = route(levels, next, campaign);
             if (reason != Stop::None) stop(reason, wallet);
+            else trip.regroupSeconds = rules.regroupSeconds;
         }
     }
 }

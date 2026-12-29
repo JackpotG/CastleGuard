@@ -72,15 +72,15 @@ bool mayJoin(Edge a, Edge b, Point p, Point q, Point r, Point s, const std::vect
 }
 struct Segment { Point a, b; Edge edge; };
 struct Port { Point boundary, outside; int direction; float penalty; std::vector<Point> path; };
-std::vector<Port> ports(Rect r, Point target, float gap, Point offset={})
+std::vector<Port> ports(Rect r, Rect outside, Point target, float gap, Point offset={})
 {
     const auto c = center(r);
     // Downward trees prefer bottom -> top, while horizontal defense chains prefer facing sides.
     const bool horizontal = std::abs(target.x - c.x) > std::abs(target.y - c.y) * 2;
     const int preferred = horizontal ? (target.x >= c.x ? 1 : 3) : (target.y >= c.y ? 2 : 0);
     std::vector<Port> result = {
-        {{c.x+offset.x,r.top},{c.x+offset.x,r.top-gap},1,0}, {{r.right,c.y+offset.y},{r.right+gap,c.y+offset.y},0,0},
-        {{c.x+offset.x,r.bottom},{c.x+offset.x,r.bottom+gap},1,0}, {{r.left,c.y+offset.y},{r.left-gap,c.y+offset.y},0,0}};
+        {{c.x+offset.x,r.top},{c.x+offset.x,r.top-gap},1,0}, {{r.right,c.y+offset.y},{outside.right,c.y+offset.y},0,0},
+        {{c.x+offset.x,r.bottom},{c.x+offset.x,r.bottom+gap},1,0}, {{r.left,c.y+offset.y},{outside.left,c.y+offset.y},0,0}};
     for (int i = 0; i < 4; ++i)
     {
         result[i].penalty = i == preferred ? 0 : gap * 2;
@@ -144,8 +144,8 @@ std::vector<Point> findPath(const std::vector<Rect>& nodes, const std::vector<Re
                            Edge edge, Rect bounds, float gap, const std::vector<Segment>& occupied,
                            const LayerBands& bands, Point targetOffset, bool allowCrossing, bool preferBands)
 {
-    auto sources = ports(nodes[edge.from], center(nodes[edge.to]), gap);
-    auto targets = ports(nodes[edge.to], center(nodes[edge.from]), gap,targetOffset);
+    auto sources = ports(nodes[edge.from], obstacles[edge.from], center(nodes[edge.to]), gap);
+    auto targets = ports(nodes[edge.to], obstacles[edge.to], center(nodes[edge.from]), gap,targetOffset);
     const float sourceY=bands.portY(edge.from,edge.to),targetY=bands.portY(edge.to,edge.from);
     const bool layered=preferBands&&std::isfinite(sourceY)&&std::isfinite(targetY);
     const bool longOffset=layered&&!near(sourceY,targetY)&&!near(center(nodes[edge.from]).x,center(nodes[edge.to]).x);
@@ -159,7 +159,8 @@ std::vector<Point> findPath(const std::vector<Rect>& nodes, const std::vector<Re
             {
                 if (p.direction==1) p.path={p.boundary,{p.boundary.x,y}};
                 else p.path={p.boundary,p.outside,{p.outside.x,y}};
-                p.penalty=p.direction==1?0:gap*2;
+                // Prefer the facing edges of successive layers over a detour into the side gutter.
+                p.penalty=p.direction==1 ? 0 : 2*std::abs(p.outside.x-p.boundary.x);
                 p.outside=p.path.back(); p.direction=1;
             }
         };
@@ -275,11 +276,27 @@ std::vector<Point> findPath(const std::vector<Rect>& nodes, const std::vector<Re
 }
 
 std::vector<Route> route(const std::vector<Rect>& nodes,const std::vector<Edge>& edges,
-                         const std::vector<Rect>& labels,Rect bounds,float clearance)
+                         const std::vector<Rect>& labels,Rect bounds,float clearance,float sideClearance)
 {
     std::vector<Route> result(edges.size());
     std::vector<Rect> obstacles;
-    for (const auto r:nodes) obstacles.push_back(expand(r,clearance));
+    for (const auto r:nodes)
+    {
+        auto box=expand(r,clearance);
+        if (sideClearance>clearance)
+        {
+            // Let long wires clear the focus frame. Keep a lane between adjacent cards.
+            box.left=r.left-sideClearance;
+            box.right=r.right+sideClearance;
+            for (const auto other:nodes)
+            {
+                if (other.top>=r.bottom || other.bottom<=r.top) continue;
+                if (other.right<=r.left) box.left=std::max(box.left,(other.right+r.left)*.5f);
+                if (other.left>=r.right) box.right=std::min(box.right,(r.right+other.left)*.5f);
+            }
+        }
+        obstacles.push_back(box);
+    }
     for (const auto r:labels) obstacles.push_back(expand(r,clearance));
     const auto bands=makeBands(nodes,obstacles,clearance);
     std::vector<size_t> order;

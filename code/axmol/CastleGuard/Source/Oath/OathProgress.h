@@ -8,25 +8,30 @@
 
 namespace oath
 {
-enum class Policy { Wall, Fast, Ranged, Healer, Weak, Bomber, AvoidShield, Crowd, Count };
 enum class Path { Balanced, Mechanical, Divine };
-enum class Order { Rest, Advance, Repeat };
-enum class Stop { None, Boss, Complete, Breach, Manual, Disabled, Reward, Changed, Tutorial, Story };
+enum class Stop { None, Boss, Complete, Breach, Manual, Disabled, Reward, Changed, Tutorial, Story, Vigil };
 enum class Action { Promote, Improve, Repair, Pray, Offer, Learn, Select, ChangePath,
-                    Priority, Reserve, Casting, Auto, Sacrifice };
+                    Priority, Reserve, Casting, Auto, Sacrifice, Grow };
 struct Machine
 {
+    MachineTuning tuning;
     int tier = 0;
     std::array<int, PartCount> levels{}, damage{};
     int cap() const;
     int floorLevel() const;
-    static int requiredTier(int part);
+    int requiredTier(int part) const;
     static int supplyPart(int part);
     int efficiency(int part) const;
     float power(int part) const;
     bool functional(int part) const;
     bool promote();
     void breakPart(uint32_t roll, MonsterType cause, bool overloaded);
+    void restorePart(int part, int level, int loss);
+    int savedLevel(int part) const;
+    int savedDamage(int part) const;
+private:
+    // Keep investments hidden by later changes to unlock tiers or level caps.
+    std::array<int, PartCount> _storedLevels{}, _storedDamage{};
 };
 struct Orders
 {
@@ -41,7 +46,7 @@ struct Faith
     // One bit per node. Both middle nodes are available, either opens the capstone.
     std::array<int, BRANCHES> tree{};
     bool learned(int branch, int node) const { return (tree[branch] & (1 << node)) != 0; }
-    int reward(World world, bool first, bool boss, bool rescued, bool automatic);
+    int reward(World world, bool first, bool boss, bool rescued, bool automatic, const OathTuning& tuning = {});
 };
 struct Expedition
 {
@@ -49,6 +54,10 @@ struct Expedition
     std::string level;
     int64_t startMs = 0;
     int transit = 0, trips = 0;
+    // 与本关起点分开存。补算中途换关、退出重进都不能重置离线额度。
+    int64_t absentSince = 0;
+    // startMs 是一次「整队 → 实战」的起点。每次获胜时锁定下一次出征的间隔。
+    int regroupSeconds = 0;
     bool active() const { return order != Order::Rest; }
 };
 struct Report
@@ -69,17 +78,24 @@ class OfflineJournal
 {
 public:
     static constexpr size_t capacity = 10;
-    void begin(int64_t now) { _until = now; }
+    void begin(int64_t now, int64_t deadline = 0)
+    {
+        _returnedAt = now;
+        _until = deadline > 0 && deadline <= now ? deadline : now;
+        _capped = deadline > 0 && deadline <= now;
+    }
+    bool capped() const { return _capped; }
     bool catchingUp() const { return _until > 0; }
     int64_t until() const { return _until; }
-    void finish() { _until = 0; }
+    void finish() { _returnedAt = _until = 0; _capped = false; }
     void record(const OfflineReceipt& stage);
     bool pending() const { return _pending && !_entries.empty(); }
     void acknowledge() { _pending = false; }
     const std::vector<OfflineReceipt>& entries() const { return _entries; }
     void restore(std::vector<OfflineReceipt> entries, bool pending);
 private:
-    int64_t _until = 0;
+    int64_t _returnedAt = 0, _until = 0;
+    bool _capped = false;
     bool _pending = false;
     std::vector<OfflineReceipt> _entries;
 };
@@ -103,9 +119,13 @@ struct Progress
     Report report;
     OfflineJournal journal;
     Rules rules;
-    Fee quote(Action action, int index = 0) const;
+    TowerGrowth growth;
+    int nodeLevel(int index) const;
+    bool meetsRequirements(int index,int stage) const;
+    Fee machineCost(Fee fee) const;
+    Fee quote(Action action, int index = 0, int stage = 1) const;
     int price(Action action, int index = 0) const { return quote(action,index).amount; }
-    bool act(Action action, int index, EconomyModel& wallet);
+    bool act(Action action, int index, EconomyModel& wallet, int stage = 1);
     // 读档和换关都要重新核对稳定 ID、首通状态与关卡的亲征要求。
     Stop checkTrip(const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign) const;
     bool start(Order order, const std::vector<LevelConfig>& levels, int next,
@@ -114,9 +134,13 @@ struct Progress
     void settle(EconomyModel& wallet, SettlementSummary& result, int stage, const Outcome& outcome,
                 const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign);
     void deliver(EconomyModel& wallet);
+    int offlineMinutes() const;
+    void beginReturn(int64_t now);
+    void finishReturn(EconomyModel& wallet, int stage);
     std::string encode() const;
-    void restore(const std::string& text);
+    void restore(const std::string& text, const Rollout& rollout = {}, uint32_t newPlayer = 0);
 private:
+    bool readSave(const std::string& text);
     Stop route(const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign);
 };
 }

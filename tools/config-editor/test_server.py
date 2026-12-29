@@ -19,7 +19,7 @@ class ConfigEditorServerTest(unittest.TestCase):
         for kind, relative in CONFIG_PATHS.items():
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            if kind in ("monsters", "modifiers", "oath"):
+            if kind in ("monsters", "modifiers", "oath", "release"):
                 target.write_bytes((PROJECT_ROOT / CONFIG_PATHS[kind]).read_bytes())
             else:
                 target.write_text(json.dumps({"levels": []} if kind == "levels" else
@@ -132,20 +132,62 @@ class ConfigEditorServerTest(unittest.TestCase):
             self.assertEqual(self.request("/api/oath", proposal)[0], 400)
             self.assertEqual(loaded, self.request("/api/oath")[1])
 
-    def test_oath_independent_switches_and_invalid_distributions(self):
-        loaded = self.request("/api/oath")[1]
-        data = loaded["data"]
+    def test_tower_tree_layout_and_extensions_save_atomically(self):
+        from copy import deepcopy
+        release = self.request("/api/release")[1]
+        workshop = self.request("/api/tree")[1]
+        doc = self.request("/api/oath")[1]
+        doc["data"]["tree"] = self.request("/api/oath/schema")[1]["layout"]["defaults"]
+        nodes = doc["data"]["tree"]
+        nodes[1].update(treeX=.38, icon="agility", name="齿轮", unlockStage=6)
+        nodes.append(dict(id="spin", name="加速", track="machine", treeX=.5, treeRow=3,
+                          prerequisites=[dict(id="part.ring", level=2)], any=False,
+                          costs=[10], currency="coins", costIncrement=1, levelMode="infinite",
+                          effects=[dict(attribute="turnBase", values=[.25], increment=.05)]))
+        status, change = self.request("/api/oath", doc)
+        self.assertEqual(status, 200)
+        doc.update(change)
+        self.assertEqual(doc, self.request("/api/oath")[1])
+        for patch in (dict(treeX=nodes[0]["treeX"], treeRow=0), dict(icon="unknown_icon"),
+                      dict(prerequisites=[dict(id="spin", level=1)]), dict(effects=[])):
+            invalid = deepcopy(doc)
+            invalid["data"]["tree"][-1].update(patch)
+            self.assertEqual(self.request("/api/oath", invalid)[0], 400)
+        self.assertEqual(doc, self.request("/api/oath")[1])
+        self.assertEqual(workshop, self.request("/api/tree")[1])
+        self.assertEqual(release, self.request("/api/release")[1])
+
+    def test_release_and_oath_have_independent_revisions_and_validation(self):
+        release = self.request("/api/release")[1]
+        oath = self.request("/api/oath")[1]
+        data = release["data"]["oath"]
         for auto, cast in ((0, 0), (0, 100), (100, 0), (100, 100)):
             data.update(autonomyPercent=auto, castingPercent=cast)
-            status, saved = self.request("/api/oath", loaded)
+            status, saved = self.request("/api/release", release)
             self.assertEqual(status, 200)
-            loaded.update(saved)
-            self.assertEqual(self.request("/api/oath")[1], loaded)
+            release.update(saved)
+            self.assertEqual(self.request("/api/release")[1], release)
         for key, invalid in (("worldWeights", [33, 33, 33]), ("ritualWeights", [True, 99, 0]),
-                             ("repeatPercent", 100), ("deliveryInterval", 0), ("offlineMinutes", 481)):
-            change = dict(loaded, data={**data, key: invalid})
+                             ("autonomyPercent", True), ("castingPercent", 101), ("tuning", {})):
+            change = dict(release, data={"version": 1, "oath": {**data, key: invalid}})
+            self.assertEqual(self.request("/api/release", change)[0], 400)
+        self.assertEqual(self.request("/api/oath")[1], oath)
+        schema = self.request("/api/oath/schema")[1]
+        self.assertEqual(schema["fields"]["reloadGain"]["kind"], "FLOAT")
+        data = oath["data"]
+        data["regroupSeconds"] = 47
+        data["tuning"].update(reloadGain=0.012, initialPriority=2)
+        status, saved = self.request("/api/oath", oath)
+        self.assertEqual(status, 200)
+        oath.update(saved)
+        for key, invalid in (("repeatPercent", 100), ("deliveryInterval", 0), ("offlineMinutes", 481),
+                             ("regroupSeconds", -1), ("regroupSeconds", 3601), ("regroupSeconds", True),
+                             ("returnNodeMinutes", -1), ("returnNodeMinutes", 121), ("worldWeights", [100, 0, 0]),
+                             ("tuning", {}), ("tuning", {**data["tuning"], "energyCost": 20, "energyCap": 3})):
+            change = dict(oath, data={**data, key: invalid})
             self.assertEqual(self.request("/api/oath", change)[0], 400)
-        self.assertEqual(self.request("/api/oath")[1], loaded)
+        self.assertEqual(self.request("/api/oath")[1], oath)
+        self.assertEqual(self.request("/api/release")[1], release)
 
     def test_roundtrip_and_stale_revision(self):
         status, loaded = self.request("/api/levels")
@@ -233,6 +275,15 @@ class ConfigEditorServerTest(unittest.TestCase):
         status, result = self.request("/api/icons")
         self.assertEqual(status, 200)
         self.assertTrue(any(icon["id"] == "ice_age" for icon in result["data"]["icons"]))
+        from icon_atlas import ATLAS, PAGES
+        for key in ["oath/part-5", "result/target", "choice/supplies", "progression/agility"]:
+            frame = result["frames"][key]
+            x, y, w, h = frame["rect"]
+            self.assertTrue(0 < x+w <= frame["size"][0] and 0 < y+h <= frame["size"][1])
+            self.assertIn(frame["url"], PAGES)
+        for url, stem in PAGES.items():
+            with urlopen(self.url + url) as response:
+                self.assertEqual(response.read(), (ATLAS / (stem+".png")).read_bytes())
         with urlopen(self.url + "/progression-icons.js") as response:
             self.assertIn(b"ProgressionIconLibrary", response.read())
 

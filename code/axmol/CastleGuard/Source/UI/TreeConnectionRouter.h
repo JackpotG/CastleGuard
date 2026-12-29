@@ -14,5 +14,6 @@ struct Route
     std::vector<std::vector<Point>> strokes;
 };
 std::vector<Route> route(const std::vector<Rect>& nodes, const std::vector<Edge>& edges,
-                         const std::vector<Rect>& labels, Rect bounds, float clearance = 6);
+                         const std::vector<Rect>& labels, Rect bounds, float clearance = 6,
+                         float sideClearance = 0);
 }

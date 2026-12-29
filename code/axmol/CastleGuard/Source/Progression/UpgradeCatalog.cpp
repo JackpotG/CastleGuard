@@ -1,3 +1,4 @@
+#include "Progression/EffectCurve.h"
 #include "Progression/GameData.h"
 #include "rapidjson/document.h"
 
@@ -331,7 +332,7 @@ bool parseUpgradeCatalog(const std::string& json, std::vector<UpgradeDefinition>
 float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vector<UpgradeDefinition>& upgrades,
                                const ProgressionModel& progression)
 {
-    double base = attribute.baseValue, addition = 0, logMultiplier = 0;
+    EffectTotal total;
     bool activeReflection = false;
     bool hasPurchasedEffect = false;
     for (const auto& node : upgrades)
@@ -347,17 +348,14 @@ float evaluateUpgradeAttribute(const UpgradeAttribute& attribute, const std::vec
             if (effect.attribute != attribute.key) continue;
             hasPurchasedEffect = hasPurchasedEffect || level > 0;
             const double value = node.effectValueAtLevel(effect, level);
-            if (effect.operation == "set") base = value;
-            else if (effect.operation == "add") addition += value;
-            else if (effect.operation == "multiply") logMultiplier += std::log(value);
+            total.apply(effect.operation,value);
         }
     }
     if (isReflectionAttribute(attribute.key) && !activeReflection) return 0;
     // Placing a facility requires a purchased upgrade that supplies its count or width.
     if (!hasPurchasedEffect && (attribute.key == "magic_tower_count" || attribute.key == "lava_width")) return 0;
     // Aggregation order is independent of file order. Clamp before consumers convert to integer combat stats.
-    const double result = (base + addition) * std::exp(std::clamp(logMultiplier, -700.0, 700.0));
-    return static_cast<float>(std::clamp(result, static_cast<double>(attribute.minimum), static_cast<double>(attribute.maximum)));
+    return static_cast<float>(total.value(attribute.baseValue,attribute.minimum,attribute.maximum));
 }
 
 CombatAbilities evaluateUpgradeAbilities(const std::vector<UpgradeAttribute>& attributes,

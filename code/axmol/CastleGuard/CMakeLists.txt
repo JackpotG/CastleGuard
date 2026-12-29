@@ -79,6 +79,10 @@ set(content_folder
   "${CMAKE_CURRENT_SOURCE_DIR}/Content"
 )
 
+# Desktop packaging enumerates resources at configure time. Re-scan when a table is added or removed.
+if(APPLE OR WINDOWS)
+  file(GLOB cg_config_tables CONFIGURE_DEPENDS "${content_folder}/config/*.json")
+endif()
 if(APPLE)
   ax_mark_multi_resources(common_content_files RES_TO "Resources" FOLDERS ${content_folder})
 elseif(WINDOWS)

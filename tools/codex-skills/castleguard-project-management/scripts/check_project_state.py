@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -105,6 +106,10 @@ def main() -> int:
     if errors:
         for error in errors:
             print(f"ERROR: {error}")
+        return 1
+
+    workbench = root / "tools" / "config-editor" / "check_workbench.py"
+    if subprocess.run([sys.executable, str(workbench)], cwd=root).returncode:
         return 1
 
     print(f"OK: {current} is the single current task; {count} normalized tasks checked")

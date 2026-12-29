@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "oath": {
+    "worldWeights": [
+      34,
+      33,
+      33
+    ],
+    "autonomyPercent": 100,
+    "castingPercent": 100,
+    "ritualWeights": [
+      33,
+      33,
+      34
+    ]
+  }
+}

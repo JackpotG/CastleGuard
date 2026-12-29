@@ -95,3 +95,15 @@ test('three prerequisites retain ordered entry ports when config order changes',
  const reversed=routing.plan(nodes,[...edges].reverse(),[],[8,8,292,250]);
  assert.deepEqual(reversed.map(p=>p.points.at(-1)).reverse(),ports);
 });
+
+test('tower links clear a focused card on a skipped row and still fit adjacent horizontal cards',()=>{
+ const nodes=[[-215,-218,-93,-110],[93,-218,215,-110],[-61,-86,61,22],[-61,46,61,154]];
+ const bounds=[-317,-357,317,161];
+ const paths=routing.plan(nodes,[[0,3],[1,3]],[],bounds,6,18);
+ for(const {points} of paths) {
+   assert.ok(points.length>=4);
+   for(let j=1;j<points.length;j++)assert.ok(avoids([-74,-97,74,33],points[j-1],points[j]));
+ }
+ const close=routing.plan([[-61,-54,61,54],[73,-54,195,54]],[[0,1]],[],bounds,6,18);
+ assert.deepEqual(close[0].points,[[61,0],[73,0]]);
+});

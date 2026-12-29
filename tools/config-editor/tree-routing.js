@@ -2,7 +2,7 @@
 const TreeRouting = (() => {
   let runtime;
   async function ready() { return runtime ||= await createTreeConnectionRouter(); }
-  function plan(nodes, edges, labels, bounds, clearance = 6) {
+  function plan(nodes, edges, labels, bounds, clearance = 6, sideClearance = 0) {
     if (!runtime) throw new Error("连线模块尚未加载");
     const allocations = [];
     const allocate = (values, integers = false) => {
@@ -12,7 +12,7 @@ const TreeRouting = (() => {
     };
     try {
       const nodePointer = allocate(nodes.flat()), edgePointer = allocate(edges.flat(), true), labelPointer = allocate(labels.flat());
-      let cursor = runtime._treeRoute(nodePointer, nodes.length, edgePointer, edges.length, labelPointer, labels.length, ...bounds, clearance) / 4;
+      let cursor = runtime._treeRoute(nodePointer, nodes.length, edgePointer, edges.length, labelPointer, labels.length, ...bounds, clearance, sideClearance) / 4;
       const readPoints = () => {
         const count = runtime.HEAPF32[cursor++], points = [];
         for (let i = 0; i < count; i++) points.push([runtime.HEAPF32[cursor++], runtime.HEAPF32[cursor++]]);

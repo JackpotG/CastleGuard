@@ -3,7 +3,7 @@ name: castleguard-project-management
 description: Manage CastleGuard task order, scope, and verification evidence. Use at the start of EVERY task in the CastleGuard repository - progress and commit reviews, documentation, environment setup, implementation, milestone closeout - and before reading docs/00. First syncs all same-named skill copies so rules changed in another development environment are not missed.
 ---
 
-<!-- derived-from: tools/codex-skills/castleguard-project-management/SKILL.md sha256=ff2c89c44faadca34304e55f3defd79bbfe53bd09662d902c005022f54979dc3 -->
+<!-- derived-from: tools/codex-skills/castleguard-project-management/SKILL.md sha256=df24d8eb76bc534005a7efa8a9c697370d876e37f46291022e3ae6ec84c42607 -->
 
 # CastleGuard 项目管理（Claude Code 版）
 
@@ -32,6 +32,12 @@ description: Manage CastleGuard task order, scope, and verification evidence. Us
 - 整理文档或搭环境时，按本次请求验收。启动流程见 `docs/configuration/项目启动指南.md`，工具链背景、排雷和实测记录见 `docs/04`。
 - 实现主线时，从唯一的 `NOW` 找到 `docs/03` 同编号条目及其设计。开工前说明编号、验收条件和受影响的依赖。涉及 `MainScene` 或 `GameData` 的职责调整时，查阅 `docs/11`。
 - Stark 的概念性问题按 `AGENTS.md` 的格式归档到 `docs/05`。
+
+## 主动同步策划配置工作台
+
+- 新增或修改玩法、成长、经济、关卡、内容或发布开关时，先核对哪些参数会由策划调整。新功能、原型、独立维护和后续补改都要核对，无需等 Stark 另行提醒。记录可调参数、固定机制、玩家存档与只读结果的归属。
+- 当次完成源表、游戏解析执行、工作台入口与控件、草稿与保存校验、旧数据兼容及测试。养成树进入「技能树配置」，与游戏共用节点布局和关系定义，按同尺寸画面对照位置、连线含义和分支切换。灰度和版本分组进入「发布配置」并独立保存。多个入口编辑同一数据时共用草稿。自动机数值沿用游戏侧声明生成表单。
+- 状态检查同时检查配表登记和钟楼字段，安装 Node 后还会检查表单覆盖。涉及工具时在临时副本改值、保存、重载并验证游戏消费。未验证项要明确列出。不得只凭已有接口或局部测试通过断言同步完成。
 
 ## 文档归类
 

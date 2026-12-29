@@ -1,8 +1,42 @@
 #include "Oath/OathProgress.h"
 #include "Progression/SaturatingInt.h"
+#include <algorithm>
+#include <limits>
 
 namespace oath
 {
+int Progress::offlineMinutes() const
+{
+    int minutes = rules.offlineMinutes;
+    for (int node = 0; node < 4; ++node)
+        if (faith.learned(3, node)) minutes += rules.returnNodeMinutes;
+    return minutes;
+}
+
+void Progress::beginReturn(int64_t now)
+{
+    if (!trip.active() || trip.startMs <= 0 || now <= trip.startMs) return;
+    if (trip.absentSince <= 0 || trip.absentSince > now) trip.absentSince = trip.startMs;
+    const int64_t budget = int64_t(offlineMinutes()) * 60000;
+    const auto start = std::min(trip.absentSince, std::numeric_limits<int64_t>::max() - budget);
+    journal.begin(now, start + budget);
+}
+
+void Progress::finishReturn(EconomyModel& wallet, int stage)
+{
+    if (!journal.catchingUp()) return;
+    if (trip.active() && journal.capped())
+    {
+        // 截止时刻的半场没有结算资格。只有之前各场已搜集的在途物资进城。
+        wallet.discardRun(false);
+        const int before = wallet.totalCoins();
+        stop(Stop::Vigil, wallet);
+        journal.record({0, Stop::Vigil, stage, 0, wallet.totalCoins() - before});
+    }
+    else if (trip.active()) trip.absentSince = journal.until();
+    journal.finish();
+}
+
 void OfflineJournal::record(const OfflineReceipt& stage)
 {
     if (!catchingUp()) return;
@@ -14,7 +48,7 @@ void OfflineJournal::record(const OfflineReceipt& stage)
         _pending = true;
     }
     auto& r = _entries.front();
-    r.returnedAt = _until;
+    r.returnedAt = _returnedAt;
     r.stop = stage.stop;
     r.stage = stage.stage;
     r.transit = stage.transit;
@@ -30,7 +64,7 @@ void OfflineJournal::record(const OfflineReceipt& stage)
 
 void OfflineJournal::restore(std::vector<OfflineReceipt> entries, bool pending)
 {
-    _until = 0;
+    finish();
     if (entries.size() > capacity) entries.resize(capacity);
     _entries = std::move(entries);
     _pending = pending && !_entries.empty();

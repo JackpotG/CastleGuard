@@ -6,7 +6,7 @@
 namespace { std::vector<float> output; }
 extern "C" EMSCRIPTEN_KEEPALIVE const float* treeRoute(const float* nodeData, int nodeCount,
     const int* edgeData, int edgeCount, const float* labelData, int labelCount,
-    float left, float top, float right, float bottom, float clearance)
+    float left, float top, float right, float bottom, float clearance, float sideClearance)
 {
     using namespace TreeConnections;
     std::vector<Rect> nodes, labels;
@@ -15,7 +15,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE const float* treeRoute(const float* nodeData, in
     for(int i=0;i<labelCount;++i) labels.push_back({labelData[i*4],labelData[i*4+1],labelData[i*4+2],labelData[i*4+3]});
     for(int i=0;i<edgeCount;++i) edges.push_back({edgeData[i*2],edgeData[i*2+1]});
     output.clear();
-    for(const auto& connection:route(nodes,edges,labels,{left,top,right,bottom},clearance))
+    for(const auto& connection:route(nodes,edges,labels,{left,top,right,bottom},clearance,sideClearance))
     {
         const auto append=[](const std::vector<Point>& points) {
             output.push_back(static_cast<float>(points.size()));

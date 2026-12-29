@@ -1,25 +1,43 @@
-"""Validator for the local Oath Tower rollout and expedition economy."""
+"""Validator for the local Oath Tower progression and expedition economy."""
+from oath_tree_schema import LAYOUT, validate_tree
+from oath_tuning import TUNING, validate_tuning
 from growth_lore import BRANCHES, PARTS, TOWER_CAPTIONS, validate_captions
 
 LIMITS = {
-    "version": (2, 2), "autonomyPercent": (0, 100), "castingPercent": (0, 100),
+    "version": (3, 3),
     "advancePercent": (1, 99), "repeatPercent": (1, 99), "deliveryInterval": (1, 50),
     "protectedCoins": (0, 1_000_000), "raidCap": (0, 1_000_000), "offlineMinutes": (1, 480),
 }
 
 
-def validate_oath(data):
+def describe_oath():
+    return {**TUNING, "layout": LAYOUT,
+            "limits": {**LIMITS, "returnNodeMinutes": (0, 120), "regroupSeconds": (0, 3600)}}
+
+
+def validate_oath(data, complete=False):
+    if not isinstance(data, dict):
+        raise ValueError("钟楼配置应为对象")
+    extra = data.keys() - LIMITS.keys() - {"regroupSeconds", "returnNodeMinutes", "costs", "lore", "tuning", "tree"}
+    if extra:
+        raise ValueError("未知钟楼字段 " + ", ".join(sorted(extra)))
+    if complete:
+        missing = {"regroupSeconds", "returnNodeMinutes", "tuning"} - data.keys()
+        if missing:
+            raise ValueError("缺少钟楼字段 " + ", ".join(sorted(missing)))
+    if complete or "tree" in data:
+        validate_tree(data.get("tree"))
+    validate_tuning(data.get("tuning", {}), complete)
     for key, (low, high) in LIMITS.items():
         n = data.get(key)
         if type(n) is not int or not low <= n <= high:
             raise ValueError(f"{key} 必须是 {low} 至 {high} 之间的整数")
-    for key in ("worldWeights", "ritualWeights"):
-        weights = data.get(key)
-        if (not isinstance(weights, list) or len(weights) != 3
-                or any(type(w) is not int or not 0 <= w <= 100 for w in weights) or sum(weights) != 100):
-            raise ValueError(f"{key} 的三项权重应为非负整数且合计 100")
     if data["repeatPercent"] > data["advancePercent"]:
         raise ValueError("重守回收率不能高于推进回收率")
+    if not amount(data.get("regroupSeconds", 30), 0, 3600):
+        raise ValueError("整队搜集时间须为 0 至 3600 秒")
+    if not amount(data.get("returnNodeMinutes", 0), 0, 120):
+        raise ValueError("归途每节点延长时长须为 0 至 120 分钟")
     validate_costs(data.get("costs"))
     validate_captions(data.get("lore", {}), TOWER_CAPTIONS)
 

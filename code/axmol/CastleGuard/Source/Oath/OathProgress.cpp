@@ -4,20 +4,19 @@
 
 namespace oath
 {
-namespace
+int Machine::floorLevel() const { return tier ? tuning.floorLevels[tier-1] : 0; }
+int Machine::cap() const { return tier ? tuning.levelCaps[tier-1] : 0; }
+int Machine::requiredTier(int part) const
 {
-constexpr int CAPS[] = {0, 5, 10, 20, 30, 45, 60};
-constexpr int BASE[] = {0, 1, 3, 10, 15, 24, 36};
-constexpr int REQUIRED[] = {1, 1, 1, 1, 1, 2, 3, 3, 2, 4, 5};
+    if (part < 0 || part >= PartCount) return 0;
+    // The first five parts are needed even to aim and fire a wooden bow.
+    return part < Tracker ? 1 : tuning.unlockTiers[part-Tracker];
 }
-int Machine::floorLevel() const { return BASE[tier]; }
-int Machine::cap() const { return CAPS[tier]; }
-int Machine::requiredTier(int part) { return part >= 0 && part < PartCount ? REQUIRED[part] : 0; }
 int Machine::supplyPart(int part)
 {
-    if (part == Winch) return Ring;
-    if (part == Computer || part == Command) return Lens;
-    if (part == Stabilizer) return Brake;
+#define OATH_LINK(source, target) if (part == target) return source;
+#include "Oath/MachineLinks.def"
+#undef OATH_LINK
     return -1;
 }
 bool Machine::promote()
@@ -25,18 +24,30 @@ bool Machine::promote()
     if (tier >= 6) return false;
     ++tier;
     for (int i = 0; i < PartCount; ++i)
-        if (tier >= REQUIRED[i]) levels[i] = std::max(levels[i], floorLevel());
+        restorePart(i, savedLevel(i), savedDamage(i));
     return true;
+}
+
+int Machine::savedLevel(int i) const { return std::max(levels[i], _storedLevels[i]); }
+int Machine::savedDamage(int i) const { return levels[i] ? damage[i] : _storedDamage[i]; }
+
+void Machine::restorePart(int i, int level, int loss)
+{
+    _storedLevels[i] = level;
+    _storedDamage[i] = loss;
+    if (tier < requiredTier(i)) return;
+    levels[i] = std::clamp(level, floorLevel(), cap());
+    damage[i] = loss;
 }
 
 int Machine::efficiency(int i) const
 {
     if (i < 0 || i >= PartCount || !levels[i]) return 0;
     const int source = supplyPart(i);
-    const int supply = source < 0 ? 100 : 100 - damage[source] / 2;
+    const int supply = source < 0 ? 100 : 100 - damage[source] * tuning.supplyPenalty / 100;
     return std::min(100 - damage[i], supply);
 }
-bool Machine::functional(int part) const { return efficiency(part) >= 75; }
+bool Machine::functional(int part) const { return efficiency(part) >= tuning.functionalPercent; }
 float Machine::power(int part) const { return levels[part] * efficiency(part) * .01f; }
 
 void Machine::breakPart(uint32_t roll, MonsterType cause, bool overloaded)
@@ -49,34 +60,35 @@ void Machine::breakPart(uint32_t roll, MonsterType cause, bool overloaded)
         const bool exposed = (overloaded && i == Core) ||
             (cause == MonsterType::Bomber && (i == Ring || i == Winch)) ||
             (cause == MonsterType::Ranged && i == Lens);
-        total += weights[i] = exposed ? 4 : 1;
+        total += weights[i] = exposed ? tuning.exposedWeight : 1;
     }
     if (!total) return;
     int pick = roll % total;
     for (int i = 0; i < PartCount; ++i)
         if ((pick -= weights[i]) < 0)
         {
-            damage[i] = std::min(80, damage[i] + 30 + int((roll >> 12) % 3) * 10);
+            const int steps = tuning.damageMin + int((roll >> 12) % (tuning.damageMax - tuning.damageMin + 1));
+            damage[i] = std::min(80, damage[i] + steps * 10);
             return;
         }
 }
 
-int Faith::reward(World world, bool first, bool boss, bool rescued, bool automatic)
+int Faith::reward(World world, bool first, bool boss, bool rescued, bool automatic, const OathTuning& tuning)
 {
-    const int devotion = first ? 5 + (boss ? 5 : 0) : 0;
-    const int aid = rescued ? (world == World::Independent ? 5 : 3) : 0;
-    const int gain = devotion + aid + (automatic && world == World::Symbiosis ? 1 : 0);
+    const int devotion = first ? tuning.firstFaith + (boss ? tuning.bossFaith : 0) : 0;
+    const int aid = rescued ? (world == World::Independent ? tuning.independentFaith : tuning.rescueFaith) : 0;
+    const int gain = devotion + aid + (automatic && world == World::Symbiosis ? tuning.delegatedFaith : 0);
     points = addClamped(points, gain);
     // Prayer is earned by defending the city, never by toggling control.
-    if (!automatic || world != World::Independent || first || rescued)
-        prayers = std::min(10, prayers + 1);
+    if (prayers < tuning.prayerCap && (!automatic || world != World::Independent || first || rescued))
+        ++prayers;
     return gain;
 }
 
-bool Progress::act(Action action, int index, EconomyModel& wallet)
+bool Progress::act(Action action, int index, EconomyModel& wallet, int stage)
 {
     if (trip.active()) return false;
-    const auto fee = quote(action,index);
+    const auto fee = quote(action,index,stage);
     if (fee.amount < 0) return false;
     if (fee.amount > 0)
     {
@@ -94,6 +106,10 @@ bool Progress::act(Action action, int index, EconomyModel& wallet)
     {
     case Action::Promote: return machine.promote();
     case Action::Improve: ++machine.levels[index]; break;
+    case Action::Grow:
+        ++growth.levels[rules.tree.nodes[index].id];
+        growth.apply(rules.tree,machine.tuning,rules.tuning);
+        break;
     case Action::Repair: machine.damage[index] = 0; break;
     case Action::Learn:
         faith.tree[index / 4] |= 1 << (index % 4);

@@ -153,11 +153,14 @@ private:
     void completeOfflineReturn();
     void showExpeditionResult();
     void launchExpedition();
+    void startExpeditionBattle(bool monitor);
+    bool canRescueExpedition() const;
     void finishExpeditionStage();
     void updateExpedition();
     void pauseExpedition();
     void resumeExpedition();
     int64_t _pausedAt = 0;
+    OathView::WatchStatus watchStatus() const;
     void showOathMonitor();
     void enterOathMonitor();
     void handleOathInput(OathView::Input input);

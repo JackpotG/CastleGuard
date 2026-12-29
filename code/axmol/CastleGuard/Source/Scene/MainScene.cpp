@@ -1135,7 +1135,8 @@ bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
         if (guard.broken || m.guard.cracked()) applyMonsterSkin(m);
         if (guard.blocked) return false;
     }
-    if (_oath.miracles.marked(m.instanceId) && kind == DamageKind::Attack) dmg += std::max(1, dmg / 2);
+    if (_oath.miracles.marked(m.instanceId) && kind == DamageKind::Attack)
+        dmg = GameData::getInstance().tower().rules.tuning.markedDamage(dmg);
     const auto result = resolveCombatDamage(m.hp, dmg, 0, m.abilities.reflection(), kind);
     m.hp = result.remainingHealth;
     if (result.applied > 0) m.sinceDamage = 0.0f;  // 再生：受伤后重新计时
@@ -2174,7 +2175,8 @@ void MainScene::damageWall(int dmg, MonsterInstanceId source, DamageKind kind)
     dmg = _oath.miracles.absorb(dmg, _wallHP);
     if (dmg <= 0) return;
     const auto result = resolveCombatDamage(static_cast<float>(_wallHP), dmg, data.wallArmor(), data.wallReflection(), kind);
-    if (_oath.automatic && _wallHP > .3f * _wallMaxHP && result.remainingHealth <= .3f * _wallMaxHP)
+    const auto& tuning = data.tower().rules.tuning;
+    if (_oath.automatic && !tuning.crisis(_wallHP, _wallMaxHP) && tuning.crisis(result.remainingHealth, _wallMaxHP))
         _oath.alarm = true;
     _wallHP = static_cast<int>(result.remainingHealth);
     // 先完成本次攻击的反伤和击杀奖励，再结算城破；死亡/回收后的弹丸来源不接收反伤。
@@ -3142,6 +3144,7 @@ void MainScene::update(float delta)
             buildBattlefield();
         }
 
+        if (_expeditionClock.suspended()) break;
         if (GameData::getInstance().tower().trip.startMs > 0) updateExpedition();
         else if (!_guide.stopsTime() || _continuousFire.active()) advanceBattle(delta);
         break;

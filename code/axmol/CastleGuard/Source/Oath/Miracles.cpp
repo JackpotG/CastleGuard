@@ -2,7 +2,7 @@
 
 namespace oath
 {
-Miracles::Effect Miracles::invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, bool away)
+Miracles::Effect Miracles::invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, bool away, const OathTuning& t)
 {
     const int b = faith.selected;
     const int nodes = faith.tree[b];
@@ -20,17 +20,17 @@ Miracles::Effect Miracles::invoke(const Faith& faith, MonsterInstanceId target, 
     switch (b)
     {
     case 0:
-        _slow = (nodes & 2) ? 4 : 2;
-        _echo = nodes & 4;
+        _slow = t.slowSeconds * ((nodes & 2) ? 2 : 1);
+        _scale = (nodes & 4) ? t.echoScale : t.slowScale;
         return Effect::Slow;
     case 1:
-        _shield = std::max(1, maxWall / ((nodes & 2) ? 3 : 5));
+        _shield = std::max(1, maxWall / ((nodes & 2) ? t.enhancedDivisor : t.shieldDivisor));
         _heavy = nodes & 4;
-        _lastStand = (nodes & 8) && wall <= .3f * maxWall;
+        _lastStand = (nodes & 8) && t.crisis(wall, maxWall);
         return Effect::Shield;
     case 2:
         _marked = target;
-        _markTime = 8;
+        _markTime = t.markSeconds;
         _expose = nodes & 2;
         _transfer = nodes & 4;
         return Effect::Mark;

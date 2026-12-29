@@ -3,15 +3,17 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]);
 const clone = (value) => structuredClone(value);
+const modes = ["home", "chapters", "levels", "tree", "balance", "oath", "release"];
 const state = {
-  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false, oath: false},
+  oathInfo: null, oathTab: "machine",
+  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false, oath: false, release: false},
   modifierInfo: null, modifier: {section: "affixes", id: "giant"},
   level: 0, wave: 0, group: 0, chapter: "", track: "bow", node: "arrow_damage", monster: "normal", levelMonsterById: {},
   balanceCategory: "monsters", baseUpgrade: "arrow_damage", search: "", routerReady: false,
   generatorInfo: null, generation: null, route: "defensive", generating: false,
 };
 const previewState = {open: false, wave: 0, time: 0, speed: 1, randomize: false, playing: false, frame: 0, lastFrame: 0, timeline: null};
-const trackNames = {bow: "军械所", magic: "研究院", defense: "城防营", spells: "法术研习"};
+const trackNames = {bow: "军械所", magic: "研究院", defense: "城防营", spells: "法术研习", ...OathTree.tracks};
 const formationNames = {scatter: "散列", row: "横排", column: "长列"};
 const originNames = {spawn: "战场上沿", left: "左侧翼", right: "右侧翼"};
 const ordinaryMonsterNames = {
@@ -25,7 +27,12 @@ const isBoss = id => Object.hasOwn(bossNames, id);
 let toastTimer;
 let autoIdNodes = new WeakSet();
 
-function activeDocumentKind() { return state.mode === "balance" ? state.balanceCategory : state.mode === "chapters" ? "levels" : state.mode; }
+function isTowerTree() { return state.mode === "tree" && Object.hasOwn(OathTree.tracks, state.track); }
+function activeDocumentKind() {
+  if (isTowerTree()) return "oath";
+  if (state.mode === "balance") return state.balanceCategory;
+  return state.mode === "chapters" ? "levels" : state.mode;
+}
 function documentData() { return state.documents[activeDocumentKind()]?.data; }
 function currentChapter() { return state.documents.levels.data.chapters.find(chapter => chapter.id === state.chapter); }
 function currentLevel() { return state.documents.levels.data.levels[state.level]; }
@@ -34,6 +41,7 @@ function currentGroup() { return currentWave().groups[state.group]; }
 function trackOf(upgrade) { return upgrade.track || "defense"; }
 function usesResearchTree() { return state.documents.tree?.data.upgrades.some((node) => node.spell); }
 function currentNode() {
+  if(isTowerTree()) return documentData().tree.find(n=>n.id===state.node);
   const data = state.documents.tree.data;
   const list = state.track === "spells" ? data.skills : data.upgrades;
   return list.find((entry) => entry.id === state.node);
@@ -80,8 +88,8 @@ function markDirty() {
 }
 async function loadAll() {
   if (previewState.open) closePreview();
-  const [levels, tree, monsters, attributes, icons, modifiers, oath] = await Promise.all(
-    ["levels", "tree", "monsters", "attributes", "icons", "modifiers", "oath"].map(async (kind) => {
+  const [levels, tree, monsters, attributes, icons, modifiers, oath, oathInfo, release] = await Promise.all(
+    ["levels", "tree", "monsters", "attributes", "icons", "modifiers", "oath", "oath/schema", "release"].map(async (kind) => {
       const response = await fetch(`/api/${kind}`);
       if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
@@ -90,6 +98,8 @@ async function loadAll() {
       return response.json();
     }),
   );
+  state.oathInfo = oathInfo;
+  OathWorkbench.normalize(oath.data, oathInfo);
   ChapterEditor.normalize(levels.data);
   const chapterError = ChapterEditor.validate(levels.data);
   if (chapterError) throw new Error(chapterError);
@@ -103,10 +113,11 @@ async function loadAll() {
   for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
   state.abilityDefinitions = attributes.data.abilities;
   state.icons = icons.data.icons;
+  ProgressionIconLibrary.useAtlas(icons.frames);
   autoIdNodes = new WeakSet();
   state.attributes = attributes.data.attributes;
-  state.documents = {levels, tree, monsters, modifiers, oath};
-  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false, oath: false};
+  state.documents = {levels, tree, monsters, modifiers, oath, release};
+  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false, oath: false, release: false};
   state.level = 0; state.wave = 0; state.group = 0;
   state.chapter = levels.data.chapters?.[0]?.id;
   state.track = "bow"; state.node = tree.data.upgrades.find((item) => trackOf(item) === "bow")?.id;
@@ -116,20 +127,28 @@ async function loadAll() {
   $("#open-game-button").disabled = false;
 }
 function navigate(mode, track, updateHash = true) {
-  if (!["home", "chapters", "levels", "tree", "balance"].includes(mode) || !state.documents.tree) return;
+  if (!modes.includes(mode) || !state.documents.tree) return;
   if (previewState.open) closePreview();
+  clearTimeout(toastTimer);
+  $("#toast").className = "toast";
   state.mode = mode;
   if (track === "spells" && usesResearchTree()) track = "magic";
   if (mode === "tree" && track && Object.hasOwn(trackNames, track)) {
     state.track = track;
-    state.node = nodesForTrack()[0]?.id;
+    state.node = track==="oath"?"machine":nodesForTrack()[0]?.id;
   }
-  if (updateHash) history.replaceState(null, "", `#${mode}${mode === "tree" ? `/${state.track}` : ""}`);
+  if (mode === "oath" && Object.hasOwn(OathWorkbench.pages, track)) state.oathTab = track;
+  const section = mode === "tree" ? state.track : mode === "oath" ? state.oathTab : "";
+  if (updateHash) history.replaceState(null, "", `#${mode}${section ? "/" + section : ""}`);
+  if (["oath", "home", "release", "tree"].includes(mode)) {
+    $("#main-content").scrollTop = 0;
+    $("#inspector").scrollTop = 0;
+  }
   render();
 }
 function applyLocation() {
   const [mode, track] = location.hash.slice(1).split("/");
-  navigate(["home", "chapters", "levels", "tree", "balance"].includes(mode) ? mode : location.pathname === "/planner" ? "home" : "levels", track, false);
+  navigate(modes.includes(mode) ? mode : location.pathname === "/planner" ? "home" : "levels", track, false);
 }
 function markClean() {
   const dirty = Object.values(state.dirty).some(Boolean);
@@ -150,7 +169,7 @@ async function saveCurrent() {
     if (!response.ok) throw new Error(result.error || "保存失败");
     document.revision = result.revision;
     state.dirty[kind] = false;
-    if (kind === "tree") autoIdNodes = new WeakSet();
+    if (kind === "tree" || kind === "oath") autoIdNodes = new WeakSet();
     markClean();
     showToast("配置已保存");
   } catch (error) { showToast(error.message, true); }
@@ -196,13 +215,13 @@ function validateDraft() {
     }
     return [];
   }
+  if (activeDocumentKind() === "release") {
+    const error = ReleaseEditor.validate(data);
+    return error ? [error] : [];
+  }
   if (activeDocumentKind() === "oath") {
-    const error = OathEditor.validate(data.costs) || OathEditor.validateLore(data);
-    if (error) return [error];
-    for (const weights of [data.worldWeights, data.ritualWeights])
-      if (weights.some(v => !Number.isInteger(v) || v < 0) || weights.reduce((a,b) => a+b,0) !== 100)
-        return ["版本和施法方式各自的三项权重需合计 100"];
-    return data.repeatPercent > data.advancePercent ? ["重守回收率不能高于推进回收率"] : [];
+    const error = OathWorkbench.validate(data, state.oathInfo);
+    return error ? [error] : [];
   }
   if (activeDocumentKind() === "modifiers") {
     const error = ModifierEditor.validate(data, state.modifierInfo, Object.keys(monsterNames));
@@ -287,11 +306,7 @@ function monsterField(scope, name, label, value, minimum, maximum, step = "any")
 function render() {
   document.body.dataset.mode = state.mode;
   for (const button of document.querySelectorAll(".mode-button")) button.disabled = false;
-  $("#mode-home").classList.toggle("active", state.mode === "home");
-  $("#mode-chapters").classList.toggle("active", state.mode === "chapters");
-  $("#mode-levels").classList.toggle("active", state.mode === "levels");
-  $("#mode-tree").classList.toggle("active", state.mode === "tree");
-  $("#mode-balance").classList.toggle("active", state.mode === "balance");
+  for (const mode of modes) $(`#mode-${mode}`).classList.toggle("active", state.mode === mode);
   $("#save-button").hidden = state.mode === "home";
   if (state.mode === "home") {
     $("#main-content").innerHTML = PlannerHome.render(state.documents, state.dirty);
@@ -302,11 +317,23 @@ function render() {
   if (state.mode === "chapters") renderChapters();
   else if (state.mode === "levels") renderLevels();
   else if (state.mode === "tree") renderTree();
+  else if (state.mode === "oath") renderOath();
+  else if (state.mode === "release") renderRelease();
   else renderBalance();
 }
 function renderSidebar() {
   const head = $("#sidebar-head");
   const list = $("#sidebar-list");
+  if (state.mode === "release") {
+    head.innerHTML = '<p class="sidebar-title">发布配置</p>';
+    list.innerHTML = '<div class="sidebar-item selected"><strong>守誓钟楼灰度</strong><small>开放比例 · 版本分组</small></div>';
+    return;
+  }
+  if (state.mode === "oath") {
+    head.innerHTML = '<p class="sidebar-title">自动机 · 守誓钟楼</p>';
+    list.innerHTML = OathWorkbench.sidebar(state.oathTab);
+    return;
+  }
   if (state.mode === "chapters") {
     const data = documentData();
     head.innerHTML = '<div class="line"><p class="sidebar-title grow">章节 · ' + data.chapters.length + '</p><button class="small-button" data-action="add-chapter" title="新建章节" aria-label="新建章节">+</button></div>';
@@ -326,10 +353,8 @@ function renderSidebar() {
   }
   if (state.mode === "balance") {
     head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button><button data-action="select-balance-category" data-category="modifiers" class="${state.balanceCategory === "modifiers" ? "active" : ""}">词缀与规则</button></div>`;
-    head.innerHTML += `<button class="sidebar-item ${state.balanceCategory === "oath" ? "selected" : ""}" data-action="select-balance-category" data-category="oath"><strong>守誓钟楼</strong><small>消费 · 灰度 · 出征与运输</small></button>`;
-    if (state.balanceCategory === "oath") {
-      list.innerHTML = "";
-    } else if (state.balanceCategory === "modifiers") {
+    head.innerHTML += '<button class="sidebar-item" data-action="open-tool" data-mode="oath" data-category="oath"><strong>守誓钟楼 · 自动机 ↗</strong><small>机件 · 守城 · 神迹 · 离线</small></button>';
+    if (state.balanceCategory === "modifiers") {
       const data = documentData();
       let section = "";
       list.innerHTML = ModifierEditor.entries(state.modifierInfo).map(({section: kind, id}) => {
@@ -350,6 +375,11 @@ function renderSidebar() {
   }
   const data = documentData();
   head.innerHTML = `<p class="sidebar-title">成长体系</p><div class="segment">${Object.entries(trackNames).filter(([track]) => track !== "spells" || !usesResearchTree()).map(([track, label]) => `<button class="${track === state.track ? "active" : ""}" data-action="select-track" data-track="${track}">${label}</button>`).join("")}</div>`;
+  if (isTowerTree()) {
+    head.innerHTML += '<div class="toolbar"><button class="secondary-button" data-action="add-node">＋ 新建节点</button></div>';
+    list.innerHTML = OathTree.sidebarOrder(nodesForTrack()).map(node => `<button class="sidebar-item ${node.id === state.node ? "selected" : ""}" data-action="select-node" data-id="${escapeHtml(node.id)}"><strong>${escapeHtml(node.name)}</strong><small>${escapeHtml(node.summary)} · 第 ${node.treeRow+1} 层</small></button>`).join("");
+    return;
+  }
   if (state.track !== "spells") head.innerHTML += '<div class="toolbar"><button class="secondary-button" data-action="add-node">＋ 新建节点</button></div>';
   const nodes = state.track === "spells" ? data.skills : data.upgrades.filter((item) => trackOf(item) === state.track);
   list.innerHTML = nodes.map((node) => `<button class="sidebar-item ${node.id === state.node ? "selected" : ""}" data-action="select-node" data-id="${escapeHtml(node.id)}"><strong>${escapeHtml(node.name)}</strong><small>${escapeHtml(node.id)}${node.treeRow >= 0 ? ` · 第 ${node.treeRow + 1} 层` : ""}</small></button>`).join("");
@@ -556,12 +586,29 @@ function renderGroupInspector() {
 }
 function nodesForTrack() {
   const data = documentData();
+  if (isTowerTree()) return OathTree.entries(state.track,data,state.oathInfo.layout);
   return state.track === "spells" ? data.skills : data.upgrades.filter((node) => trackOf(node) === state.track);
 }
 function renderTree() {
   const nodes = nodesForTrack();
   const selected = nodes.find((node) => node.id === state.node) || nodes[0];
   if (selected) state.node = selected.id;
+  if (isTowerTree()) {
+    const machine = state.track === "oath";
+    const hint = machine ? "按解锁机阶分层，金线表示机件联动，青线表示升级前置。拖动节点可调整位置或互换。" :
+      "选择上排神迹展开该枝，拖动卡片调整位置。分支可设置全部满足或任选其一。";
+    const graph = renderTowerGraph(nodes,selected);
+    $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">技能树配置 · 守誓钟楼</p>
+      <h1>${trackNames[state.track]}</h1><div class="meta-row">${nodes.length} 节点</div></div></div>
+      <h2 class="section-title">节点关系<span class="section-actions">
+        ${machine?'<button class="small-button" data-action="order-machine" title="按装配机阶和前置条件重新分层">按解锁分层</button>':""}
+        <button class="small-button" data-action="align-board" title="对齐当前图中可见节点，保留层级和左右顺序">整理排布</button></span></h2>
+      ${graph}<p class="info-note">${hint}</p>
+      ${machine ? "" : '<button class="secondary-button" data-action="oath-tab" data-tab="faith">祈福与上供 →</button>'}`;
+    $("#inspector").innerHTML = TowerInspector.render(selected,nodes,documentData(),state.oathInfo);
+    $("#main-content").insertAdjacentHTML("beforeend",`<details class="icon-library"><summary>图标库 · ${state.icons.length}</summary>${renderIconLibrary(false)}</details>`);
+    return;
+  }
   $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">PROGRESSION / ${state.track.toUpperCase()}</p><h1>${trackNames[state.track]}</h1><div class="meta-row"><span><strong>${nodes.length}</strong> 节点</span></div></div></div><h2 class="section-title">节点关系</h2>${renderGraph(nodes)}<h2 class="section-title">成长数值</h2>${state.track === "spells" ? `<p class="info-note">法术按关卡里程碑或水晶购买解锁。</p>` : `<p class="info-note">升级等级由价格与效果数组共同决定；每个价格对应下一等级。</p>`}`;
   renderNodeInspector(selected);
   drawTreeConnections();
@@ -575,40 +622,36 @@ function renderTree() {
   library.innerHTML = `<summary>图标库 · ${state.icons.length}</summary>${renderIconLibrary(false)}`;
   $("#main-content").append(library);
 }
+function renderRelease() {
+  $("#main-content").innerHTML = ReleaseEditor.render(documentData(),field);
+  $("#inspector").innerHTML = '<h2>按存档分组</h2><p class="info-note">两个功能独立开放，0 为关闭，100 为全开。每组权重合计 100。调整权重可能让旧存档换组。</p><h3>生效范围</h3><p class="info-note">仅保存到本地 release.json。重新构建并启动游戏后生效，不会发布到线上。关闭自主作战会终止进行中的出征并收回在途物资。</p>';
+  showReleaseTotals();
+}
+function showReleaseTotals() {
+  for (const [key,total] of Object.entries(ReleaseEditor.totals(documentData()))) {
+    const label = $("#sum-"+key);
+    label.textContent = "合计 " + total + "%";
+    label.classList.toggle("invalid",total !== 100);
+  }
+}
 function renderOath() {
-  const data = documentData();
-  const tab=state.oathTab || "machine";
-  const tabs=Object.entries({machine:"整机与维修",parts:"机件升级",faith:"上供与神迹",lore:"节点题记",rules:"灰度与出征"})
-    .map(([id,label])=>`<button data-action="oath-tab" data-tab="${id}" class="${tab===id?"active":""}">${label}</button>`).join("");
-  const header=`<div class="page-head"><h1>守誓钟楼</h1></div><div class="segment">${tabs}</div>`;
-  if (tab==="lore") {
-    $("#main-content").innerHTML=header+OathEditor.renderLore(data,field);
-    $("#inspector").innerHTML='<h2>节点题记</h2><p class="info-note">选中机件或神迹，就能读到对应的一句话。整机显示当前阶段的题记，装配前先读木制篇。</p><p class="info-note">题记以淡色小字收在详情右下角，留空隐藏。外层直角引号和末尾句号不显示。</p><h3>游戏预览</h3><p id="lore-sample" class="lore-sample"></p>';
-    showLoreSample(data.lore?.["tier.1"]);
-    return;
-  }
-  if (tab!=="rules") {
-    $("#main-content").innerHTML=header+OathEditor.render(data.costs,tab,field,options);
-    $("#inspector").innerHTML='<h2>消费规则</h2><p class="info-note">点击游戏中的节点可以查看所需货币和价格，确认购买后才扣款。价格填 0 表示免费。修复只收受损机件的费用。</p><p class="info-note">分支版本中机械路线按比例向下取整，神恩路线按对应货币减免，最低为零。其他版本按原价结算。</p><p class="info-note">保存后重新构建并启动游戏。已有等级保留，后续消费按新表执行。</p>';
-    return;
-  }
-  const numeric = (key, title) => field("oath",key,title,data[key],"number");
-  const weights = (key, labels) => labels.map((label,i) =>
-    field("oath",key+"."+i,label+" %",data[key][i],"number")).join("");
-  $("#main-content").innerHTML = header+`
-    <h2 class="section-title">版本权重</h2><div class="field-grid three">${weights("worldWeights",["共生","独立","分支"])}</div>
-    <h2 class="section-title">独立开放比例</h2><div class="field-grid">${numeric("autonomyPercent","自主作战与离线 %")}${numeric("castingPercent","凡人施法 %")}</div>
-    <h2 class="section-title">凡人施法方式权重</h2><div class="field-grid three">${weights("ritualWeights",["仅引导","仅献祭","两种均可"])}</div>
-    <h2 class="section-title">出征与运输</h2><div class="field-grid">
-      ${numeric("advancePercent","推进回收率 %")}${numeric("repeatPercent","重守回收率 %")}
-      ${numeric("deliveryInterval","每几胜运回")}${numeric("offlineMinutes","离线补算上限（分钟）")}
-      ${numeric("protectedCoins","城仓保全金币")}${numeric("raidCap","单次洗劫上限")}</div>`;
-  $("#inspector").innerHTML = `<h2>本地分组</h2><p class="info-note">版本和施法方式分别合计 100。只测一种时将其设为 100，其余为 0。两个功能比例各自独立，0 为关闭，100 为全开。</p>
-    <p class="info-note">游戏按存档分组。调整权重可能改变已有存档的分组。保存后重新构建并启动游戏生效。关闭自主作战会终止未完成的出征并收回在途物资。</p>`;
+  const data = documentData(), tab = state.oathTab;
+  const [title, subtitle] = OathWorkbench.pages[tab];
+  $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">守誓钟楼 · 自动机</p>
+    <h1>${title}</h1><span class="muted">${subtitle}</span></div></div>` +
+    OathWorkbench.render(data, state.oathInfo, tab, field, options);
+  renderOathInspector();
+  if (tab === "lore") showLoreSample(data.lore?.["tier.1"]);
+}
+function renderOathInspector() {
+  const track = ["machine","parts"].includes(state.oathTab) ? "oath" :
+    ["faith","miracles"].includes(state.oathTab) ? "miracles" : null;
+  const treeLink = track ? `<button class="secondary-button" data-action="open-tool" data-mode="tree" data-track="${track}">打开${trackNames[track]}养成树 →</button>` : "";
+  $("#inspector").innerHTML = treeLink + OathWorkbench.inspector(documentData(),state.oathTab,state.documents.levels.data.levels) +
+    '<p class="oath-file">oath.json · 保存后重新构建并启动游戏生效</p>';
 }
 function renderBalance() {
   if (state.balanceCategory === "monsters") renderMonsters();
-  else if (state.balanceCategory === "oath") renderOath();
   else if (state.balanceCategory === "modifiers") renderModifiers();
   else renderBaseUpgrades();
 }
@@ -708,12 +751,13 @@ function renderGraph(nodes) {
   const height = Math.max(350, ...[...positions.values()].map((position) => position.y + 120));
   return `<div class="tree-graph" style="height:${height}px"><svg aria-hidden="true"></svg>${nodes.map((node) => {
     const position = positions.get(node.id);
-    return `<button class="tree-node ${node.id === state.node ? "selected" : ""} ${position.x > .55 ? "right-label" : ""}" style="left:${position.x * 100}%;top:${position.y}px" data-action="select-node" data-id="${escapeHtml(node.id)}" title="${escapeHtml(node.name)}">${ProgressionIconLibrary.svg(ProgressionIconLibrary.resolve(state.icons, node))}<span>${escapeHtml(node.name)}</span></button>`;
+    const icon = ProgressionIconLibrary.svg(ProgressionIconLibrary.resolve(state.icons, node));
+    return `<button class="tree-node ${node.id === state.node ? "selected" : ""} ${position.x > .55 ? "right-label" : ""}" style="left:${position.x * 100}%;top:${position.y}px" data-action="select-node" data-id="${escapeHtml(node.id)}" title="${escapeHtml(node.name)}">${icon}<span>${escapeHtml(node.name)}</span></button>`;
   }).join("")}</div>`;
 }
 function drawTreeConnections() {
   const graph = $(".tree-graph"), svg = graph?.querySelector(":scope > svg");
-  if (!svg || state.mode !== "tree" || !state.documents.tree || !state.routerReady) return;
+  if (!svg || isTowerTree() || state.mode !== "tree" || !state.documents.tree || !state.routerReady) return;
   const nodes = nodesForTrack(), origin = svg.getBoundingClientRect();
   const buttons = [...graph.querySelectorAll(".tree-node")];
   const rect = (box) => [box.left - origin.left, box.top - origin.top, box.right - origin.left, box.bottom - origin.top];
@@ -963,20 +1007,48 @@ function setCurrentField(input) {
   if (editLore(input)) return;
   const scope = input.dataset.scope;
   if (scope === "oath-cost") {
-    const error = OathEditor.setValue(documentData().costs,input.dataset.field,input.value);
+    const key = input.dataset.field;
+    const error = OathEditor.setValue(documentData().costs,key,input.value);
     if (error) showToast(error,true);
-    else { markDirty(); return; }
-    render(); return;
-  }
-  if (scope === "oath") {
-    const [key, index] = input.dataset.field.split(".");
-    if (!input.value.trim() || !Number.isInteger(Number(input.value))) showToast("请输入整数", true);
     else {
-      if (index === undefined) documentData()[key] = Number(input.value);
-      else documentData()[key][Number(index)] = Number(input.value);
       markDirty();
+      if(isTowerTree() && key.startsWith("improve.") && key.includes(".costs")) {
+        if(key.endsWith(".costs")) render();
+        else {
+          const part=key.split(".")[1];
+          $('#inspector [data-field="improve.'+part+'.costs"]').value=documentData().costs.improve[part].costs.join(", ");
+        }
+      }
+      return;
     }
     render(); return;
+  }
+  if (scope === "oath-tuning") {
+    const error = OathWorkbench.editTuning(documentData(),state.oathInfo,input.dataset.field,input.value,showToast);
+    if (error) {
+      showToast(error,true);
+      input.value = input.dataset.field.split(".").reduce((v,key) => v[key],documentData().tuning);
+    } else {
+      markDirty();
+      if (isTowerTree() && input.dataset.field.startsWith("unlockTiers.")) render();
+      if (state.mode === "oath" && ["machine","parts"].includes(state.oathTab)) renderOathInspector();
+    }
+    return;
+  }
+  if (scope === "oath" || scope === "release") {
+    const data = scope === "release" ? documentData().oath : documentData();
+    const [key,index] = input.dataset.field.split(".");
+    const value = Number(input.value);
+    if (!input.value.trim() || !Number.isInteger(value)) {
+      showToast("请输入整数",true);
+      input.value = index === undefined ? data[key] : data[key][index];
+      return;
+    }
+    if (index === undefined) data[key] = value;
+    else data[key][index] = value;
+    markDirty();
+    if (scope === "release") showReleaseTotals();
+    return;
   }
   if (scope === "modifier") {
     const error = ModifierEditor.setValue(documentData(), state.modifierInfo, input.dataset.section, input.dataset.id, input.dataset.field, input.value);
@@ -1072,9 +1144,91 @@ function swap(array, first, second) {
   [array[first], array[second]] = [array[second], array[first]];
   return true;
 }
+const towerActions = new Set(["order-machine","align-board","add-node","add-child-node","delete-node","add-prerequisite","delete-prerequisite",
+  "add-upgrade-level","remove-upgrade-level","add-effect","delete-effect","select-icon","reset-icon","reset-position"]);
+function changeTower(action,value,index=0,id=state.node) {
+  const data=documentData(),previous=data.tree.find(n=>n.id===id);
+  if(action==="delete-node" && !confirm("删除这个扩展节点？已购记录仍按原 ID 保留。")) return;
+  if(action==="select-icon" || action==="reset-icon") {
+    value={key:"icon",raw:action==="select-icon"?value:""};
+    action="field";
+  }
+  const change=TowerGrowth.change(data,state.oathInfo,id,action,value,index);
+  if(change.unchanged) { showToast("当前节点已对齐"); return; }
+  if(action==="align-board" && !change.error) showToast("已对齐当前图，层级和左右顺序不变");
+  if(change.error) showToast(change.error,true);
+  else {
+    state.node=change.id;
+    if(change.created || (action!=="rename" && autoIdNodes.has(previous))) autoIdNodes.add(currentNode());
+    markDirty();
+  }
+  const scroll=$("#inspector").scrollTop;
+  render();
+  $("#inspector").scrollTop=change.created || action==="delete-node" || id!==state.node?0:scroll;
+  if(change.created) {
+    const name=$('#inspector [data-scope="tower"][data-field="name"]');
+    name.focus();name.select();
+  }
+}
+
+function renderTowerGraph(nodes,selected) {
+  return OathTree.graph(nodes,selected,state.oathInfo.layout,
+    node=>ProgressionIconLibrary.frame(node.frame),
+    state.routerReady?TreeRouting.plan:null);
+}
+function previewTowerPosition(input) {
+  const items=nodesForTrack(),selected=items.find(n=>n.id===state.node);
+  if(!selected) return;
+  selected.treeX=Number(input.value);
+  $('#inspector input[type="number"][data-field="treeX"]').value=input.value;
+  $(".oath-graph").outerHTML=renderTowerGraph(items,selected);
+}
+function enableTowerDrag() {
+  let moving;
+  document.addEventListener("dragstart",event=>{
+    const card=event.target.closest(".oath-graph .tree-node");
+    if(!card) return;
+    moving=card.dataset.id;
+    event.dataTransfer.setData("text/plain",moving);
+    event.dataTransfer.effectAllowed="move";
+  });
+  document.addEventListener("dragend",()=>{ moving=null; });
+  document.addEventListener("dragover",event=>{
+    if(moving && event.target.closest(".oath-graph")) event.preventDefault();
+  });
+  document.addEventListener("drop",event=>{
+    const graph=event.target.closest(".oath-graph");
+    if(!moving || !graph || !isTowerTree()) return;
+    event.preventDefault();
+    const id=moving; moving=null;
+    const target=event.target.closest(".tree-node")?.dataset.id;
+    if(target) {
+      if(target!==id) changeTower("swap",target,0,id);
+      return;
+    }
+    const nodes=nodesForTrack(),selected=nodes.find(n=>n.id===state.node);
+    const {height,top,rows,margin}=OathTree.board(nodes,selected,state.oathInfo.layout);
+    const box=graph.getBoundingClientRect(),y=top-height*(event.clientY-box.top)/box.height;
+    const treeRow=rows.reduce((best,v,k)=>Math.abs(y-v)<Math.abs(y-rows[best])?k:best,0);
+    const width=state.oathInfo.layout.width;
+    const x=((event.clientX-box.left)/box.width*width-margin)/(width-margin);
+    const treeX=Math.round(1000*Math.min(.88,Math.max(.12,x)))/1000;
+    changeTower("move",{treeRow,treeX},0,id);
+  });
+}
+enableTowerDrag();
+
+
 function handleAction(button) {
   const action = button.dataset.action;
   const index = Number(button.dataset.index);
+  if(isTowerTree() && (action==="add-part-price" || action==="remove-part-price")) {
+    const prices=documentData().costs.improve[state.node.slice(5)].costs;
+    if(action==="add-part-price" && prices.length<59) prices.push(prices.at(-1));
+    if(action==="remove-part-price" && prices.length>1) prices.pop();
+    markDirty();render();return;
+  }
+  if (isTowerTree() && towerActions.has(action)) { changeTower(action,button.dataset.id,index); return; }
   if (action === "select-chapter") { state.chapter = button.dataset.id; render(); return; }
   if (action === "add-chapter") {
     state.chapter = ChapterEditor.addChapter(documentData(), "chapter-" + crypto.randomUUID()).id;
@@ -1141,10 +1295,20 @@ function handleAction(button) {
   else if (action === "select-wave") { state.wave = index; state.group = 0; }
   else if (action === "select-group") state.group = index;
   else if (action === "select-track") { navigate("tree", button.dataset.track); return; }
-  else if (action === "select-node") state.node = button.dataset.id;
+  else if (action === "select-node") {
+    state.node = button.dataset.id;
+    if (isTowerTree()) {
+      render();
+      $("#inspector").scrollTop = 0;
+      if (matchMedia("(max-width: 850px)").matches) $("#inspector").scrollIntoView();
+      else if (button.closest("#sidebar-list")) $(".tree-node.selected")?.scrollIntoView({block:"nearest"});
+      else $("#sidebar-list .selected").scrollIntoView({block:"nearest"});
+      return;
+    }
+  }
   else if (action === "select-icon") { currentNode().icon = button.dataset.id; markDirty(); }
   else if (action === "reset-icon") { delete currentNode().icon; markDirty(); }
-  else if (action === "oath-tab") state.oathTab = button.dataset.tab;
+  else if (action === "oath-tab") { navigate("oath", button.dataset.tab); return; }
   else if (action === "select-balance-category") state.balanceCategory = button.dataset.category;
   else if (action === "select-base-upgrade") state.baseUpgrade = button.dataset.id;
   else if (action === "select-monster") state.monster = button.dataset.id;
@@ -1285,6 +1449,18 @@ document.addEventListener("change", (event) => {
     render(); return;
   }
   if (input.dataset.action === "generator-route") { state.route = input.value; state.generation = null; render(); return; }
+  if (isTowerTree()) {
+    if(input.dataset.scope==="tower") {
+      const key=input.dataset.field;
+      if(key==="id") changeTower("rename",input.value);
+      else changeTower("field",{key,raw:input.value,numeric:["range","number"].includes(input.type),autoId:autoIdNodes.has(currentNode())});
+      return;
+    }
+    if(["position-preset","swap"].includes(input.dataset.action)) {
+      if(input.value) changeTower(input.dataset.action,input.value);
+      return;
+    }
+  }
   if (input.dataset.action === "position-preset") { applyPositionPreset(input.value); return; }
   if (input.dataset.action?.startsWith("prerequisite-")) {
     const node = currentNode(), requirement = node.prerequisites[Number(input.dataset.index)];
@@ -1337,6 +1513,7 @@ document.addEventListener("focusin", (event) => {
   if (event.target.dataset?.scope === "oath-lore") showLoreSample(event.target.value);
 });
 document.addEventListener("input", (event) => {
+  if (event.target.dataset?.scope==="tower" && event.target.type==="range") {previewTowerPosition(event.target);return;}
   if (event.target.dataset && editLore(event.target)) return;
   if (event.target.id === "level-search") { state.search = event.target.value; renderSidebar(); $("#level-search").focus(); }
   if (event.target.id === "preview-scrub") { previewState.time = Number(event.target.value); previewState.lastFrame = 0; updatePreviewFrame(); }
@@ -1348,7 +1525,7 @@ document.addEventListener("keydown", (event) => {
     saveFocused();
   }
 });
-for (const mode of ["home", "chapters", "levels", "tree", "balance"])
+for (const mode of modes)
   $(`#mode-${mode}`).addEventListener("click", () => navigate(mode));
 $("#save-button").addEventListener("click", saveCurrent);
 $("#open-game-button").addEventListener("click", openGame);
@@ -1373,7 +1550,8 @@ loadAll().catch((error) => {
 });
 TreeRouting.ready().then(() => {
   state.routerReady = true;
-  if (state.mode === "tree") drawTreeConnections();
+  if (isTowerTree()) renderTree();
+  else if (state.mode === "tree") drawTreeConnections();
 }).catch(() => showToast("技能连线加载失败，请重新打开配置工具。其他配置仍可使用。", true));
 
 let treeResizeFrame;

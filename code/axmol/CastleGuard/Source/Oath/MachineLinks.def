@@ -1,0 +1,5 @@
+// Upstream supply and dependent part, shared with the planner.
+OATH_LINK(Ring, Winch)
+OATH_LINK(Brake, Stabilizer)
+OATH_LINK(Lens, Computer)
+OATH_LINK(Lens, Command)

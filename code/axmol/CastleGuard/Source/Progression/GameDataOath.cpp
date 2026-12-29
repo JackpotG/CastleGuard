@@ -5,14 +5,14 @@
 
 void GameData::loadTower(const std::string& saved)
 {
-    _tower.restore(saved);
-    if (!_tower.player)
-        _tower.player = uint32_t(std::chrono::system_clock::now().time_since_epoch().count()) | 1U;
     oath::Rollout rollout;
-    if (rollout.parse(ax::FileUtils::getInstance()->getStringFromFile("config/oath.json")))
-        _tower.rules = rollout.resolve(_tower.player);
-    else
-        AXLOGW("[OathTower] invalid rollout, disabling autonomy and mortal casting");
+    auto* files = ax::FileUtils::getInstance();
+    if (!rollout.parse(files->getStringFromFile("config/oath.json")))
+        AXLOGW("[OathTower] invalid oath config, using safe defaults");
+    else if (rollout.separateRelease && !rollout.parseRelease(files->getStringFromFile("config/release.json")))
+        AXLOGW("[OathTower] invalid release config, disabling autonomy and mortal casting");
+    const auto newPlayer = uint32_t(std::chrono::system_clock::now().time_since_epoch().count()) | 1U;
+    _tower.restore(saved, rollout, newPlayer);
     if (_tower.trip.active())
     {
         auto reason = _tower.checkTrip(CampaignCatalog::shared().campaign().levels(), nextStage(), _campaign.state());
@@ -56,7 +56,7 @@ int GameData::expeditionStage() const
 
 bool GameData::towerAction(oath::Action action, int index)
 {
-    if (!_tower.act(action, index, _economy)) return false;
+    if (!_tower.act(action, index, _economy, nextStage())) return false;
     save();
     AXLOGI("[OathTower] action={}, item={}, tier={}, faith={}", int(action), index, _tower.machine.tier, _tower.faith.points);
     return true;
@@ -71,14 +71,23 @@ bool GameData::dispatch(oath::Order order, int64_t now, int repeatStage)
     return true;
 }
 
+void GameData::suspendExpedition(int64_t now)
+{
+    if (_tower.trip.startMs <= 0 || _tower.journal.catchingUp()) return;
+    _tower.trip.absentSince = now;
+    save();
+}
+
 void GameData::beginOfflineReturn(int64_t now)
 {
-    if (_tower.trip.startMs > 0 && now > _tower.trip.startMs) _tower.journal.begin(now);
+    _tower.beginReturn(now);
 }
 
 void GameData::finishOfflineReturn()
 {
-    _tower.journal.finish();
+    if (!_tower.journal.catchingUp()) return;
+    _tower.finishReturn(_economy, expeditionStage());
+    save();
 }
 
 void GameData::acknowledgeOfflineReturn()
@@ -92,6 +101,7 @@ void GameData::delayExpedition(int64_t delay)
 {
     if (!_tower.trip.startMs || delay <= 0) return;
     _tower.trip.startMs += delay;
+    if (_tower.trip.absentSince) _tower.trip.absentSince += delay;
     save();
 }
 
@@ -106,7 +116,7 @@ void GameData::recall(oath::Stop reason)
 void GameData::takeCommand(bool summon)
 {
     if (!_tower.trip.active()) return;
-    // Invalidate the replay cursor immediately, while preserving the collection rate for this battle.
+    // Invalidate the replay cursor immediately, while preserving the order for the battle report.
     _tower.trip.startMs = 0;
     if (summon) _tower.deliver(_economy);
     save();

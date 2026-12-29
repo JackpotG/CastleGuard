@@ -1,4 +1,5 @@
 #include "UI/OathView.h"
+#include "UI/OathLayout.h"
 #include "UI/KingdomPanel.h"
 #include "UI/KingdomArt.h"
 #include "UI/UpgradeDetailPanel.h"
@@ -78,11 +79,12 @@ void OathView::activate(Input input)
     using C=Command;
     switch(input.command)
     {
-    case C::Page: _page=input.item; break;
-    case C::Part: _part=input.item; break;
-    case C::Branch: _branch=input.item; _node=0; _prayer=false; break;
-    case C::Miracle: _node=input.item; _prayer=false; break;
-    case C::Prayer: _prayer=true; break;
+    case C::Growth: _growth=input.item; _prayer=false; break;
+    case C::Page: _growth=-1; _page=input.item; break;
+    case C::Part: _growth=-1; _part=input.item; break;
+    case C::Branch: _growth=-1; _branch=input.item; _node=0; _prayer=false; break;
+    case C::Miracle: _growth=-1; _node=input.item; _prayer=false; break;
+    case C::Prayer: _growth=-1; _prayer=true; break;
     case C::Stage: _repeat=input.item; break;
     case C::Route: _repeatMode=input.item!=0; break;
     case C::Tactics: _tactics=!_tactics; break;
@@ -128,11 +130,12 @@ void OathView::button(const std::string& text,float x,float y,float w,Input inpu
     if(enabled) target({x,y},size,input);
 }
 void OathView::card(Vec2 center,const std::string& name,const std::string& frame,Input input,bool selected,
-                    State state,bool affordable,const std::string& badge)
+                    State state,bool affordable,const std::string& badge,float scale)
 {
     auto* art=PanelArt::create();
     _pageRoot->addChild(art,1);
     art->setPosition(center);
+    art->setScale(scale);
     Color4B text;
     const auto line=V::drawNodeFrame(art,state,affordable,selected,text);
     const Vec2 pos(-3,14);
@@ -143,7 +146,8 @@ void OathView::card(Vec2 center,const std::string& name,const std::string& frame
     art->addChild(rim,3);
     rim->setPosition(pos);
     rim->show(panel_art::ICON_RIM,0,line);
-    caption(art,name,{0,-32},18,text);
+    auto* title=caption(art,name,{0,-32},18,text);
+    if(title->getContentSize().width>114) title->setScale(114/title->getContentSize().width);
     if (badge.empty())
     {
         auto* status=IconView::create();
@@ -153,13 +157,13 @@ void OathView::card(Vec2 center,const std::string& name,const std::string& frame
             state==State::Completed ? V::StatusIcon::Check : V::StatusIcon::Up,6),0,line);
     }
     else caption(art,badge,V::BADGE_POSITION,14,badge=="!"?V::WARNING:V::TEXT);
-    target(center,{V::NODE_WIDTH,V::NODE_HEIGHT},input);
+    target(center,{V::NODE_WIDTH*scale,V::NODE_HEIGHT*scale},input);
 }
-void OathView::link(Vec2 a,Vec2 b,bool active)
+void OathView::link(Vec2 a,Vec2 b,bool active,bool joint)
 {
-    const Color4F color=active?V::BRASS:Color4F(.23f,.30f,.26f,1);
+    const Color4F color=active?V::BRASS:Color4F(.43f,.57f,.62f,1);
     _frame->line(a,b,color,3);
-    _frame->stamp(panel_art::LINK_JOINT,(a+b)*.5f,color);
+    if(joint) _frame->stamp(panel_art::LINK_JOINT,(a+b)*.5f,color);
 }
 void OathView::open(const Progress& p,const EconomyModel& wallet,int next)
 {
@@ -167,6 +171,7 @@ void OathView::open(const Progress& p,const EconomyModel& wallet,int next)
     _branch=p.faith.selected;
     _node=0;
     _part=PartCount;
+    _growth=-1;
     _repeat=std::max(1,next-1);
     _repeatMode=_tactics=false;
     _prayer=false;
@@ -174,6 +179,7 @@ void OathView::open(const Progress& p,const EconomyModel& wallet,int next)
 }
 void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const std::string& note,bool summary,bool success)
 {
+    _availableStage=next;
     if(summary) _page=3;
     if(_repeat<=0 || _repeat>next) _repeat=next;
     close();
@@ -196,7 +202,7 @@ void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const 
     const char* tabs[]={"守城","机件","神迹","战报"};
     for(int i=0;i<4;++i)
     {
-        const float cx=(i-1.5f)*154;
+        const float cx=oath::layout::columnX(i);
         bool active=_page==i;
         constexpr GuideTarget keys[] = {GuideTarget::None, GuideTarget::Parts, GuideTarget::Miracles, GuideTarget::Report};
         const Rect tab(cx-75,365,150,43);
@@ -224,32 +230,52 @@ void OathView::close()
     _progress=nullptr;
 }
 
-void OathView::monitor(const Progress& p,int stage,int wave,int wall,int behind)
+void OathView::monitor(const Progress& p,const WatchStatus& s)
 {
     if(_modal) return;
-    if(!_monitor)
+    const auto mode = p.journal.catchingUp() ? WatchMode::CatchUp :
+                      s.regroup ? WatchMode::Regroup : s.crisis ? WatchMode::Rescue : WatchMode::Battle;
+    const bool waiting = mode == WatchMode::Regroup;
+    if(!_monitor || mode != _watchMode)
     {
         close();
         _monitor=true;
+        _watchMode=mode;
         _panel->setVisible(true);
         _frame=PanelArt::create();
         _pageRoot->addChild(_frame);
         _frame->fill({-2000,-2000},{2000,2000},KingdomPanel::shade);
         KingdomPanel::frame(_frame,{-317,-401,634,802});
-        label("钟楼守城",0,338,30,KingdomPanel::ivory);
-        WatchIllustration::place(_pageRoot,{0,213},p.machine.tier);
+        label(waiting?"整队搜集":s.crisis?"城墙告急":"钟楼守城",0,338,30,s.crisis?V::WARNING:KingdomPanel::ivory);
+        if(waiting)
+        {
+            KingdomArt::place(_pageRoot,"aura",0,210,1)->setScale(.85f);
+            KingdomArt::place(_pageRoot,"cart",0,204,2);
+        }
+        else WatchIllustration::place(_pageRoot,{0,213},p.machine.tier);
         KingdomPanel::divider(_frame,{0,102},516);
         _progress=caption(_pageRoot,"",{0,-28},22);
         _progress->setAlignment(TextHAlignment::CENTER);
-        if (!p.journal.entries().empty())
-            button("离线记录",0,-200,246,{Command::History},oath_art::CART);
-        button("进入战场",-144,-308,258,{Command::Watch},IconFrames::progression("weapon_bow"));
-        button("停止并召回",144,-308,258,{Command::Stop},oath_art::CART);
+        if(mode!=WatchMode::CatchUp)
+        {
+            if(!p.journal.entries().empty())
+                button("离线记录",0,-200,246,{Command::History},oath_art::CART);
+            if(!waiting)
+                button(s.crisis?"紧急降临":"进入战场",-144,-308,258,{s.crisis?Command::Rescue:Command::Watch},
+                       s.crisis?oath_art::FAITH:IconFrames::progression("weapon_bow"));
+            button("停止并召回",waiting?0:144,-308,258,{Command::Stop},oath_art::CART);
+        }
     }
-    const auto state=p.journal.catchingUp()?StringUtils::format("正在清点离线战果 · 剩余 %d 秒",behind):
-        wall<=30?std::string("城墙告急！请您降临守城"):"进入战场，轻触即可降临守城";
-    const auto text=StringUtils::format("%s    第 %d 关    第 %d 波\n\n城墙 %d%%    胜利 %d 场\n\n在途 %d    入库 %d\n\n%s",
-        p.trip.order==Order::Repeat?"坚守":"推进",stage,wave,wall,p.report.wins,p.trip.transit,p.report.delivered,state.c_str());
+    const auto route = p.trip.order==Order::Repeat?"重守":"推进";
+    const char* state=s.crisis?"守军求援，接弓可立即救场":"进入战场，轻触即可降临守城";
+    const auto text=mode==WatchMode::CatchUp?
+        StringUtils::format("%s    第 %d 关    ·    胜利 %d 场\n\n在途 %d    入库 %d\n\n正在清点离线战果\n\n剩余 %d 秒",
+            route,s.stage,p.report.wins,p.trip.transit,p.report.delivered,s.backlog):
+        waiting?
+        StringUtils::format("第 %d 关已守住    ·    胜利 %d 场\n\n在途 %d    入库 %d\n\n%d 秒后%s第 %d 关\n\n守军正收拢队伍，清点战利品",
+            p.report.stage,p.report.wins,p.trip.transit,p.report.delivered,s.regroup,route,s.stage):
+        StringUtils::format("%s    第 %d 关    第 %d 波    %02d:%02d\n\n城墙 %d%%    胜利 %d 场\n\n在途 %d    入库 %d\n\n%s",
+            route,s.stage,s.wave,s.elapsed/60,s.elapsed%60,s.wall,p.report.wins,p.trip.transit,p.report.delivered,state);
     if(_progress->getString()!=text) _progress->setString(text);
 }
 OathView::Input OathView::touch(Vec2 point) const

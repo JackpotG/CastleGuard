@@ -24,6 +24,7 @@ const char* oathStopText(Stop reason)
     case Stop::Manual: return "主动召回";
     case Stop::Disabled: return "权限关闭";
     case Stop::Reward: return "待领首通奖励";
+    case Stop::Vigil: return "已到离线时限 · 守军回城坚守";
     case Stop::Changed: return "关卡已变更";
     default: return "本场记录";
     }
@@ -67,7 +68,7 @@ void OathView::summons(Attendance reason,int stage)
     button("降临守城",126,-302,255,{Command::Answer},oath_art::FAITH);
 }
 
-void OathView::receipt(const OfflineJournal& journal,int index,bool arriving)
+void OathView::receipt(const OfflineJournal& journal,int index,bool arriving,const WatchStatus* watch)
 {
     const auto& rows=journal.entries();
     if (index<0 || index>=int(rows.size())) return;
@@ -78,7 +79,7 @@ void OathView::receipt(const OfflineJournal& journal,int index,bool arriving)
     const std::time_t when=r.returnedAt/1000;
     char stamp[40]={};
     if (const auto* time=std::localtime(&when)) std::strftime(stamp,sizeof(stamp),"%m/%d  %H:%M",time);
-    label(arriving?"离线守城战报":"离线记录",0,365,32,KingdomPanel::ivory);
+    label(arriving?"恭迎神明归来 · 离线战报":"离线记录",0,365,32,KingdomPanel::ivory);
     label(stamp,0,317,18,KingdomPanel::pale);
     KingdomPanel::divider(_frame,{0,287},515);
     KingdomArt::place(_pageRoot,"aura",-144,193,1)->setScale(.59f);
@@ -100,14 +101,28 @@ void OathView::receipt(const OfflineJournal& journal,int index,bool arriving)
     stat(2,IconFrames::RESULT_TARGET,"经验",r.experience);
     label(StringUtils::format("运回 %d    搜集损耗 %d    途损 %d    洗劫 %d",r.delivered,r.costs,r.lost,r.raided),
           0,-128,19,KingdomPanel::pale);
-    label(StringUtils::format("第 %d 关   ·   %s",r.stage,r.stop==Stop::None?"守军继续作战":oathStopText(r.stop)),
-          0,-188,22,KingdomPanel::gold);
-    if (arriving) label("已记入「守誓钟楼 · 战报 · 离线记录」",0,-261,19,KingdomPanel::pale);
+    const bool rescue = watch && watch->crisis;
+    std::string status = StringUtils::format("第 %d 关   ·   %s",r.stage,
+        r.stop==Stop::None?"派遣继续":oathStopText(r.stop));
+    if (watch)
+    {
+        if (watch->regroup)
+            status = StringUtils::format("整队搜集中   ·   %d 秒后出征第 %d 关",watch->regroup,watch->stage);
+        else
+            status = StringUtils::format("第 %d 关   ·   第 %d 波   ·   城墙 %d%%",watch->stage,watch->wave,watch->wall);
+    }
+    label(status,0,-188,22,rescue?V::WARNING:KingdomPanel::gold);
+    if (arriving) label(rescue?"城墙告急，守军盼您接弓！":"已记入「守誓钟楼 · 战报 · 离线记录」",0,-261,19,KingdomPanel::pale);
     else
     {
         button("较新",-175,-264,150,{Command::History,oath::Action::Auto,index-1},"",index>0);
         label(StringUtils::format("%d / %d",index+1,int(rows.size())),0,-264,20);
         button("较早",175,-264,150,{Command::History,oath::Action::Auto,index+1},"",index+1<int(rows.size()));
     }
-    button(arriving?"我知道了":"返回战报",0,-356,304,{Command::DismissReceipt});
+    if (arriving && rescue)
+    {
+        button("继续守城",-141,-356,240,{Command::DismissReceipt});
+        button("紧急降临",129,-356,264,{Command::Rescue},oath_art::FAITH);
+    }
+    else button(arriving?"我知道了":"返回战报",0,-356,304,{Command::DismissReceipt});
 }

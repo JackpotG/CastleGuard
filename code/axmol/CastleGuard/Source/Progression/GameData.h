@@ -58,6 +58,7 @@ public:
     bool dispatch(oath::Order order, int64_t now, int repeatStage = 0);
     void recall(oath::Stop reason);
     void delayExpedition(int64_t delay);
+    void suspendExpedition(int64_t now);
     void beginOfflineReturn(int64_t now);
     void finishOfflineReturn();
     void acknowledgeOfflineReturn();

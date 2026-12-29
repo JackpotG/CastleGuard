@@ -1,0 +1,10 @@
+// Both endpoints can change together. Validate these pairs on save, not on individual keystrokes.
+OATH_LE(machine, floorLevels, levelCaps, "各阶保底等级不能高于本阶上限")
+OATH_LE(machine, damageMin, damageMax, "最小战损不能高于最大战损")
+OATH_LE(machine, reloadMin, reloadBase, "最短装填倍率不能高于基础倍率")
+OATH_LE(machine, leadBase, leadMax, "基础预瞄不能超过上限")
+OATH_LE(oath, energyCost, energyCap, "献祭消耗不能超过蓄能上限")
+OATH_LE(oath, echoScale, slowScale, "回响不能减弱减速效果")
+OATH_LE(oath, enhancedDivisor, shieldDivisor, "护城不能削弱屏障")
+OATH_LE(oath, lossDivisor, lampDivisor, "引路灯不能增加途损")
+OATH_LE(oath, lampDivisor, escortDivisor, "护送不能增加途损")

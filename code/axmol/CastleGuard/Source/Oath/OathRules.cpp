@@ -51,6 +51,87 @@ bool readCosts(const rapidjson::Value& o,Costs& out)
     return true;
 }
 
+bool readSetting(const rapidjson::Value& v, int& out, int lo, int hi)
+{
+    if (!v.IsInt() || v.GetInt() < lo || v.GetInt() > hi) return false;
+    out = v.GetInt();
+    return true;
+}
+bool readSetting(const rapidjson::Value& v, float& out, double lo, double hi)
+{
+    if (!v.IsNumber() || v.GetDouble() < lo || v.GetDouble() > hi) return false;
+    out = v.GetFloat();
+    return true;
+}
+template<size_t N>
+bool readSetting(const rapidjson::Value& v, std::array<int,N>& out, int lo, int hi)
+{
+    if (!v.IsArray() || v.Size() != N) return false;
+    for (unsigned i = 0; i < N; ++i)
+        if (!readSetting(v[i], out[i], lo, hi)) return false;
+    return true;
+}
+
+template<typename T>
+bool ordered(T a, T b) { return a <= b; }
+template<size_t N>
+bool ordered(const std::array<int,N>& low, const std::array<int,N>& high)
+{
+    for (size_t i = 0; i < N; ++i)
+        if (low[i] > high[i]) return false;
+    return true;
+}
+
+bool readTuning(const rapidjson::Value& values, MachineTuning& machine, OathTuning& oath)
+{
+    if (!values.IsObject()) return false;
+    unsigned count = 0;
+    // Missing keys use the historical defaults. Reject misspellings and duplicate keys.
+    auto read = [&](const char* key, auto& target, auto lo, auto hi) {
+        auto it = values.FindMember(key);
+        if (it == values.MemberEnd()) return true;
+        ++count;
+        return readSetting(it->value, target, lo, hi);
+    };
+#define OATH_INT(key, lo, hi, ...) if (!read(#key, config.key, lo, hi)) return false;
+#define OATH_FLOAT OATH_INT
+#define OATH_ROW(key, n, lo, hi, ...) OATH_INT(key, lo, hi, n)
+    {
+        auto& config = machine;
+#include "Oath/MachineTuning.def"
+    }
+    {
+        auto& config = oath;
+#include "Oath/OathTuning.def"
+    }
+#undef OATH_INT
+#undef OATH_FLOAT
+#undef OATH_ROW
+#define OATH_LE(group, a, b, label) if (!ordered(group.a, group.b)) return false;
+#include "Oath/TuningLimits.def"
+#undef OATH_LE
+    return count == values.MemberCount() &&
+        std::is_sorted(machine.floorLevels.begin(), machine.floorLevels.end()) &&
+        std::is_sorted(machine.levelCaps.begin(), machine.levelCaps.end());
+}
+
+bool readRollout(const rapidjson::Value& doc, Rollout& next)
+{
+    auto weights = [&](const char* key, std::array<int, 3>& out) {
+        if (!doc.HasMember(key) || !doc[key].IsArray() || doc[key].Size() != 3) return false;
+        for (unsigned i = 0; i < 3; ++i)
+        {
+            const auto& v = doc[key][i];
+            if (!v.IsUint() || v.GetUint() > 100) return false;
+            out[i] = v.GetInt();
+        }
+        return out[0] + out[1] + out[2] == 100;
+    };
+    return weights("worldWeights", next.worlds) && weights("ritualWeights", next.rituals) &&
+        readAmount(doc, "autonomyPercent", next.autonomy, 100) &&
+        readAmount(doc, "castingPercent", next.casting, 100);
+}
+
 int bucket(uint32_t id, uint32_t salt)
 {
     uint32_t h = id ^ salt;
@@ -73,29 +154,39 @@ bool Rollout::parse(const std::string& json)
         out = doc[key].GetInt();
         return out >= lo && out <= hi;
     };
-    auto weights = [&](const char* key, std::array<int, 3>& out) {
-        if (!doc.HasMember(key) || !doc[key].IsArray() || doc[key].Size() != 3) return false;
-        for (unsigned i = 0; i < 3; ++i)
-        {
-            const auto& v = doc[key][i];
-            if (!v.IsUint() || v.GetUint() > 100) return false;
-            out[i] = v.GetInt();
-        }
-        return out[0] + out[1] + out[2] == 100;
-    };
     int version;
     Rollout next;
     auto& r = next.economy;
-    if (!integer("version", 1, 2, version) || !weights("worldWeights", next.worlds) ||
-        !weights("ritualWeights", next.rituals) || !integer("autonomyPercent", 0, 100, next.autonomy) ||
-        !integer("castingPercent", 0, 100, next.casting) || !integer("advancePercent", 1, 99, r.advancePercent) ||
+    if (!integer("version", 1, 3, version)) return false;
+    next.separateRelease = version == 3;
+    if (!next.separateRelease && !readRollout(doc, next)) return false;
+    if (next.separateRelease && (doc.HasMember("worldWeights") || doc.HasMember("ritualWeights") ||
+        doc.HasMember("autonomyPercent") || doc.HasMember("castingPercent"))) return false;
+    if (!integer("advancePercent", 1, 99, r.advancePercent) ||
         !integer("repeatPercent", 1, r.advancePercent, r.repeatPercent) ||
         !integer("deliveryInterval", 1, 50, r.deliveryInterval) ||
         !integer("protectedCoins", 0, 1000000, r.protectedCoins) ||
         !integer("raidCap", 0, 1000000, r.raidCap) ||
         !integer("offlineMinutes", 1, 480, r.offlineMinutes)) return false;
-    if (version == 2 && (!doc.HasMember("costs") || !readCosts(doc["costs"],r.costs))) return false;
+    if (doc.HasMember("regroupSeconds") && !integer("regroupSeconds", 0, 3600, r.regroupSeconds)) return false;
+    if (doc.HasMember("returnNodeMinutes") && !integer("returnNodeMinutes", 0, 120, r.returnNodeMinutes)) return false;
+    if (version >= 2 && (!doc.HasMember("costs") || !readCosts(doc["costs"],r.costs))) return false;
     if (version == 1 && doc.HasMember("costs")) return false;
+    if (doc.HasMember("tree") && (version<3 || !r.tree.read(doc["tree"]))) return false;
+    if (doc.HasMember("tuning") && (version == 1 || !readTuning(doc["tuning"], next.machine, r.tuning))) return false;
+    *this = next;
+    return true;
+}
+
+bool Rollout::parseRelease(const std::string& json)
+{
+    rapidjson::Document doc;
+    doc.Parse(json.c_str());
+    if (!separateRelease || !doc.IsObject() || !doc.HasMember("version") ||
+        !doc["version"].IsInt() || doc["version"].GetInt() != 1 ||
+        !doc.HasMember("oath") || !doc["oath"].IsObject() || doc["oath"].MemberCount() != 4) return false;
+    auto next = *this;
+    if (!readRollout(doc["oath"], next)) return false;
     *this = next;
     return true;
 }

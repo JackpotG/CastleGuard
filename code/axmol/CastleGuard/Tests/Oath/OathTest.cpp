@@ -4,6 +4,7 @@
 #include "Battle/CastleDefenseModel.h"
 #include "doctest/doctest.h"
 #include <fstream>
+#include <limits>
 #include <cmath>
 using namespace oath;
 
@@ -135,6 +136,8 @@ TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before 
     CampaignProgressionState state;
     EconomyModel bank(350);
     REQUIRE(p.start(Order::Advance,levels,1,state,100));
+    CHECK(p.trip.regroupSeconds == 0);
+    p.beginReturn(1000);
     Outcome out;
     out.gross = 100; out.nextMs = 225;
     SettlementSummary win{true,true,true};
@@ -142,15 +145,18 @@ TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before 
     p.settle(bank,win,1,out,levels,2,state);
     CHECK(p.trip.level == "two");
     CHECK(p.trip.transit == 85);
+    CHECK(p.trip.regroupSeconds == 30);
     CHECK(bank.totalCoins() == 350);
     Progress restored;
     restored.restore(p.encode());
     restored.rules = p.rules;
     CHECK(restored.encode() == p.encode());
+    restored.beginReturn(1000);
     state.cleared.insert("two"); state.rewarded.insert("two");
     restored.settle(bank,win,2,out,levels,3,state);
     CHECK_FALSE(restored.trip.active());
     CHECK(restored.report.stop == Stop::Boss);
+    CHECK(restored.trip.regroupSeconds == 0);
     CHECK(bank.totalCoins() == 520);
     restored.stop(Stop::Manual,bank);
     CHECK(bank.totalCoins() == 520);
@@ -174,7 +180,266 @@ TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before 
     CHECK(restored.encode() == saved);
 }
 
-TEST_CASE("Oath offline clock caps idle time, respects rollback and never double consumes a tick")
+TEST_CASE("Online victories and breaches deliver full gold, only replay pays gathering costs")
+{
+    for (const auto offline : {false, true})
+    for (const auto first : {false, true})
+    for (const auto victory : {false, true})
+    for (const auto gross : {0, 1, 100, 2000000000})
+    {
+        auto p = installed(2);
+        EconomyModel bank;
+        CampaignProgressionState state;
+        const auto levels = campaign();
+        if (!first) state.cleared.insert("one");
+        REQUIRE(p.start(first ? Order::Advance : Order::Repeat, levels, first ? 1 : 2, state, 100, 1));
+        if (offline) p.beginReturn(1000);
+        Outcome out;
+        out.gross = gross;
+        out.nextMs = 500;
+        out.delegated = true;
+        SettlementSummary run{true, victory, first && victory};
+        state.cleared.insert("one");
+        state.rewarded.insert("one");
+        p.settle(bank,run,1,out,levels,2,state);
+        const int rate = !offline ? 100 : first && victory ? 85 : 65;
+        const int gathered = int(int64_t(gross) * rate / 100);
+        CHECK(p.report.gathered == gathered);
+        CHECK(p.report.costs == gross - gathered);
+        CHECK(p.report.lost == (offline && !victory ? gathered / 2 : 0));
+        CHECK(bank.totalCoins() + p.trip.transit == gathered - p.report.lost);
+        if (!offline)
+        {
+            CHECK(bank.totalCoins() == gross);
+            CHECK(p.report.raided == 0);
+            CHECK(p.trip.transit == 0);
+        }
+    }
+}
+
+TEST_CASE("Delivery at the wallet limit records only the coins that fit")
+{
+    auto p = installed(1);
+    EconomyModel bank(std::numeric_limits<int>::max()-3);
+    p.trip.transit = 10;
+    p.deliver(bank);
+    CHECK(p.report.delivered == 3);
+    CHECK(p.trip.transit == 0);
+    CHECK(bank.totalCoins() == std::numeric_limits<int>::max());
+}
+
+TEST_CASE("Return lights extend the offline limit permanently, regardless of equipped branch")
+{
+    auto p = installed(2);
+    p.rules.returnNodeMinutes = 15;
+    EconomyModel bank(10000);
+    p.faith.points = 1000;
+    REQUIRE(p.act(Action::Offer,3,bank));
+    CHECK(p.offlineMinutes() == 30);
+    for (int n = 0; n < 4; ++n)
+    {
+        REQUIRE(p.act(Action::Learn,12+n,bank));
+        CHECK(p.offlineMinutes() == 30 + (n+1)*15);
+    }
+    REQUIRE(p.act(Action::Offer,0,bank));
+    REQUIRE(p.act(Action::Learn,0,bank));
+    CHECK(p.faith.selected == 0);
+    Progress saved;
+    saved.restore(p.encode());
+    saved.rules = p.rules;
+    CHECK(saved.offlineMinutes() == 90);
+}
+
+TEST_CASE("Return protection during absence needs the equipped branch but the time bonus does not")
+{
+    for (int selected : {0,3})
+    {
+        auto p = installed(2);
+        p.rules.returnNodeMinutes = 15;
+        p.faith.tree[3] = 7;
+        p.faith.selected = selected;
+        CHECK(p.offlineMinutes() == 75);
+        auto levels = campaign();
+        CampaignProgressionState state;
+        EconomyModel bank;
+        REQUIRE(p.start(Order::Advance,levels,1,state,100));
+        p.beginReturn(5000);
+        Outcome out;
+        out.gross = 100;
+        SettlementSummary loss{true,false,false};
+        p.settle(bank,loss,1,out,levels,1,state);
+        CHECK(p.report.lost == (selected == 3 ? 13 : 32));
+    }
+}
+
+TEST_CASE("A short absence resumes at full rate and exact deadline on a partial run produces no win")
+{
+    auto p = installed(1);
+    auto levels = campaign();
+    CampaignProgressionState state;
+    EconomyModel bank;
+    REQUIRE(p.start(Order::Advance,levels,1,state,100));
+    p.beginReturn(50);
+    CHECK_FALSE(p.journal.catchingUp());
+    p.beginReturn(1200);
+    bank.startRun();
+    p.finishReturn(bank,1);
+    REQUIRE(p.trip.active());
+    CHECK(bank.runActive());
+    CHECK_FALSE(p.journal.pending());
+    p.beginReturn(1200 + 30*60000);
+    bank.recordKill(30);
+    p.finishReturn(bank,1);
+    CHECK_FALSE(bank.runActive());
+    CHECK_FALSE(p.trip.active());
+    CHECK(bank.totalCoins() == 0);
+    REQUIRE(p.journal.pending());
+    CHECK(p.journal.entries().front().wins == 0);
+    CHECK(p.journal.entries().front().stop == Stop::Vigil);
+}
+
+TEST_CASE("The offline budget starts at departure, survives restart and counts completed stages only")
+{
+    auto p = installed(1);
+    p.rules.offlineMinutes = 1;
+    auto levels = campaign();
+    CampaignProgressionState state;
+    EconomyModel bank(200);
+    REQUIRE(p.start(Order::Advance,levels,1,state,100));
+    p.trip.absentSince = 2000;
+    p.beginReturn(61999);
+    CHECK_FALSE(p.journal.capped());
+    p.beginReturn(62000);
+    CHECK(p.journal.capped());
+    CHECK(p.journal.until() == 62000);
+    state.cleared.insert("one");
+    state.rewarded.insert("one");
+    Outcome out;
+    out.gross = 100;
+    out.nextMs = 39000;
+    SettlementSummary win{true,true,true};
+    p.settle(bank,win,1,out,levels,2,state);
+    p.journal.record({0,Stop::None,1,1,0,0,p.trip.transit});
+    Progress resumed;
+    resumed.restore(p.encode());
+    resumed.rules = p.rules;
+    resumed.beginReturn(99000);
+    REQUIRE(resumed.journal.capped());
+    CHECK(resumed.journal.until() == 62000);
+    bank.startRun();
+    REQUIRE(bank.recordKill(55));
+    resumed.finishReturn(bank,2);
+    CHECK_FALSE(bank.runActive());
+    CHECK_FALSE(resumed.trip.active());
+    CHECK(resumed.report.stop == Stop::Vigil);
+    CHECK(resumed.report.wins == 1);
+    CHECK(bank.totalCoins() == 285);
+    resumed.finishReturn(bank,2);
+    resumed.restore(resumed.encode());
+    resumed.rules = p.rules;
+    REQUIRE(resumed.journal.pending());
+    REQUIRE(resumed.journal.entries().size() == 1);
+    const auto& receipt = resumed.journal.entries().front();
+    CHECK(receipt.returnedAt == 99000);
+    CHECK(receipt.stop == Stop::Vigil);
+    CHECK(receipt.wins == 1);
+    CHECK(receipt.delivered == 85);
+    CHECK(receipt.transit == 0);
+    CHECK(bank.totalCoins() == 285);
+    CHECK(resumed.start(Order::Advance,levels,2,state,100000));
+}
+
+TEST_CASE("Reaching a configured scene before the deadline preserves its summons")
+{
+    auto p = installed(1);
+    EconomyModel bank;
+    auto levels = campaign();
+    levels[1].presence = Attendance::Story;
+    CampaignProgressionState state;
+    REQUIRE(p.start(Order::Advance,levels,1,state,100));
+    p.beginReturn(3000000);
+    REQUIRE(p.journal.capped());
+    state.cleared.insert("one");
+    state.rewarded.insert("one");
+    Outcome out;
+    out.nextMs = 10000;
+    SettlementSummary win{true,true,true};
+    p.settle(bank,win,1,out,levels,2,state);
+    p.finishReturn(bank,1);
+    CHECK(p.report.stop == Stop::Story);
+    CHECK_FALSE(p.trip.active());
+}
+
+TEST_CASE("A successful dispatch latches the same regroup duration online and offline")
+{
+    const auto levels = campaign();
+    CampaignProgressionState state;
+    state.cleared.insert("one");
+    for (bool offline : {false, true})
+    for (int seconds : {0, 30, 75, 3600})
+    {
+        EconomyModel bank;
+        auto p = installed(1);
+        p.rules.regroupSeconds = seconds;
+        REQUIRE(p.start(Order::Repeat, levels, 2, state, 1000, 1));
+        CHECK(p.trip.regroupSeconds == 0);
+        if (offline) p.beginReturn(22000);
+        SettlementSummary win{true,true,false};
+        Outcome out;
+        out.nextMs = 16000;
+        out.gross = 100;
+        p.settle(bank, win, 1, out, levels, 2, state);
+        CHECK(p.report.wins == 1);
+        CHECK(p.report.gathered == (offline ? 65 : 100));
+        Progress restored;
+        restored.restore(p.encode());
+        CHECK(restored.trip.startMs == 16000);
+        CHECK(restored.trip.regroupSeconds == seconds);
+        ExpeditionClock clock;
+        clock.resume(restored.trip.startMs, 22000, restored.trip.regroupSeconds);
+        clock.finishRegroup(22000);
+        CHECK(clock.remainingSeconds() == std::max(0, seconds - 6));
+        CHECK(clock.steps(22000) == (seconds ? 0 : 64));
+        p.stop(Stop::Manual,bank);
+        CHECK(p.trip.regroupSeconds == 0);
+    }
+}
+
+TEST_CASE("Regroup spends wall time but cannot spawn or advance a monster early")
+{
+    ExpeditionClock clock;
+    clock.resume(1000, 12001, 30);
+    CHECK_FALSE(clock.finishRegroup(12001));
+    CHECK(clock.remainingSeconds() == 19);
+    CHECK_FALSE(clock.finishRegroup(500));
+    CHECK(clock.cursor() == 12001);
+    clock.postpone(5000);
+    CHECK_FALSE(clock.finishRegroup(35999));
+    CHECK(clock.remainingSeconds() == 1);
+    CHECK(clock.steps(36025) == 0);
+    CHECK(clock.finishRegroup(37000));
+    CHECK(clock.cursor() == 36000);
+    CHECK(clock.steps(36024) == 0);
+    CHECK(clock.steps(37000) == 40);
+    for (int i=0; i<40; ++i) clock.tick();
+    CHECK(clock.elapsedSeconds() == 1);
+    CHECK_FALSE(clock.finishRegroup(39000));
+    CHECK(clock.cursor() == 37000);
+}
+
+TEST_CASE("Regroup is optional in older tuning files and rejects invalid delays")
+{
+    const std::string base = R"({"version":1,"worldWeights":[34,33,33],"ritualWeights":[33,33,34],"autonomyPercent":50,"castingPercent":50,"advancePercent":85,"repeatPercent":65,"deliveryInterval":5,"protectedCoins":300,"raidCap":80,"offlineMinutes":30)";
+    Rollout rollout;
+    REQUIRE(rollout.parse(base + "}"));
+    CHECK(rollout.resolve(42).regroupSeconds == 30);
+    for (const char* invalid : {"true", "-1", "3601", "0.5"})
+        CHECK_FALSE(rollout.parse(base + R"(,"regroupSeconds":)" + invalid + "}"));
+    REQUIRE(rollout.parse(base + R"(,"regroupSeconds":0})"));
+    CHECK(rollout.resolve(42).regroupSeconds == 0);
+}
+
+TEST_CASE("Oath offline clock caps each frame, respects rollback and never double consumes a tick")
 {
     ExpeditionClock clock;
     CHECK_FALSE(clock.wake());
@@ -183,14 +448,14 @@ TEST_CASE("Oath offline clock caps idle time, respects rollback and never double
     CHECK(clock.suspended());
     CHECK(clock.wake());
     CHECK_FALSE(clock.wake());
-    clock.resume(100,300000,1);
+    clock.resume(240000,300000);
     CHECK(clock.cursor() == 240000);
     CHECK(clock.steps(300000) == 64);
     CHECK(clock.steps(1) == 0);
     CHECK(clock.steps(240025) == 1);
     clock.tick();
     CHECK(clock.steps(240025) == 0);
-    clock.resume(400000,300000,1);
+    clock.resume(400000,300000);
     CHECK(clock.steps(300000) == 0);
 }
 
@@ -251,13 +516,13 @@ TEST_CASE("Oath repeat selection rejects locked stages, carries pending rewards 
     SettlementSummary result{true,true,true};
     p.settle(wallet,result,1,out,levels,2,state);
     CHECK(p.report.stop == Stop::Reward);
-    CHECK(wallet.totalCoins() == 85);
+    CHECK(wallet.totalCoins() == 100);
     state.rewarded.insert("one");
     REQUIRE(p.start(Order::Repeat,levels,2,state,100,1));
     result.stageAdvanced = false;
     for (int n=0; n<5; ++n) p.settle(wallet,result,1,out,levels,2,state);
     CHECK(p.trip.level == "one");
-    CHECK(wallet.totalCoins() == 410);
+    CHECK(wallet.totalCoins() == 600);
     CHECK(p.trip.transit == 0);
     p.stop(Stop::Manual,wallet);
     state.cleared.insert("two");
@@ -315,6 +580,7 @@ TEST_CASE("Oath warehouse raids are bounded, spare protected coins and damaged p
         auto p = installed(5);
         p.player = id;
         REQUIRE(p.start(Order::Advance,levels,1,state,100));
+        p.beginReturn(1000);
         EconomyModel bank(3000);
         Outcome out;
         out.gross = 100;
@@ -623,7 +889,7 @@ TEST_CASE("Oath story and tutorial gates stop old orders, repeat and manual dele
         p.settle(bank,win,1,out,levels,2,state);
         CHECK_FALSE(p.trip.active());
         CHECK(p.report.stop==(reason==Attendance::Story ? Stop::Story : Stop::Tutorial));
-        CHECK(bank.totalCoins()==85);
+        CHECK(bank.totalCoins()==100);
         CHECK_FALSE(p.start(Order::Advance,levels,2,state,200));
         state.cleared.insert("two");
         CHECK_FALSE(p.start(Order::Repeat,levels,3,state,200,2));

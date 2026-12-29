@@ -1,0 +1,17 @@
+name: 策划工作台同步检查
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  workbench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 tools/config-editor/check_workbench.py --require-node
+      - run: python3 -m unittest discover -s tools/config-editor -p test_oath_tuning.py

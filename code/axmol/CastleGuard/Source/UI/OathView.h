@@ -14,9 +14,9 @@ struct DetailContent;
 class OathView
 {
 public:
-    enum class Command { None, Close, Edit, Advance, Repeat, Watch, Stop, Toggle, Invoke, Monitor,
+    enum class Command { None, Close, Edit, Advance, Repeat, Watch, Rescue, Stop, Toggle, Invoke, Monitor,
                          Page, Part, Branch, Miracle, Stage, Prayer, Route, Tactics,
-                         Answer, History, DismissReceipt, Summon };
+                         Answer, History, DismissReceipt, Summon, Growth };
     struct Input
     {
         Command command;
@@ -30,9 +30,14 @@ public:
     void show(const oath::Progress& p, const EconomyModel& wallet, int next, const std::string& note = "", bool report = false, bool success = false);
     static std::string feedback(oath::Action action);
     void close();
-    void monitor(const oath::Progress& p, int stage, int wave, int wall, int behind);
+    struct WatchStatus
+    {
+        int stage, wave, wall, backlog, regroup, elapsed;
+        bool crisis;
+    };
+    void monitor(const oath::Progress& p, const WatchStatus& status);
     void summons(Attendance reason, int stage);
-    void receipt(const oath::OfflineJournal& journal, int index, bool arriving);
+    void receipt(const oath::OfflineJournal& journal, int index, bool arriving, const WatchStatus* watch = nullptr);
     bool modal() const { return _modal; }
     bool monitoring() const { return _monitor; }
     bool opened() const { return _panel->isVisible(); }
@@ -49,7 +54,10 @@ private:
     ax::Label *_status = nullptr, *_progress = nullptr;
     std::function<void(Input)> _send;
     std::map<GuideTarget, ax::Rect> _targets;
+    int _growth = -1, _availableStage = 1;
     int _page = 0, _branch = 0, _part = oath::PartCount, _node = 0, _repeat = 0;
+    enum class WatchMode { Battle, CatchUp, Regroup, Rescue };
+    WatchMode _watchMode = WatchMode::Battle;
     bool _monitor = false, _prayer = false, _modal = false;
     bool _repeatMode = false, _tactics = false;
     void dialog(float height);
@@ -59,9 +67,11 @@ private:
     void button(const std::string& text, float x, float y, float w, Input input,
                 const std::string& icon = "", bool enabled = true);
     void card(ax::Vec2 center, const std::string& name, const std::string& frame, Input input, bool selected,
-              State state, bool affordable, const std::string& badge = "");
-    void link(ax::Vec2 a, ax::Vec2 b, bool active);
+              State state, bool affordable, const std::string& badge = "", float scale = 1);
+    void link(ax::Vec2 a, ax::Vec2 b, bool active, bool joint=true);
     void orders(const oath::Progress& p, const EconomyModel& wallet, int next);
+    void drawBoard(const struct TowerBoard& board,const oath::Progress& p,const EconomyModel& wallet);
+    void growthDetail(const oath::Progress& p,const EconomyModel& wallet);
     void machine(const oath::Progress& p, const EconomyModel& wallet);
     void miracles(const oath::Progress& p, const EconomyModel& wallet);
     void report(const oath::Progress& p);

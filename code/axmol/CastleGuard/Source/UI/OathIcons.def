@@ -1,0 +1,7 @@
+// Built-in tower cards refer to the same baked frames in the game and the workbench.
+OATH_ICON(machine, "oath/bell")
+OATH_ICON(extra, "oath/faith")
+OATH_BRANCH(descent, "oath/bell", "progression/mana_flow", "progression/frost_nova", "progression/power_shot")
+OATH_BRANCH(shelter, "progression/wall_armor", "progression/city_wall", "progression/thorn_armor", "oath/faith")
+OATH_BRANCH(judgment, "result/target", "progression/fatal_blow", "progression/lightning_strike", "progression/arrow_rain")
+OATH_BRANCH(return, "oath/lamp", "oath/cart", "choice/supplies", "choice/coins")

@@ -148,3 +148,54 @@ input[readonly]{color:#698177;background:#e9efea}
 .info-note.warn{color:#a3402f}
 
 .lore-sample{background:#142c3b;color:#8a9696;font-size:12px;line-height:1.6;text-align:right;padding:16px 12px 8px;overflow-wrap:anywhere}
+
+/* The bell tower shares the same workbench and draft as the balance shortcut. */
+.tool-oath .tool-icon{color:#886747;background:#f3e7d9}
+.oath-number span{font-size:12px;color:#4d695a;font-weight:600}
+.oath-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.oath-tiers{list-style:none;padding:0;margin:0 0 16px}
+.oath-tiers li{display:grid;grid-template-columns:1fr auto;gap:5px;padding:11px 0;border-bottom:1px solid #d4e0d7}
+.oath-tiers b{color:#25765e;font-weight:600;font-variant-numeric:tabular-nums}
+.oath-tiers small{grid-column:1/-1;color:#617970;line-height:1.6}
+.oath-file{font-size:12px;color:#597364;padding-top:16px;border-top:1px solid #cbd9d0;line-height:1.7}
+body[data-mode=oath] .inspector .secondary-button{margin:8px 6px 0 0}
+body[data-mode=oath] .inspector h3{color:#284c3b}
+body[data-mode=oath] .sidebar-list{max-height:calc(100vh - 128px)}
+@media(max-width:1260px){.brand-sub{display:none}.topbar{gap:14px}.mode-button{padding:0 10px}}
+@media(max-width:1120px){.oath-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:851px) and (max-width:995px){.brand span:not(.brand-mark){display:none}.topbar{gap:8px;padding:0 10px}.top-actions{gap:6px}.mode-button{padding:0 7px}}
+@media(max-width:850px){body[data-mode=oath] .sidebar-list{max-height:none}.mode-switch{height:auto;max-width:100%;flex-wrap:wrap}.mode-button{min-height:28px}}
+.tool-release .tool-icon{background:#eae6f1;color:#765f92}
+@media(min-width:1101px){.tool-grid{gap:14px}.tool-card{padding:16px 20px 0}.tool-tags{margin:12px 0 18px}.tool-card>strong{font-size:18px}.tool-card-top{margin-bottom:12px}.tool-icon{width:46px;height:46px}.tool-icon svg{width:31px;height:31px}.tool-copy{max-width:none;min-height:0}.tool-card-bottom{padding:12px 0}.planner-home{padding-top:32px}.planner-heading{margin-bottom:28px}}
+@media(min-width:851px) and (max-width:1100px){.brand span:not(.brand-mark){display:none}.mode-button{padding:0 6px}.top-actions{gap:5px}.topbar{padding:0 8px;gap:8px}}
+@media(min-width:1261px) and (max-width:1360px){.brand-sub{display:none}.topbar{gap:16px}}
+body[data-mode=oath] .inspector button+h2{margin-top:16px}
+body[data-mode=release] .section-title small{color:#287b62;font-size:13px}
+body[data-mode=release] .section-title small.invalid{color:#b0482f}
+.oath-graph{max-width:636px;margin:0 auto;container-type:inline-size}
+.oath-graph .tree-graph{min-height:0;background:#141f1b;border:0;box-shadow:inset 0 0 0 1px #304939}
+.oath-graph .tree-graph>svg path{stroke:#c49e60;stroke-width:3}
+.oath-graph .tree-node{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(1cqw * var(--node-scale));
+  width:calc(100% * 122 / 636 * var(--node-scale));height:auto;aspect-ratio:122/108;border-radius:2px;background:#294f40;border:2px solid #74b997}
+.oath-graph .tree-node:hover,.oath-graph .tree-node.active-branch{border-color:#eed6a2;background:#385a43}
+.oath-graph .tree-node.selected{outline:2px solid #c49e60;outline-offset:2px;border-color:#f6da95;background:#565332}
+.oath-graph .tree-node span{position:static;transform:none;color:#f1f2df;font-size:clamp(10px,2.9cqw,18px);line-height:1.1}
+.oath-graph .tree-node.selected span{color:#ffdf92;font-weight:700}
+.oath-graph .tree-node>svg{box-sizing:border-box;width:calc(8cqw * var(--node-scale));height:calc(8cqw * var(--node-scale));display:block;margin:0;padding:.5cqw;flex-shrink:0;
+  border:1px solid #86cdaa;border-radius:50%;background:#12221d}
+.machine-tier{border-top:1px solid #bfd2c6;padding:10px 0}
+.machine-tier summary{cursor:pointer;color:#284c3b;font-weight:600}
+.machine-tier[open] summary,.machine-tier .field-grid,.machine-tier>.field{margin-bottom:12px}
+@media(min-width:851px){body[data-mode=tree] .sidebar{max-height:calc(100vh - 64px)}}
+body[data-mode=tree] .sidebar-head .segment button:last-child:nth-child(odd){width:100%}
+body[data-mode=oath] .field-grid+.field-grid{margin-top:18px}
+.oath-graph .tree-node[draggable=true]{cursor:grab}
+.oath-graph .tree-node[draggable=true]:active{cursor:grabbing}
+.oath-graph .tree-node span{font-size:min(18px,calc(17.6cqw * var(--node-scale) / var(--letters,6)))}
+.oath-graph .tree-graph>svg path.requirement{stroke:#8bc6bd}
+.tower-inspector .field-grid,.tower-inspector .field{min-width:0}
+.tower-inspector .field input[type=range]{width:100%;padding:0;accent-color:#2b805e}
+.tower-inspector .prerequisite-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(54px,26%) auto;align-items:end}
+.tower-inspector h3{margin:12px 0 0;color:#243c30}
+.tower-inspector .small-button{padding:6px 9px}
+.oath-graph .tier-caption{position:absolute;transform:translate(-50%,-50%);font-size:2.83cqw;color:#dcc693;white-space:nowrap;pointer-events:none}

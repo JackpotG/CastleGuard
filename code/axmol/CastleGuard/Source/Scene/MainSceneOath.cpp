@@ -63,7 +63,7 @@ void MainScene::advanceOath(float dt)
     auto stats = currentCombatStats();
     const auto& tuning = _archer.tuning();
     const float speed = tuning.arrowSpeed * stats.arrowSpeedScale;
-    const auto policy = _wallHP <= .3f * _wallMaxHP ? oath::Policy::Wall : p.orders.priority;
+    const auto policy = p.rules.tuning.crisis(_wallHP, _wallMaxHP) ? oath::Policy::Wall : p.orders.priority;
     const auto aim = _oath.drive.advance(dt, p.machine, policy, _contacts, _archer.position(),
         _archer.scale(), speed, _archer.reloadRemaining(), _oath.rite.strained());
     _oath.coordinate(dt, p.machine, aim.id);
@@ -101,7 +101,7 @@ void MainScene::onOathKill(MonsterInstanceId id, MonsterType type)
 {
     if (_mode->mode != GameMode::Campaign) return;
     if (isBossMonster(type)) _oath.result.slainBosses.insert(type);
-    if (_oath.automatic) _oath.rite.onKill();
+    if (_oath.automatic) _oath.rite.onKill(GameData::getInstance().tower().rules.tuning);
     if (!_oath.miracles.marked(id)) return;
     MonsterInstanceId next = 0;
     for (const auto& m : _monsterPool)
@@ -111,7 +111,7 @@ void MainScene::onOathKill(MonsterInstanceId id, MonsterType type)
 
 void MainScene::takeCommand()
 {
-    const bool crisis = _wallHP <= .3f * _wallMaxHP;
+    const bool crisis = GameData::getInstance().tower().rules.tuning.crisis(_wallHP, _wallMaxHP);
     if (!_oath.takeOver(crisis)) return;
     _oathBow.setControl(false, crisis);
     GameData::getInstance().takeCommand(false);
@@ -132,7 +132,8 @@ void MainScene::invokeMiracle()
     auto& powers = _oath.miracles;
     const Vec2 origin = _archer.position();
     const Vec2 center = target ? target->node->getPosition() + Vec2(0, target->bodyR) : origin;
-    const auto effect = powers.invoke(p.faith, target ? target->instanceId : 0, _wallHP, _wallMaxHP, p.trip.active());
+    const auto& t = p.rules.tuning;
+    const auto effect = powers.invoke(p.faith, target ? target->instanceId : 0, _wallHP, _wallMaxHP, p.trip.active(), t);
     using Effect = oath::Miracles::Effect;
     if (effect == Effect::None) return;
     takeCommand();
@@ -145,10 +146,10 @@ void MainScene::invokeMiracle()
             if (!m.interceptsArrows() || _wallHP <= 0) continue;
             const Vec2 pos = m.node->getPosition() + Vec2(0, m.bodyR);
             const Vec2 d = pos - origin;
-            if (effect == Effect::Pierce ? d.dot(line) <= 0 || std::abs(d.cross(line)) > m.bodyR + 24 :
-                                          (pos - center).lengthSquared() > 160 * 160) continue;
+            if (effect == Effect::Pierce ? d.dot(line) <= 0 || std::abs(d.cross(line)) > m.bodyR + t.pierceMargin :
+                                          (pos - center).lengthSquared() > t.volleyRadius * t.volleyRadius) continue;
             _effects.spawn(3, pos, 48, .45f);
-            damageMonster(m, data.arrowDamage() * 5, DamageKind::Magic);
+            damageMonster(m, t.finisherDamage(data.arrowDamage()), DamageKind::Magic);
         }
     }
     _effects.spawn(3, effect == Effect::Mark || effect == Effect::Volley ? center : origin, 110, .65f);
@@ -159,6 +160,7 @@ void MainScene::restoreExpedition()
 {
     _eventDispatcher->addEventListenerWithSceneGraphPriority(
         EventListenerCustom::create(EVENT_COME_TO_BACKGROUND, [this](EventCustom*) {
+            if (!_pausedAt) GameData::getInstance().suspendExpedition(nowMs());
             _expeditionClock.suspend();
         }), this);
     _eventDispatcher->addEventListenerWithSceneGraphPriority(
@@ -194,11 +196,20 @@ void MainScene::completeOfflineReturn()
     const auto& p = data.tower();
     if (!p.journal.catchingUp() ||
         (p.trip.active() && _expeditionClock.cursor() + oath::ExpeditionClock::STEP_MS <= p.journal.until())) return;
+    const bool stoodDown = p.trip.active() && p.journal.capped();
+    const auto returnedAt = p.journal.until();
     data.finishOfflineReturn();
+    if (stoodDown) showCampaignMenu();
+    if (p.trip.active())
+    {
+        // 从归来时刻暂停，补算耗时和查看战报的时间都不应吃掉救援窗口或整队倒计时。
+        _pausedAt = returnedAt;
+        if (!p.journal.pending()) resumeExpedition();
+    }
     if (p.journal.pending())
     {
-        if (p.trip.active()) pauseExpedition();
-        _oathView.receipt(p.journal, 0, true);
+        const auto watch = watchStatus();
+        _oathView.receipt(p.journal, 0, true, p.trip.active() ? &watch : nullptr);
         AXLOGI("[OathTower] offline receipt stage={} entries={}", p.report.stage, p.journal.entries().size());
     }
     else if (!p.trip.active()) showExpeditionResult();
@@ -209,7 +220,7 @@ void MainScene::launchExpedition()
     auto& data = GameData::getInstance();
     const auto& p = data.tower();
     const bool background = !_expeditionClock.cursor() || _oathView.monitoring();
-    _expeditionClock.resume(p.trip.startMs, nowMs(), p.rules.offlineMinutes);
+    _expeditionClock.resume(p.trip.startMs, nowMs(), p.trip.regroupSeconds);
     const int stage = data.expeditionStage();
     if (stage <= 0)
     {
@@ -220,15 +231,31 @@ void MainScene::launchExpedition()
     }
     _levelIndex = stage - 1;
     _mode = &profileFor(GameMode::Campaign);
+    if (_expeditionClock.regrouping())
+    {
+        // 等待期没有战场实体，不开局、不开怪、不消耗城防物资。
+        clearField();
+        _oathBow.setControl(true);
+        _gameState = GameState::update;
+        enterOathMonitor();
+        AXLOGI("[OathTower] regroup before stage={} seconds={}", stage, p.trip.regroupSeconds);
+        return;
+    }
+    startExpeditionBattle(background);
+}
+
+void MainScene::startExpeditionBattle(bool monitor)
+{
+    const auto& p = GameData::getInstance().tower();
     // Re-enter the uncommitted stage using its original spawn/critical sequence.
     srand(p.player ^ uint32_t(p.report.wins) * 2654435769u ^ uint32_t(_levelIndex));
     launchRun();
-    if (background) enterOathMonitor();
+    if (monitor) enterOathMonitor();
 }
 
 void MainScene::enterOathMonitor()
 {
-    _campaignMenuPanel->open(_oath.automatic);
+    _campaignMenuPanel->open(_expeditionClock.regrouping() || _oath.automatic);
     const float pan = ModeHomePanel::cityPanDistance(_director->getVisibleSize());
     _campaignMenuPanel->setPosition(0,-pan);
     _worldRoot->setPosition(0,pan);
@@ -250,14 +277,16 @@ void MainScene::resumeExpedition()
     _pausedAt = 0;
     auto& data = GameData::getInstance();
     data.delayExpedition(delay);
-    _expeditionClock.resume(_expeditionClock.cursor() + delay, now, data.tower().rules.offlineMinutes);
+    _expeditionClock.postpone(delay);
 }
 
 void MainScene::updateExpedition()
 {
     if (_oathView.modal() || _expeditionClock.suspended()) return;
     const auto& journal = GameData::getInstance().tower().journal;
-    const int steps = _expeditionClock.steps(journal.catchingUp() ? journal.until() : nowMs());
+    const auto target = journal.catchingUp() ? journal.until() : nowMs();
+    if (_expeditionClock.finishRegroup(target)) startExpeditionBattle(true);
+    const int steps = _expeditionClock.steps(target);
     for (int i = 0; i < steps && !_expeditionEnded; ++i)
     {
         _expeditionClock.tick();
@@ -265,11 +294,26 @@ void MainScene::updateExpedition()
     }
 }
 
-void MainScene::showOathMonitor()
+bool MainScene::canRescueExpedition() const
+{
+    const auto& p = GameData::getInstance().tower();
+    return p.trip.startMs > 0 && !p.journal.catchingUp() && !_expeditionClock.regrouping() &&
+           !_expeditionEnded && _gameState == GameState::update && _oath.automatic && _wallHP > 0 &&
+           p.rules.tuning.crisis(_wallHP, _wallMaxHP);
+}
+
+OathView::WatchStatus MainScene::watchStatus() const
 {
     const auto& p = GameData::getInstance().tower();
     const int backlog = int(std::max<int64_t>(0, p.journal.until() - _expeditionClock.cursor()) / 1000);
-    _oathView.monitor(p, int(_levelIndex + 1), int(_waveDirector.index() + 1), int(100.f * _wallHP / _wallMaxHP), backlog);
+    return {int(_levelIndex + 1), int(_waveDirector.index() + 1),
+            int(100.f * _wallHP / std::max(1, _wallMaxHP)), backlog,
+            _expeditionClock.remainingSeconds(), _expeditionClock.elapsedSeconds(), canRescueExpedition()};
+}
+
+void MainScene::showOathMonitor()
+{
+    _oathView.monitor(GameData::getInstance().tower(), watchStatus());
 }
 
 void MainScene::refreshBattleHint()
@@ -280,7 +324,7 @@ void MainScene::refreshBattleHint()
         return _tutorialView.show(_skillHud.hint().c_str(), TutorialView::Placement::Field);
     if (_mode->mode != GameMode::Campaign || _aimingSkill >= 0) return _tutorialView.show("");
     if (_oath.needsFirstShot()) return _tutorialView.show("触碰战场，射出第一箭", TutorialView::Placement::Field);
-    if (_oath.automatic && _wallHP <= .3f * _wallMaxHP)
+    if (_oath.automatic && GameData::getInstance().tower().rules.tuning.crisis(_wallHP, _wallMaxHP))
         return _tutorialView.show("城墙告危 · 轻触战场，降临守城");
     if (_oathBow.crisis()) return _tutorialView.show("");
     if (_oath.automatic) return _tutorialView.show("");
@@ -293,7 +337,7 @@ void MainScene::updateOathView(float dt)
     const auto& p = GameData::getInstance().tower();
     const bool playing = _mode->mode == GameMode::Campaign && _gameState == GameState::update;
     if (_oathView.monitoring() && playing) showOathMonitor();
-    _oathView.hud(playing && !_oathView.opened(), p, _oath, _wallHP <= .3f * _wallMaxHP);
+    _oathView.hud(playing && !_oathView.opened(), p, _oath, p.rules.tuning.crisis(_wallHP, _wallMaxHP));
     if (_battleSettings.isVisible()) return; // Keep the last bow pose and animation time while paused.
     const bool city = isCampaignCityMenuOpen();
     const int tier = city ? _campaignMenuPanel->city()->bowPose().tier : p.machine.tier;
@@ -366,7 +410,20 @@ void MainScene::handleOathInput(OathView::Input input)
         }
         message = data.pendingCampaignRewardStage() ? "请先领取首通奖励" : "此关无法委托，请选择普通关或亲自出战";
         break;
+    case Command::Rescue:
     case Command::Watch:
+        if (!p.trip.startMs || _expeditionClock.regrouping() || _expeditionEnded) return;
+        if (input.command == Command::Rescue)
+        {
+            if (!canRescueExpedition()) return;
+            // 战报暂停时直接应召。保留本局战场，接弓会撤销后续派遣。
+            data.acknowledgeOfflineReturn();
+            _pausedAt = 0;
+            AXLOGI("[OathTower] rescue stage={} wave={} elapsed={} wall={} arrows={} reload={}",
+                   _levelIndex + 1, _waveDirector.index() + 1, _expeditionClock.elapsedSeconds(),
+                   _wallHP, _oath.result.shots, _archer.reloadRemaining());
+            takeCommand();
+        }
         _oathView.close();
         hideCampaignMenu();
         setCombatControlsVisible(true);
@@ -416,6 +473,7 @@ void MainScene::showExpeditionResult()
     const auto& data = GameData::getInstance();
     const auto stop = data.tower().report.stop;
     const auto reason = data.attendanceAt(data.nextStage());
+    if (stop == oath::Stop::Vigil) return;
     if ((stop == oath::Stop::Boss || stop == oath::Stop::Story) && reason != Attendance::Free)
         _oathView.summons(reason, data.nextStage());
     else
