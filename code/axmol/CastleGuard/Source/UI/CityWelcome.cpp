@@ -76,7 +76,8 @@ void CityWelcome::neighbors(const KingdomDistrict& district)
         // 窄巷和桥南的邻里在家门前行礼，河埠街的孩子可以跑到桥头。
         const bool riverside = depth > 810 && depth < 870;
         const bool nearBridge = riverside && std::abs(door.x - 360) < 125;
-        const float delay = .16f + depth * .00062f + .18f * std::abs(std::sin(door.x));
+        // 各家听见钟声后开门有快有慢。取固定门址做偏移，重播时保持相同的先后次序。
+        const float delay = .32f + depth * .00062f + .26f * std::sin(.16f * door.x - .051f * depth);
         float scale = .65f + depth * .00029f;
         Vec2 walk{side * 7, -24};
         Role role = Role::Neighbor;
@@ -128,6 +129,8 @@ void CityWelcome::neighbors(const KingdomDistrict& district)
         }
         // 夜里铺子歇业，桥头换成守夜人。
         if (_story == CityStory::Night && entry.place == Place::Stall) continue;
+        // 西侧河埠的住户和摊主止步于门阶，留出沿河通道。提篮人可以在任意路段收步。
+        if (riverside && !nearBridge && door.x < 360) walk.y = depth - 848;
         placeResident(role, door, door + walk, delay, scale, entry.place == Place::Home);
     }
 }
@@ -138,9 +141,13 @@ void CityWelcome::placeResident(Role role, Vec2 door, Vec2 destination, float de
     auto* entrance = doorway ? piece(_root, "entry", door.x, door.y, 1) : nullptr;
     if (entrance) entrance->setScale(.15f);
     const float speed = (role == Role::Child || guard) ? 133.f : 90.f;
-    const float walk = std::clamp((destination - door).length() / speed, .46f, 1.35f);
+    const float pace = guard ? 1.f : 1.f + .15f * std::sin(door.x);
+    const float walk = std::clamp((destination - door).length() / speed, .46f, 1.35f) * pace;
+    // 出门早的住户也会多留一会。给回程和关门留足时间，城门仪仗保持齐步。
+    const float linger = guard ? 0 : .25f + .30f * std::sin(.051f * door.x - .13f * door.y);
+    const float departure = std::min(4.03f + .29f * delay + linger, duration - walk - .18f);
     const bool turn = !guard && role != Role::Smith && role != Role::Reader && std::abs(destination.x - door.x) > 22;
-    _crowd.push_back({{}, door, destination, delay, walk, entrance, turn});
+    _crowd.push_back({{}, door, destination, delay, walk, departure, entrance, turn});
     auto& person = _crowd.back().person;
     person.init(_root, role, int(-destination.y), scale, delay);
     if (_story == CityStory::Night) person.tint({190,209,249});
@@ -150,7 +157,7 @@ void CityWelcome::placeResident(Role role, Vec2 door, Vec2 destination, float de
 void CityWelcome::Resident::perform(float t, CityStory greeting)
 {
     const float enter = t - delay;
-    const float leave = t - (4.03f + .29f * delay);
+    const float leave = t - departure;
     const float distance = ease(0, walkTime, enter) - ease(0, walkTime, leave);
     if (entrance)
     {

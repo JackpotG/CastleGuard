@@ -3,28 +3,50 @@
 #include "UI/CityPerson.h"
 #include "UI/CityTime.h"
 
+#include <random>
 #include <vector>
 
-// 一条折线路段按实走距离驱动脚步。行礼与收礼只改变步速，不丢弃路段和方向。
+// 在两个停留点间按路程采样脚步。迎接只调节行程时钟，收礼后继续同一趟。
 class StreetWalk
 {
 public:
-    StreetWalk(std::vector<ax::Vec2> path, float speed, float rest, float start);
+    struct Start
+    {
+        float progress;
+        bool returning;
+        unsigned seed;
+        static Start pick(std::minstd_rand& city, const Start* partner = nullptr);
+    };
+    StreetWalk(std::vector<ax::Vec2> path, float speed, float rest, Start start, CityPerson::Role role);
     void advance(float dt, float greetingTime);
-    ax::Vec2 foot() const;
+    ax::Vec2 foot() const { return _foot; }
     float facing() const;
+    float turn() const;
     float salute() const;
     float stride() const;
     float clock() const { return _clock; }
 
 private:
-    std::vector<ax::Vec2> _path;
-    float _speed, _rest;
-    int _from = 0, _direction = 1;
-    float _distance = 0, _pause = 0, _travel = 0, _clock = 0;
-    float _speedRatio = 1, _attention = 0;
-    float _delay = 0, _length = 0;
+    struct Leg
+    {
+        int from, to;
+        float speed, ramp, duration, steps;
+    };
+    void plan(int from, int direction, bool allowStopover);
+    void sampleStep();
+    void arrive();
     void move(float dt);
+    float variation();
+
+    std::vector<ax::Vec2> _path;
+    std::vector<float> _distance;
+    CityPerson::Role _role;
+    std::minstd_rand _rhythm;
+    Leg _leg{};
+    ax::Vec2 _foot;
+    float _speed, _rest, _clock;
+    float _elapsed = 0, _step = 0, _heading = 1, _pause = 0, _turnLead = -1;
+    float _speedRatio = 1, _attention = 0, _delay = 0;
 };
 
 class CityStreetLife

@@ -22,7 +22,7 @@ private:
     {
         CityPerson person;
         ax::Vec2 door, destination;
-        float delay, walkTime;
+        float delay, walkTime, departure;
         ax::Sprite* entrance;
         bool turnHome;
         void perform(float t, CityStory greeting);

@@ -8,7 +8,7 @@ class CityPerson
 public:
     enum class Role { Neighbor, Greeter, Child, Keeper, Reader, Smith, Standard, Sentinel, Carrier, Lamplighter };
     void init(ax::Node* parent, Role job, int order, float scale, float phase);
-    void pose(ax::Vec2 foot, float facing, float time, float stride, float bow, float opacity = 1);
+    void pose(ax::Vec2 foot, float facing, float time, float stride, float bow, float opacity, float turn = 0);
     void tint(ax::Color3B color);
     void sortAtFoot();
     ax::Vec2 lanternCenter(ax::Node* district) const;

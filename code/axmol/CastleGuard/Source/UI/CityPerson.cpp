@@ -69,32 +69,36 @@ void CityPerson::tint(Color3B color)
     root->setColor(color);
 }
 
-void CityPerson::pose(Vec2 foot, float facing, float t, float stride, float bow, float opacity)
+void CityPerson::pose(Vec2 foot, float facing, float t, float stride, float bow, float opacity, float turn)
 {
     root->setVisible(opacity > 0);
     if (opacity <= 0) return;
     root->setOpacity(static_cast<uint8_t>(255 * opacity));
     root->setPosition(foot);
     root->setScaleX(facing * root->getScaleY());
-    left->setPosition(-5 + 3.2f * stride, 1 + std::max(0.f, 3 * stride));
-    right->setPosition(4 - 3.2f * stride, 1 + std::max(0.f, -3 * stride));
+    // 转身时先收脚、压低重心，换过朝向再站稳。脚下的影子始终留在路面。
+    left->setPosition(-5 + 3.2f * stride + 3 * turn, 1 + std::max(0.f, 3 * stride) + 2 * turn);
+    right->setPosition(4 - 3.2f * stride - 2 * turn, 1 + std::max(0.f, -3 * stride));
     const bool kneel = role == Role::Sentinel;
     const bool child = role == Role::Child;
     const bool greeting = child || role == Role::Greeter;
+    const bool carrying = role == Role::Carrier || role == Role::Lamplighter;
+    // 有负重的街坊稍提手里的物件，点头致意，避免弯腰时篮底和灯坠落进地面。
     const float lean = greeting ? -5 : kneel ? 17 : role == Role::Standard ? 9 :
-                       role == Role::Smith ? 3 : role == Role::Keeper ? 13 : 24;
+                       role == Role::Smith ? 3 : carrying ? 8 : role == Role::Keeper ? 13 : 24;
     body->setRotation(lean * bow - stride * 2.3f);
-    // 孩子招手时轻轻跃起，双脚与身体同步离地，阴影仍落在街面。
-    const float phase = std::clamp(std::fmod(t + delay, .84f) / .31f, 0.f, 1.f);
+    // 招手与跳跃各有节奏。起跳时双脚与身体同步离地，阴影仍落在街面。
+    const float beat = greeting ? t * (1 + .12f * std::sin(delay * 11)) : t;
+    const float phase = std::clamp(std::fmod(beat + delay, .84f) / .31f, 0.f, 1.f);
     const float hop = child ? 5 * 4 * phase * (1 - phase) * bow : 0;
     left->setPositionY(left->getPositionY() + hop);
     right->setPositionY(right->getPositionY() + hop);
-    body->setPositionY(2 * std::abs(stride) - bow * (kneel ? 6 : 1) + hop);
-    head->setRotation((greeting || role == Role::Smith ? -6 : 16) * bow);
-    const float raised = greeting ? -39 + (child ? 27 : 14) * std::sin((child ? 13 : 8) * t + delay * 9) :
+    body->setPositionY(2 * std::abs(stride) - bow * (kneel ? 6 : 1) + hop - 1.6f * turn);
+    head->setRotation((greeting || role == Role::Smith ? -6 : 16) * bow + 8 * turn);
+    const float raised = greeting ? -39 + (child ? 27 : 14) * std::sin((child ? 13 : 8) * beat + delay * 9) :
+                         role == Role::Carrier ? 6 : role == Role::Lamplighter ? -16 :
                          role == Role::Smith ? -22 : role == Role::Standard ? 7 : 23;
-    const bool laden = role == Role::Lamplighter || role == Role::Carrier || kneel;
-    const float rest = laden ? 25 + 4 * stride : 59 + 14 * stride;
+    const float rest = carrying || kneel ? 25 + 4 * stride - 8 * turn : 59 + 14 * stride + 14 * turn;
     const float hand = rest + (raised - rest) * bow;
     arm->setPositionX(-3 + (greeting || role == Role::Smith ? 9 * bow : 0));
     arm->setRotation(hand);
