@@ -10,6 +10,19 @@ module.exports=(p,pieces,frames,porchLights)=>{
         paintLayer(frames.get(key).picture,x,y,z);
     }));
   }
+  // 沿用喷泉原画的坐标。只让晶石切面透过天色，完整的金环和泉光留给祈愿。
+  function fountainLight(strength) {
+    p.plaza(()=>alpha(strength,()=>{
+      composite('destination-out',()=>halo(360,690,36,46,'#ffffff',.44));
+      halo(360,690,30,41,'#7ffaf8',.16);
+      shine(356,675,5,.66);
+      // 水纹把晶石的倒影截成几段，越靠近池沿越淡。
+      halo(360,777,25,12,'#75fff9',.20);
+      line(353,774,366,774,'#fff1bd80',1.6);
+      line(357,779,369,779,'#c4fff96b',1.5);
+      line(354,784,361,784,'#acfff848',1.3);
+    }));
+  }
   function beacons(strength) {
     alpha(strength,()=>{
       for(const [x,y] of [[219,472],[528,472],[103,674]]){
@@ -128,11 +141,7 @@ module.exports=(p,pieces,frames,porchLights)=>{
       lantern(x,900,.78,true);
       halo(x,900,12,15,'#ffd775',.69);
       halo(x,931,20,24,'#ffb448',.32);
-      for(let i=0;i<9;i++){
-        const start=x+Math.sin(x+i*i*1.7)*6-6;
-        const y=922+3*i;
-        line(start,y,start+5+(x+7*i)%12,y,i<4?'#ffdf85ac':'#ffbb5463',1.4-i*.07);
-      }
+      // 水上的碎光由 CityCanal 跟随水流取样。
     }
   }
   // 晨昏要辨认整栋建筑。夜晚保留屋面的底色，分别检查门灯、檐灯和花坛灯。
@@ -185,6 +194,7 @@ module.exports=(p,pieces,frames,porchLights)=>{
     nightLights();
     halo(360,667,92,130,'#77dbff',.28);
     halo(357,736,113,37,'#4ce0ff',.34);
+    fountainLight(1);
     for(const [,x,y] of lamps){
       halo(x,y-42,59,62,'#ff9a35',.53);
       halo(x,y-42,17,24,'#ffbf4e',.69);
@@ -218,6 +228,7 @@ module.exports=(p,pieces,frames,porchLights)=>{
     reveal(.97);
     require('./city-sunlight.cjs')(p,landmarks,frames,dawn);
     beacons(dawn ? .49 : .66);
+    fountainLight(.6);
     const side=dawn?-1:1;
     for(const [,x,y] of lamps){
       poly([x-6,y,x+5,y,x-side*33,y+43,x-side*49,y+49],'#64223e40');
@@ -226,10 +237,6 @@ module.exports=(p,pieces,frames,porchLights)=>{
     }
     for(const center of [211,530]){
       halo(center,946,114,33,'#ffaf4d',.45);
-      for(let i=0;i<23;i++){
-        const x=center+57*Math.sin(i*i*1.2),y=924+(i*13%43);
-        line(x,y,x+3+i%12,y,'#ffe28c91',.75+i%2*.36);
-      }
     }
     shine(dawn?186:534,941,3.8,.8);
   }));

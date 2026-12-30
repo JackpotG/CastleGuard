@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Scene/WallFacilitySlots.h"
+#include "UI/SceneryWind.h"
 #include "axmol.h"
 
 #include <array>
@@ -21,6 +22,7 @@ public:
 
     // 在挂点放一件设施；这个挂点不允许放它时返回 false 且不改变任何东西。Kind::None 表示清空。
     bool place(wall_facility::Slot slot, wall_facility::Kind kind);
+    void advanceWind(float delta);
     wall_facility::Kind kindAt(wall_facility::Slot slot) const;
 
     // 假如挂点放的是 kind，设计尺寸下相对设施底座的一个点（例如晶核）会落在哪里（战场坐标）。
@@ -36,12 +38,15 @@ private:
         ax::Node* plate = nullptr;
         ax::Sprite* art = nullptr;
         ax::Sprite* fire = nullptr;
+        ax::Node* banner = nullptr;
     };
 
     bool init() override;
     void refresh(wall_facility::Slot slot);
 
     std::array<Mount, wall_facility::SLOT_COUNT> _mounts;
+    SceneryWind _wind;
+    float _elapsed = 0;
     ax::Rect _viewport;
     float _wallTop = 0.0f;
     bool _laidOut = false;

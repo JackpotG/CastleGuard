@@ -1,5 +1,6 @@
 #include "UI/KingdomDistrict.h"
 #include "UI/CityBuildingView.h"
+#include "UI/CityFountain.h"
 #include "UI/KingdomArt.h"
 #include "Scene/KingdomLayout.h"
 #include "rapidjson/document.h"
@@ -37,15 +38,24 @@ bool KingdomDistrict::init()
     }
 
     KingdomArt::place(this, "town-ground", 0, -kingdom_layout::depth);
+    _canal.init(this);
+    if (!layout.HasMember("floating") || !layout["floating"].IsArray()) return false;
+    for (const auto& row : layout["floating"].GetArray())
+    {
+        if (!row.IsArray() || row.Size() != 3 || !row[0].IsString() || !row[1].IsNumber() || !row[2].IsNumber())
+            return false;
+        _canal.addLily(this, row[0].GetString(), row[1].GetFloat(), row[2].GetFloat());
+    }
     auto* props = Node::create();
     auto* streetSigns = Node::create();
     addChild(props, 1);
-    // 地面光照在建筑之上、名牌之下。窗灯与泉光只属于祈愿。
+    // 地面光照在建筑之上、名牌之下。居民窗灯与泉心汇光只属于祈愿。
     // 各时段光图以城内原点为锚，图集已记录裁掉的城墙高度。
     _moon = KingdomArt::place(this, "home-moonlight", 0, 0, 2);
     _horizon = KingdomArt::place(this, "home-horizon", 0, 0, 2);
     _night = KingdomArt::place(this, "town-vigil", 0, -kingdom_layout::depth, 2);
     _night->setOpacity(0);
+    _canal.initReflections(this);
     setPeriod(CityTime::Day);
     addChild(streetSigns, 3);
     using Kind = CityBuildingView::Kind;
@@ -66,16 +76,43 @@ bool KingdomDistrict::init()
             node->layout({x - 88 * scale, -y, 176 * scale, 200 * scale});
             return node;
         };
-        if (key == "workshop-court") _workshop = building(Kind::Workshop);
+        if (key == "workshop-court")
+        {
+            _workshop = building(Kind::Workshop);
+            _air.chimney(props, x - 46 * scale, -y + 151 * scale, scale, order);
+        }
         else if (key == "clocktower-court") _tower = building(Kind::OathTower);
         else if (key == "archive-court") _archive = building(Kind::Academy);
         else
         {
-            auto* sprite = KingdomArt::place(props, key, x, -y, order);
+            const auto frame = key.substr(0,6) == "banner" ? "street-pole" : key;
+            auto* sprite = KingdomArt::place(props, frame, x, -y, order);
             sprite->setScale(sprite->getScale() * scale);
+            _air.attach(props, sprite, key, scale, order);
+            if (key == "fountain")
+            {
+                _fountain = CityFountain::create();
+                addChild(_fountain, 2);
+                _fountain->setPosition(sprite->getPosition());
+                _fountain->setScale(scale);
+            }
         }
     }
-    return _workshop && _tower && _archive;
+    _street.init(props, this);
+    return _workshop && _tower && _archive && _fountain;
+}
+
+void KingdomDistrict::advanceStreet(float dt, CityTime period, float greetingTime)
+{
+    _street.advance(dt, period, greetingTime, night());
+}
+
+void KingdomDistrict::sampleEnvironment(float elapsed, CityTime period)
+{
+    _air.sample(elapsed, period, night());
+    _canal.sample(elapsed, period, night());
+    _tower->samplePennant(elapsed);
+    _fountain->sample(elapsed, period, night());
 }
 
 void KingdomDistrict::setPeriod(CityTime period)

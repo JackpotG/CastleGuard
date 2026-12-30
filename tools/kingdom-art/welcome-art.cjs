@@ -117,6 +117,25 @@ module.exports = ({plate,rect,arc,path,line,poly,oval,dot,place,around,halo,down
     poly([0,-29,-6,-22,-3,-16,1,-26],'#e43934',rim,.8);
     line(-3,-30,3,-30,gold,2.4);
   });
+  // 提柄接在手中，篮底和灯坠留在脚面之上。
+  tile('basket',-13,-5,26,24,()=>{
+    path('M-8 8 Q0 -9 8 8',null,rim,2.8);
+    path('M-8 8 Q0 -9 8 8',null,gold,1.15);
+    for(const [x,y,c] of [[-5,6,'#d23d23'],[1,5,'#a1bd46'],[6,6,'#fb922a']])
+      dot(x,y,3.3,c,rim,.9);
+    path('M-11 6H11L8 15Q0 18 -8 15Z',down(6,11,'#ffde81','#b96a26','#80452d'),rim,1.4);
+    for(const x of [-6,-2,2,6])line(x,7,x*.8,15,'#fdd778',1.2);
+    line(-9,11,9,11,'#78432e',1.4);
+  });
+  tile('lantern',-31,-22,62,64,()=>{
+    halo(0,9,30,30,'#ff921b',.48);
+    halo(0,9,19,19,'#ffcb46',.65);
+    path('M-5 5Q0 -6 5 5',null,rim,1.7);
+    path('M-6 5L0 2L6 5L4 16H-4Z',down(4,12,'#ff9718','#ffffb3','#ff9829'),rim,1.4);
+    rect(-7,4,14,2,gold,rim,1);
+    rect(-5,15,10,2,gold,rim,1);
+    halo(0,10,8,8,'#fffbd0',.95);
+  });
   tile('book',-12,-13,25,24,()=>{
     path('M-10 -9L6 -12L10 6L-6 9Z','#26445e',rim,1.6);
     line(-6,7,9,4,ivory,2.5);line(-8,-8,-5,5,gold,1.5);

@@ -42,12 +42,15 @@ module.exports = function district(p) {
   }
   part('street-lamp',62,96,1.8,()=>lampPost(0,0,.8),()=>lampPost(0,0,.8,true));
   part('palisade',96,43,1.6,()=>fence(0,0,82));
-  part('fountain',244,188,1.7,()=>place(-360,-776,1,1,()=>plaza(pool)),
-    ()=>place(-360,-776,1,1,()=>plaza(()=>{
+  // 静态底图、祈愿和常态水光都以喷泉脚底为锚，避免游戏侧重复计算广场缩放。
+  const fountain=paint=>place(-360,-776,1,1,()=>plaza(paint));
+  part('fountain',244,188,1.7,()=>fountain(pool),
+    ()=>fountain(()=>{
       halo(360,703,128,122,'#3ec9ee',.38);halo(360,754,100,46,'#31d6ff',.35);
       gem(360,690,18,31,.83);shine(354,681,6.6);
-    })));
+    }));
   add('fountain',360,776);
+  require('./fountain-art.cjs')(p,fountain);
   for(const [x,y] of [[287,326],[433,326],[279,573],[441,573],[222,771],[498,771],[272,1023],[448,1023]])
     add('street-lamp',x,y);
 
@@ -98,7 +101,8 @@ module.exports = function district(p) {
   const doors=layout.entries.map(({x,top},i)=>[x,top,
     i<layout.landmarks.length ? layout.landmarks[i].key :
     layout.dwellings[i-layout.landmarks.length].key.split('-')[0]]);
-  exportDistrict({pieces,windows,doors},layout);
+  const floating=[];
+  require('./scenery-art.cjs')(p);
   require('./city-light.cjs')(p,pieces,frames,layout.dwellings.flatMap(houses.porchLights));
 
   function foundation(width,h) {
@@ -118,7 +122,7 @@ module.exports = function district(p) {
   plate('backdrop','town-ground',0,230,720,1050,1,()=>{
     cityFloor(layout.avenue);
     streets.pave(p,layout);
-    canal();
+    canal(floating);
     for(const [x,y,i] of plots){
       if(!i)continue;
       oval(x,y-30,68,34,'#426747','#475337',3.5);
@@ -149,6 +153,11 @@ module.exports = function district(p) {
     rect(0,1062,720,176,down(1062,176,'#15253700','#1523344f'));
     grain(720,1250,.075);
   },0,230);
+
+  // 桥下的睡莲不出图。波动到最远处仍不能盖到石栏。
+  const lilies=floating.filter(([,x])=>x<264 || x>456)
+    .map(([key,x,y])=>[key,+x.toFixed(2),+y.toFixed(2)]);
+  exportDistrict({pieces,windows,doors,floating:lilies},layout);
 
   // 沿同一深度顺序逐个扣除近景剪影，再画当前物件的灯。窗格不会在夜间浮到前方树叶上。
   plate('backdrop','town-vigil',0,230,720,1050,1,()=>{

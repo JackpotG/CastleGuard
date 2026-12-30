@@ -3173,6 +3173,12 @@ void MainScene::update(float delta)
         }
 
         if (_expeditionClock.suspended()) break;
+        // 环境只随可见帧推进，离线结算的战斗步进不补播风景。
+        if (_battleRoot->isVisible() && !_guide.stopsTime())
+        {
+            if (_ground) _ground->advance(delta);
+            _wallFacilities->advanceWind(delta);
+        }
         if (GameData::getInstance().tower().trip.startMs > 0) updateExpedition();
         else if (!_guide.stopsTime() || _continuousFire.active()) advanceBattle(delta);
         break;
@@ -3243,6 +3249,7 @@ void MainScene::update(float delta)
         }
         const bool blessed = city->blessing();
         const bool mounted = city->bowPose().mounted;
+        if (!city->reading()) _wallFacilities->advanceWind(delta);
         _campaignMenuPanel->advanceCity(delta);
         if (welcoming && !city->welcoming()) _oathBow.endWelcome();
         // 光球送达或书阁重温演出。出征回调可能已在同一帧移交给战场。

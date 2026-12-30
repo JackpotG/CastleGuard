@@ -161,6 +161,8 @@ void KingdomCity::advance(float dt)
         _district->setNight(static_cast<uint8_t>(shade));
         _gateFoot->setColor(_district->wallTint());
     }
+    _district->sampleEnvironment(_elapsed, _clock.period());
+    _district->advanceStreet(dt, _clock.period(), welcoming() ? _story.elapsed() : -1.f);
     _glow->setScale(.83f + .09f * std::sin(_elapsed * 4.6f));
     _glow->setOpacity(static_cast<uint8_t>(139 + 38 * std::sin(_elapsed * 7.23f)));
 }

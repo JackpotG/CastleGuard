@@ -1,12 +1,13 @@
 #pragma once
 
 #include "UI/CityStories.h"
+#include "UI/CityPerson.h"
 #include "axmol.h"
 #include <vector>
 
 class KingdomDistrict;
 
-// 迎接只借用街区门槛。所有活动人物、门扇和翼徽都在同一个可撤销的演出层上。
+// 迎接只借用街区门槛。临时出迎的居民、门扇和翼徽都在同一个可撤销的演出层上。
 class CityWelcome
 {
 public:
@@ -16,19 +17,15 @@ public:
     void clear();
 
 private:
-    enum class Role { Neighbor, Greeter, Child, Keeper, Reader, Smith, Standard, Sentinel };
+    using Role = CityPerson::Role;
     struct Resident
     {
-        Role role;
+        CityPerson person;
         ax::Vec2 door, destination;
         float delay, walkTime;
-        ax::Node *root, *body;
-        ax::Sprite *head, *arm, *left, *right, *item, *entrance;
-        int flagFrame = -1;
-
+        ax::Sprite* entrance;
+        bool turnHome;
         void perform(float t, CityStory greeting);
-        void salute(float t, float bow, float stride);
-        void carry(float t, float bow, float stride, float hand);
     };
     void placeResident(Role role, ax::Vec2 door, ax::Vec2 destination, float delay, float scale, bool doorway);
     void neighbors(const KingdomDistrict& district);

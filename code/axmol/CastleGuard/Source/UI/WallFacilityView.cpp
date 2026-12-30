@@ -118,21 +118,35 @@ void WallFacilityView::refresh(Slot slot)
     }
 }
 
+void WallFacilityView::advanceWind(float delta)
+{
+    _elapsed += delta;
+    _wind.sample(_elapsed);
+}
+
 void WallFacilityView::refreshIllustration(Slot slot, Mount& mount)
 {
     mount.plate->setPosition(kingdom_layout::facilityAnchor(slot, _viewport, _wallTop));
     mount.plate->setScale(kingdom_layout::wallScale(_viewport.size));
     mount.fire->setVisible(mount.kind == Kind::Brazier);
+    if (mount.kind == Kind::Banner && !mount.banner)
+    {
+        mount.banner = Node::create();
+        mount.plate->addChild(mount.banner);
+        KingdomArt::place(mount.banner, "flag-pole");
+        _wind.flag(mount.banner, -8, 0, .6f, 1);
+    }
+    if (mount.banner) mount.banner->setVisible(mount.kind == Kind::Banner);
     const char* frame = nullptr;
     switch (mount.kind)
     {
+    case Kind::Banner:
     case Kind::None: mount.art->setVisible(false); return;
     case Kind::RuneTower: frame = "tower"; break;
     case Kind::RuneTowerReinforced: frame = "tower-gold"; break;
     case Kind::Ballista: frame = "ballista"; break;
     case Kind::Cauldron: frame = "cauldron"; break;
     case Kind::Brazier: frame = "brazier"; break;
-    case Kind::Banner: frame = "flag"; break;
     }
     KingdomArt::frame(mount.art, frame);
 }

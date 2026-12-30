@@ -37,6 +37,8 @@ CityBuildingView* CityBuildingView::createIllustrated(Kind kind, Illustration st
     std::string frame = tower ? "clocktower" : archive ? "archive" : "workshop";
     if (style == Illustration::Courtyard) frame += "-court";
     KingdomArt::place(art, frame);
+    if (tower && style == Illustration::Courtyard)
+        view->_wind.flag(art, -7 * .65f, 246 * .65f, .42f * .65f, 1);
     if (tower) view->_bell = KingdomArt::place(art, "bell", 0, 157 * .65f, 1);
     auto* nameplate = art;
     if (streetSigns)

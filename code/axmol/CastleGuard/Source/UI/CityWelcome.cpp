@@ -135,30 +135,16 @@ void CityWelcome::neighbors(const KingdomDistrict& district)
 void CityWelcome::placeResident(Role role, Vec2 door, Vec2 destination, float delay, float scale, bool doorway)
 {
     const bool guard = role == Role::Standard || role == Role::Sentinel;
-    auto* root = group(_root, int(-destination.y));
-    if (role == Role::Child) scale *= .73f;
-    root->setScale((door.x < 360 ? 1.f : -1.f) * scale, scale);
-    if (_story == CityStory::Night) root->setColor({190, 209, 249});
-    if (_story == CityStory::Twilight) root->setColor({255, 222, 185});
     auto* entrance = doorway ? piece(_root, "entry", door.x, door.y, 1) : nullptr;
     if (entrance) entrance->setScale(.15f);
-    piece(root, "shade");
-    auto* left = piece(root, "boot", -5, 1, 1);
-    auto* right = piece(root, "boot", 4, 1, 1);
-    auto* body = group(root, 2);
-    const int index = guard ? 3 : role == Role::Keeper || role == Role::Reader || role == Role::Greeter ? 1 :
-                      role == Role::Child || role == Role::Smith ? 2 : 0;
-    const auto cloth = std::to_string(index);
-    piece(body, "coat" + cloth);
-    auto* head = piece(body, "head" + cloth, 0, 24, 2);
-    auto* arm = piece(body, "arm" + cloth, -3, 22, 3);
-    Sprite* item = nullptr;
-    if (guard) item = piece(body, role == Role::Standard ? "flag0" : "spear", 0, 0, 1);
-    if (role == Role::Smith) item = piece(body, "hammer", 0, 0, 4);
-    if (role == Role::Reader) item = piece(body, "book", 0, 0, 1);
     const float speed = (role == Role::Child || guard) ? 133.f : 90.f;
     const float walk = std::clamp((destination - door).length() / speed, .46f, 1.35f);
-    _crowd.push_back({role, door, destination, delay, walk, root, body, head, arm, left, right, item, entrance});
+    const bool turn = !guard && role != Role::Smith && role != Role::Reader && std::abs(destination.x - door.x) > 22;
+    _crowd.push_back({{}, door, destination, delay, walk, entrance, turn});
+    auto& person = _crowd.back().person;
+    person.init(_root, role, int(-destination.y), scale, delay);
+    if (_story == CityStory::Night) person.tint({190,209,249});
+    if (_story == CityStory::Twilight) person.tint({255,222,185});
 }
 
 void CityWelcome::Resident::perform(float t, CityStory greeting)
@@ -172,70 +158,15 @@ void CityWelcome::Resident::perform(float t, CityStory greeting)
         const float close = ease(walkTime - .44f, walkTime - .18f, leave) * (1 - ease(walkTime, walkTime + .14f, leave));
         entrance->setOpacity(uint8_t(255 * (open + close)));
     }
-    root->setVisible(distance > 0);
-    if (!root->isVisible()) return;
-    root->setOpacity(uint8_t(255 * ease(0, .28f, distance)));
     const Vec2 delta = destination - door;
-    // 先迈下门槛，再转入街道。回屋沿原路倒序收场。
     const float arc = 4 * distance * (1 - distance);
-    root->setPosition(door + delta * distance + Vec2(0, -std::min(12.f, std::abs(delta.x) * .24f) * arc));
+    const Vec2 foot = door + delta * distance + Vec2(0, -std::min(12.f, std::abs(delta.x) * .24f) * arc);
     const float step = std::sin(distance * std::round(2 + delta.length() / 11) * PI);
-    left->setPosition(-5 + 3.2f * step, 1 + std::max(0.f, 3 * step));
-    right->setPosition(4 - 3.2f * step, 1 + std::max(0.f, -3 * step));
     const float procession = greeting == CityStory::Twilight ? 1.21f : .78f;
     const float start = std::max(delay + walkTime, .98f + delay * procession + .22f * std::sin(door.x));
-    if (!item && std::abs(delta.x) > 22)
-    {
-        // 回家先在原地转向，脚步起落仍与返程位移同步。
-        const float facing = (door.x < 360 ? 1 : -1) * (leave > -.07f ? -1 : 1);
-        root->setScaleX(facing * root->getScaleY());
-    }
+    const float facing = (door.x < 360 ? 1 : -1) * (turnHome && leave > -.07f ? -1 : 1);
     const float bow = ease(start, start + .48f, t) - ease(3.24f + .22f * delay, 3.94f, t);
-    salute(t, bow, step);
-}
-
-void CityWelcome::Resident::salute(float t, float bow, float stride)
-{
-    const bool kneel = role == Role::Sentinel;
-    const bool child = role == Role::Child;
-    const bool greeting = child || role == Role::Greeter;
-    const float lean = greeting ? -5 : kneel ? 17 : role == Role::Standard ? 9 :
-                       role == Role::Smith ? 3 : role == Role::Keeper ? 13 : 24;
-    body->setRotation(lean * bow - stride * 2.3f);
-    // 孩子招手时轻轻跃起，双脚与身体同步离地，阴影仍落在街面。
-    const float phase = std::clamp(std::fmod(t + delay, .84f) / .31f, 0.f, 1.f);
-    const float hop = child ? 5 * 4 * phase * (1 - phase) * bow : 0;
-    left->setPositionY(left->getPositionY() + hop);
-    right->setPositionY(right->getPositionY() + hop);
-    body->setPositionY(2 * std::abs(stride) - bow * (kneel ? 6 : 1) + hop);
-    head->setRotation((greeting || role == Role::Smith ? -6 : 16) * bow);
-    const float raised = greeting ? -39 + (child ? 27 : 14) * std::sin((child ? 13 : 8) * t + door.x) :
-                         role == Role::Smith ? -22 : role == Role::Standard ? 7 : 23;
-    const float hand = 59 + 11 * stride + (raised - 59) * bow;
-    arm->setPositionX(-3 + (greeting || role == Role::Smith ? 9 * bow : 0));
-    arm->setRotation(hand);
-    if (item) carry(t, bow, stride, hand);
-}
-
-void CityWelcome::Resident::carry(float t, float bow, float stride, float hand)
-{
-    if (role == Role::Standard)
-    {
-        const int frame = int((t + delay) * 14) % 8;
-        if (frame != flagFrame)
-        {
-            flagFrame = frame;
-            KingdomArt::frame(item, "home-flag" + std::to_string(frame));
-        }
-        // 等旗手分列至门洞两侧才展旗，回门时收拢。
-        const float spread = std::abs(root->getPositionX() - 360);
-        item->setScaleX((.16f + .84f * ease(26, 47, spread)) / 3);
-    }
-    const float angle = hand * PI / 180;
-    item->setPosition(arm->getPositionX() + 13 * std::cos(angle), 22 - 13 * std::sin(angle));
-    const float dip = role == Role::Standard ? 29 * bow : role == Role::Sentinel ? -17 * bow :
-                      role == Role::Smith ? 22 * bow : -12;
-    item->setRotation(dip + stride * 5);
+    person.pose(foot, facing, t, step, bow, ease(0, .28f, distance));
 }
 
 void CityWelcome::insignia(float t)

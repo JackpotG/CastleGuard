@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/CityBuildingArt.h"
+#include "UI/SceneryWind.h"
 #include "axmol.h"
 #include "ui/CocosGUI.h"
 
@@ -16,6 +17,7 @@ public:
     enum class Illustration { Original, Courtyard };
     static CityBuildingView* createIllustrated(Kind kind, Illustration style = Illustration::Original,
                                                ax::Node* streetSigns = nullptr);
+    void samplePennant(float elapsed) const { _wind.sample(elapsed); }
     void swingBell(float rotation);
     bool initWithKind(Kind kind);
     void layout(const ax::Rect& bounds);
@@ -24,6 +26,7 @@ public:
 private:
     void layoutSprites(const ax::Size& size);
 
+    SceneryWind _wind;
     Kind _kind = Kind::Armory;
     ax::Node* _illustration = nullptr;
     ax::Node* _streetSign = nullptr;  // 与建筑同坐标系的街牌前景，也可随独立建筑一起使用

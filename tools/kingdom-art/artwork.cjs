@@ -215,15 +215,25 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         oval(X,Y,w*between(.04,.15),h*between(.03,.1),p[clamp(round(2-cos(a)-sin(a)),1,4)],null,1,between(-1,.3))
       }
     }
-    function tree(x,y,z,tint=1){
+    function treetop(tint){
+      tuft(21,-74,29,24,tint);
+      tuft(-5,-83,34,28,tint);
+      for(let i=0;i<5;i++){
+        let t=between(-2.8,-1.25);oval(11+37*cos(t),-65+35*sin(t),4,2.7,'#d8ca6c8f')
+      }
+    }
+    function tree(x,y,z,tint=1,branches){
       place(x,y,z,z,()=>{
         oval(26,3,54,22,'#26323e42',null,0,.3);castShade(0,0,30,10,.3);
         path('M-13 2Q-3 -4 -7 -34L-24 -62 -7 -49 -2 -69 9 -66 8 -40 28 -55 12 -30Q5 -11 15 1L6 1 3 5 -3 2Z','#593831');
         path('M-10 1L-3 -14 -7 -39 0 -30 1 -12 -3 -1Z','#ab693b');
-        tuft(6,-51,37,30,tint);tuft(-22,-59,27,23,tint);tuft(21,-74,29,24,tint);tuft(-5,-83,34,28,tint);
-        for(let i=0;i<5;i++){
-          let t=between(-2.8,-1.25);oval(11+37*cos(t),-65+35*sin(t),4,2.7,'#d8ca6c8f')
+        tuft(6,-51,37,30,tint);tuft(-22,-59,27,23,tint);
+        // 烘焙林下背景时记录前两丛枝叶的画笔状态。隐藏部分仍消耗同一段随机序列。
+        if(branches){
+          branches.push({x,y,z,tint,seed});
+          c.globalAlpha=0;
         }
+        treetop(tint);
       })
     }
     function pine(x,y,z){
@@ -240,18 +250,19 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         }
       })
     }
-    function flag(x,y,z,side=1){
+    function flag(x,y,z,side=1,cloth=true){
       place(x,y,z,z,()=>{
         castShade(2,1,13,4);
         line(2,0,2,-111,'#372d2b',6);line(0,0,0,-111,'#b0844b',2);
         poly([1,-129,7,-115,1,-103,-5,-115],brass(-129,26),'#594431',1.6);
-        place(1,-107,side,1,()=>{
-          path('M2 1Q20 -4 35 4T70 3L57 19 61 33Q46 40 35 32T3 36Z',design.banners,'#692d2a',1.7);
-          path('M29 3Q47 12 67 4L58 20 60 32Q38 40 32 29Z','#5e1f3380');
-          path('M4 6Q20 1 35 9T63 9 M4 30Q20 24 35 29T56 30',null,'#fad275',1.6);
-          sigil(21,17,.62,'#ffd881')
-        })
+        if(cloth)place(1,-107,side,1,flagCloth);
       })
+    }
+    function flagCloth(){
+      path('M2 1Q20 -4 35 4T70 3L57 19 61 33Q46 40 35 32T3 36Z',design.banners,'#692d2a',1.7);
+      path('M29 3Q47 12 67 4L58 20 60 32Q38 40 32 29Z','#5e1f3380');
+      path('M4 6Q20 1 35 9T63 9 M4 30Q20 24 35 29T56 30',null,'#fad275',1.6);
+      sigil(21,17,.62,'#ffd881')
     }
     function roadPebbles(w,h,n,base){
       for(let i=0;i<n;i++){
@@ -262,7 +273,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
     }
 
     // 林道与墙顶
-    function fieldFloor(){
+    function fieldFloor(cloth=true,branches){
       rect(0,0,W,1050,down(0,1050,'#707f6a','#88924f','#708343','#77864b','#5c774c'));
       for(let i=0;i<270;i++){
         let x=between(0,W),y=between(0,1060),r=between(20,112);
@@ -303,7 +314,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
           boulder(X(between(-10,96)),y,between(38,114),between(35,76),1)
         }
         for(let i=0;i<28;i++)tuft(X(between(0,80)),between(280,770),between(9,26),between(6,17),i%5?1:0);
-        for(let i=0;i<5;i++)tree(X(between(-40,48)),450+94*i,between(.65,1.5),i%3===0?0:1);
+        for(let i=0;i<5;i++)tree(X(between(-40,48)),450+94*i,between(.65,1.5),i%3===0?0:1,branches);
         for(let i=0;i<5;i++)boulder(X(between(0,82)),between(746,987),between(24,74),between(20,45),1);
         for(let i=0;i<13;i++)tuft(X(between(0,64)),between(816,1030),between(14,35),between(10,20),i%4===1?2:1);
         for(let i=0;i<14;i++){
@@ -313,7 +324,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         for(let y of [265,751]){
           const x=X(y<300?144:96);
           oval(x+26,y+12,38,6,'#292a363d',null,0,.5);
-          flag(x,y,.75,side?-1:1);
+          flag(x,y,.75,side?-1:1,cloth);
           boulder(x,y+3,26,11);
           grass(x-14,y+4,4)
         }
@@ -1541,7 +1552,12 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         }
       })
     }
-    function canal(){
+    function lily(x,y,flower){
+      oval(x,y,9,5,'#235d56');
+      oval(x-2,y-2,8,4,'#99ae40');
+      if(flower)floret(x,y-3,3.8,'#fff5d3');
+    }
+    function canal(floating){
       place(0,946,1,1,()=>{
         rect(0,-36,720,75,down(-36,75,'#493d34','#7c6f5a','#509893','#afd0af','#324e56'));
         rect(0,-26,720,57,down(-25,57,'#15515c','#298390','#4ab3b1','#277880'));
@@ -1552,13 +1568,14 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
         }
         for(let i=0;i<166;i++){
           let X=between(0,720),Y=between(-22,25);
-          line(X,Y,X+between(3,24),Y,pick(['#8ae5cd99','#a7ffef64','#06587657','#e6f5b998']),between(.65,1.85))
+          const w=between(3,24),tint=pick(['#8ae5cd99','#a7ffef64','#06587657','#e6f5b998']),h=between(.65,1.85);
+          // 保持画笔的随机序列。街区水面只留下少量细纹，其余由水流带动。
+          if(!floating || i%4===0)line(X,Y,X+w,Y,tint,h)
         }
         for(let i=0;i<9;i++){
           let X=between(0,720),Y=between(-7,18);
-          oval(X,Y,9,5,'#235d56');
-          oval(X-2,Y-2,8,4,'#99ae40');
-          if(i%3===0)floret(X,Y-3,3.8,'#fff5d3')
+          if(floating)floating.push([i%3===0?'lily-flower':'lily',X,946+Y]);
+          else lily(X,Y,i%3===0);
         }
         place(360,1,.717,1,()=>{c.translate(-360,0);
         rect(253,-47,214,99,'#61543c');
@@ -1909,6 +1926,32 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
 
     // 单幅底图按实际视口裁切。建筑、钟、城门、弓和每个挂点均独立放置。
     plate("backdrop","field",0,0,720,1050,1,fieldFloor);
+    // 实战沿用菜单林道的光照。只重画旗布和树梢下面露出的背景，取原画中的雾色和阳光。
+    const branches=[];
+    const foliage=cached('field-foliage',720,1050,()=>fieldFloor(false)).getContext('2d');
+    const bare=cached('field-boughs',720,1050,()=>fieldFloor(false,branches));
+    for(const [x,y] of [[144,265],[576,265],[96,751],[624,751]]){
+      const left=x<360?x-2:x-56;
+      plate('district','field-pole-'+x,left,y-87,60,41,1,()=>c.drawImage(bare,0,0),x,y);
+    }
+    for(const x of [0,600]){
+      plate('district','forest-floor-'+x,x,286,120,522,1,()=>c.drawImage(bare,0,0));
+    }
+    branches.forEach(({x,y,z,tint,seed:start},i)=>{
+      const left=Math.max(0,Math.floor(x-46*z)),right=Math.min(720,Math.ceil(x+55*z));
+      const top=Math.floor(y-118*z),w=right-left,h=Math.ceil(72*z);
+      plate('district','forest-spray-'+i,left,top,w,h,1,()=>{
+        seed=start;
+        place(x,y,z,z,()=>treetop(tint));
+        // 叶片轮廓作蒙版，内部逐像素取林道成图，保留斜照、雾色和颗粒。
+        const paint=foliage.getImageData(left,top,w,h);
+        const mask=c.getImageData(0,0,w,h).data;
+        for(let j=3;j<mask.length;j+=4)paint.data[j]=mask[j];
+        // putImageData 在本画笔上也会应用裁切位移，写回局部像素之前还原坐标。
+        c.resetTransform();
+        c.putImageData(paint,0,0);
+      });
+    });
     plate("backdrop","town",0,230,720,1050,1,cityGarden,0,230);
     plate("backdrop","paper",0,0,720,1280,1,bookLeaf);
     plate("backdrop","wall",0,0,720,230,1.5,bastion);
@@ -2022,7 +2065,7 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
       rect, box, oval, dot, arc, masked, across, down, radial, grad, halo, shine, brass, bronze,
       stone, chalk, jade, gem, sigil, herald, rosette, bolt, wallFront, pier, portico, mullion,
       chimney, furnace, anvil, tileDormer, trim, diary, flag, floret, grass, lantern, tuft, castShade,
-      grain, rand, between, pick, cityFloor, canal, plaza, pool, lampPost, fence, warmLight,
+      grain, rand, between, pick, cityFloor, canal, lily, flagCloth, plaza, pool, lampPost, fence, warmLight,
       dashed:(route,color,w,dash)=>group(()=>{c.lineCap='butt';c.setLineDash(dash);path(route,null,color,w)}),
       plots, smithX, towerX, groundY, civic,
       project:(a,b,d,e,x,y,draw)=>group(()=>{c.transform(a,b,d,e,x,y);draw()}),

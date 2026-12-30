@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Scene/BattlefieldProps.h"
+#include "UI/SceneryWind.h"
 #include "axmol.h"
 
 class IconView;
@@ -14,11 +15,16 @@ public:
 
     // 按战场矩形布局；moat 是熔岩带矩形（空矩形表示没有熔岩）。
     void layout(const ax::Vec2& origin, const ax::Size& visibleSize, float wallTop, const ax::Rect& moat);
+    void advance(float delta);
     // 只换熔岩带：与当前相同则什么都不做。必须先 layout 过。
     void setMoat(const ax::Rect& moat);
 
 private:
     void layoutMoat();
+    void initForest();
+
+    SceneryWind _wind;
+    float _elapsed = 0;
 
     ax::Sprite* _forest = nullptr;
     IconView* _terrain = nullptr;

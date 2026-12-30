@@ -6,6 +6,8 @@
 #include "UI/IconView.h"
 #include "UI/KingdomArt.h"
 
+#include <string>
+
 using namespace ax;
 
 BattlefieldGround* BattlefieldGround::create(bool illustrated)
@@ -13,7 +15,7 @@ BattlefieldGround* BattlefieldGround::create(bool illustrated)
     auto* ground = new BattlefieldGround();
     if (ground->init())
     {
-        if (illustrated) ground->_forest = KingdomArt::place(ground, "field");
+        if (illustrated) ground->initForest();
         ground->autorelease();
         return ground;
     }
@@ -33,6 +35,42 @@ bool BattlefieldGround::init()
     _props = BattlefieldProps::create();
     addChild(_props, 3);
     return true;
+}
+
+void BattlefieldGround::initForest()
+{
+    _forest = KingdomArt::place(this, "field");
+    auto* edge = Node::create();
+    _forest->addChild(edge);
+    edge->setPositionY(_forest->getContentSize().height);
+    // 旷野底图保留给菜单。实战将原画的树梢单独放回林下背景，锚点记录了裁剪前的位置。
+    KingdomArt::place(edge, "forest-floor-0");
+    KingdomArt::place(edge, "forest-floor-600");
+    for (int i = 0; i < 10; ++i)
+    {
+        auto* crown = KingdomArt::place(edge, "forest-spray-" + std::to_string(i));
+        const auto size = crown->getContentSize();
+        const auto topLeft = Vec2(0, size.height) - crown->getAnchorPointInPoints();
+        crown->setAnchorPoint({0,1});
+        crown->setPosition(topLeft);
+        _wind.tree(crown);
+        if (size.width > 50)
+            _wind.leaf(edge, topLeft.x + size.width * .36f, topLeft.y - size.height * .5f, .82f);
+    }
+    for (int x : {144,576,96,624})
+    {
+        const float y = x == 144 || x == 576 ? -265.f : -751.f;
+        KingdomArt::place(edge, "field-pole-" + std::to_string(x), x, y);
+        _wind.flag(edge, x, y, .75f, x < 360 ? 1 : -1, 0, y > -300 ? 166 : 218);
+    }
+    _wind.sample(0);
+}
+
+void BattlefieldGround::advance(float delta)
+{
+    if (!_forest) return;
+    _elapsed += delta;
+    _wind.sample(_elapsed);
 }
 
 void BattlefieldGround::layout(const Vec2& origin, const Size& visibleSize, float wallTop, const Rect& moat)
