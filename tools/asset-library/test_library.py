@@ -1,3 +1,4 @@
+"""离线打包测试，需要 Pillow。实时素材馆的测试在 test_live.py。"""
 import json
 import tempfile
 import unittest
@@ -7,72 +8,59 @@ from pathlib import Path
 
 from PIL import Image
 
-from art import CONTENT, ICONS, export_art, png_crop
-from build import PLANNER, REFERENCE_FOLDERS, REFS, ROOT, SOURCE, preserve_previous, read_json
-from catalog import Library, checksum, package
+import media
+import pixels
+import scan
+from art import ICONS
+from build import ROOT, preserve_previous
+from catalog import Library, checksum, crop_png, package
 
 
 class AssetTest(unittest.TestCase):
-    def test_art(self):
-        with tempfile.TemporaryDirectory() as folder:
-            lib = Library(Path(folder), "test", "test")
-            for family in ["kingdom", "atlas"]:
-                for file in (ROOT/CONTENT/family).glob("*"):
-                    if file.is_file() and not file.name.startswith("."):
-                        lib.copy(file, file.relative_to(ROOT).as_posix())
-            for name in [ICONS, *PLANNER]:
-                lib.copy(ROOT/name, name)
-            export_art(lib)
-            frames = set()
-            sheets = {}
-            for item in lib.items.values():
-                for source in item.get("sources", []):
-                    self.assertTrue((ROOT/source).is_file(), source)
-                if item["ext"] == "SVG":
-                    ET.parse(lib.root/item["path"])
-                if "rect" not in item:
-                    continue
-                self.assertNotEqual(item["key"], item["title"], item["key"])
-                self.assertNotIn(item["key"], frames)
-                frames.add(item["key"])
-                sheet = item["sheet"]
-                if sheet not in sheets:
-                    with Image.open(ROOT/sheet) as image:
-                        sheets[sheet] = image.convert("RGBA")
-                x, y, w, h = item["rect"]
-                original = sheets[sheet].crop((x, y, x+w, y+h))
-                with Image.open(lib.root/item["path"]) as crop:
-                    self.assertEqual(original.tobytes(), crop.tobytes(), item["key"])
-            self.assertEqual({i["sheet"] for i in lib.items.values() if "sheet" in i},
-                             {i["path"] for i in lib.items.values() if i["category"] == "整页图集"})
-            self.assertEqual(len(frames), sum(i["category"] == "美术单图" for i in lib.items.values()))
+    @classmethod
+    def setUpClass(cls):
+        cls.found = scan.workspace(ROOT)
 
-    def test_links(self):
-        audio = read_json("audio.json")
-        self.assertEqual(set(audio), {p.name for p in (ROOT/CONTENT/"audio").glob("*") if not p.name.startswith(".")})
-        for title, group, script, note in audio.values():
-            self.assertTrue(title and group and note)
-            if script:
-                self.assertTrue((ROOT/script).is_file(), script)
-        referenced = set()
-        titles = set()
-        for row in read_json("motion.json"):
-            self.assertNotIn(row["title"], titles)
-            titles.add(row["title"])
-            self.assertTrue(row["description"] and row["sources"])
-            for p in row["sources"]:
-                self.assertTrue((ROOT/SOURCE/p).is_file(), p)
-            for p in row["media"]:
-                self.assertTrue((ROOT/REFS/p).is_file(), p)
-                referenced.add(p)
-        for folder in REFERENCE_FOLDERS:
-            for p in (ROOT/REFS/folder).rglob("*"):
-                animated = p.suffix in (".mp4", ".webm")
-                if p.suffix in (".gif", ".webp"):
-                    with Image.open(p) as im:
-                        animated = im.is_animated
-                if animated:
-                    self.assertIn(p.relative_to(ROOT/REFS).as_posix(), referenced)
+    def test_art(self):
+        """拆出的单图与图页逐像素一致，实时裁切和打包裁切结果相同。"""
+        sheets = {}
+        frames = [r for r in self.found.rows.values() if "rect" in r]
+        self.assertTrue(frames)
+        for row in frames:
+            sheet = ROOT/row["sheet"]
+            if sheet not in sheets:
+                with Image.open(sheet) as image:
+                    sheets[sheet] = image.convert("RGBA")
+            x, y, w, h = row["rect"]
+            original = sheets[sheet].crop((x, y, x+w, y+h))
+            with Image.open(self.temp(crop_png(sheet, row["rect"]))) as crop:
+                self.assertEqual(original.tobytes(), crop.tobytes(), row["path"])
+        for sheet in sheets:
+            rects = [r["rect"] for r in frames if ROOT/r["sheet"] == sheet]
+            for rect in (rects[0], rects[-1]):
+                x, y, w, h = rect
+                with Image.open(self.temp(pixels.crop(sheet, tuple(rect)))) as crop:
+                    self.assertEqual(sheets[sheet].crop((x, y, x+w, y+h)).tobytes(), crop.convert("RGBA").tobytes())
+
+    def temp(self, data):
+        file = tempfile.NamedTemporaryFile(suffix=".png")
+        self.addCleanup(file.close)
+        file.write(data)
+        file.flush()
+        return Path(file.name)
+
+    def test_vectors(self):
+        vectors = [t for p, t in self.found.texts.items() if p.endswith(".svg")]
+        self.assertTrue(vectors)
+        for text in vectors:
+            ET.fromstring(text)
+
+    def test_sizes(self):
+        """自写的文件头解析与 Pillow 读数一致。"""
+        for file in self.found.files.values():
+            if file.suffix.lower() in media.IMAGES - {".icns"}:
+                with Image.open(file) as image:
+                    self.assertEqual(media.probe(file).get("size"), list(image.size), file)
 
     def test_previous_edition(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -96,7 +84,7 @@ class AssetTest(unittest.TestCase):
 
     def test_boundaries(self):
         with self.assertRaises(ValueError):
-            png_crop(Image.new("RGBA", (2, 2)), [1, 0, 2, 2])
+            pixels.check([1, 0, 2, 2], [2, 2])
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)/"archive"
             lib = Library(root, "test", "test")

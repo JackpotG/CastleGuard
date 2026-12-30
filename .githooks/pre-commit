@@ -2,13 +2,15 @@
 # Git launched from a macOS GUI may not inherit the terminal's Node installation.
 set -eu
 export PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+python=python
+if command -v python3 >/dev/null 2>&1; then
+    python=python3
+fi
+"$python" tools/asset-library/publish.py --staged
 game=code/axmol/CastleGuard
 if git diff --cached --quiet -- "$game/Source" "$game/Content/config" "$game/Content/atlas" \
     "$game/Tests/fixtures" tools/config-editor .githooks/pre-commit .github/workflows/workbench.yml
 then
     exit 0
 fi
-if command -v python3 >/dev/null 2>&1; then
-    exec python3 tools/config-editor/check_staged.py
-fi
-exec python tools/config-editor/check_staged.py
+exec "$python" tools/config-editor/check_staged.py

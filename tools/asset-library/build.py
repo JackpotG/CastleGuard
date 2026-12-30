@@ -3,151 +3,70 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-from art import ART, CONTENT, HERE, ICONS, SOURCE, export_art
-from catalog import AV, IMAGES, Library, checksum, package
+import scan
+import vault
+from art import HERE
+from catalog import Library, checksum, crop_png, package
+from media import AV
 
 ROOT = HERE.parents[1]
-REFS = "docs/references"
 PREFIX = "[AssetLibrary]"
-REFERENCE_FOLDERS = {
-    "animation": "动作要点", "atlas-experiment": "图集实验", "monster-art": "怪物",
-    "spells": "法术与神迹", "oath-tower": "守誓钟楼", "campaign-baseline": "闯关基准", "audio": "试听对照",
-}
-FORMAT = AV | IMAGES | {".html", ".svg", ".srt", ".md", ".txt", ".csv", ".cjs", ".js", ".py", ".json", ".plist"}
-PRODUCTION = [CONTENT + "/" + d for d in ("atlas", "kingdom", "audio")]
-PLANNER = ["tools/config-editor/progression-icons.js", "tools/config-editor/planner-home.js",
-           "tools/planner-app/render-icon.swift"]
-BATTLE_ART = {"BattleArt", "BattleFrames", "MonsterArt", "MonsterActionArt", "MonsterBrush",
-              "MonsterParts", "MonsterCatalog", "PlayerArcher", "WallStrike"}
+FORMAT = scan.MEDIA | {".html", ".srt", ".md", ".txt", ".csv", ".cjs", ".js", ".py", ".json", ".plist"}
+JOURNAL = ("开发日志", "录制备选", "开发日志制作稿")
 
 
 def git(*args):
-    return subprocess.check_output(["git", "-c", "core.quotePath=false", *args], cwd=ROOT)
+    return vault.git(ROOT, *args)
 
 
-def read_json(name):
-    return json.loads((HERE/name).read_text(encoding="utf-8"))
+def rules():
+    return scan.Rules(scan.read_json("themes.json")["ignore"])
 
 
-def project_files(directory, extensions):
-    for f in sorted((ROOT/directory).iterdir()):
-        if f.is_file() and not f.name.startswith(".") and f.suffix.lower() in extensions:
-            yield f.relative_to(ROOT).as_posix()
-
-
-def import_file(lib, name, category, group, **details):
-    lib.copy(ROOT/name, name)
-    lib.add(name, category, group, **details)
-
-
-def source_material(lib):
-    selected = set(PLANNER + [ICONS, "docs/configuration/个人素材库.md"])
-    selected.update(project_files("tools/asset-library", {".py", ".txt", ".json"}))
-    selected.update(project_files(ART, {".cjs", ".js", ".py", ".md", ".json"}))
-    for folder in ["UI", "Scene", "Audio", "Battle", "App"]:
-        for name in project_files(f"{SOURCE}/{folder}", {".cpp", ".h", ".def"}):
-            if (folder in {"UI", "Scene", "Audio"} or Path(name).stem in BATTLE_ART
-                    or Path(name).stem.startswith(("IconSheet", "AtlasBake"))):
-                selected.add(name)
-    for motion in lib.motions:
-        for name in motion["sources"]:
-            selected.add(name)
-            header = Path(name).with_suffix(".h")
-            if (ROOT/header).is_file():
-                selected.add(header.as_posix())
-    for name in sorted(selected):
-        if name.endswith("package-lock.json"):
-            continue
-        group = "画稿与合成" if name.startswith(ART) else Path(name).parent.name
-        if name.startswith("tools/asset-library/"):
-            group = "归档工具"
-        import_file(lib, name, "原稿与说明", group)
-    for name in project_files("docs", {".md"}):
-        if Path(name).name[:2] in ("16", "17", "18", "20", "21", "22", "24", "25", "26", "27", "28", "29"):
-            import_file(lib, name, "原稿与说明", "项目记录")
-    template = "tools/asset-library/gallery.html"
-    lib.copy(ROOT/template, template)
-    lib.add(template, "原稿与说明", "归档工具", "浏览页模板", description="制作原稿。浏览素材请打开根目录的 index.html。")
-    planner = "游戏策划配置.app/Contents/Resources/Planner.icns"
-    if (ROOT/planner).is_file():
-        name = "矢量/工作台/Planner.icns"
-        lib.copy(ROOT/planner, name)
-        lib.add(name, "矢量与工具", "工作台", "策划配置应用图标", sources=[PLANNER[-1]], key=planner)
-
-
-def import_game(lib):
-    for row in read_json("motion.json"):
-        lib.motions.append({**row, "category": "动画导览",
-                            "sources": [f"{SOURCE}/{s}" for s in row["sources"]],
-                            "media": [f"{REFS}/{s}" for s in row["media"]]})
-    source_material(lib)
-    for directory in PRODUCTION:
-        allowed = AV if directory == PRODUCTION[2] else {".png", ".json", ".plist"}
-        unknown = [p.name for p in (ROOT/directory).iterdir()
-                   if not p.name.startswith(".") and (not p.is_file() or p.suffix.lower() not in allowed)]
-        if unknown:
-            raise ValueError(f"请确认新资源类型并登记 {directory} {unknown}")
-    for directory in PRODUCTION[:2]:
-        for name in project_files(directory, {".png", ".json", ".plist"}):
-            lib.copy(ROOT/name, name)
-            if not name.endswith(".png"):
-                lib.add(name, "原稿与说明", "图集与布局索引")
-    export_art(lib)
-    sounds = read_json("audio.json")
-    for name in project_files(PRODUCTION[2], AV):
-        file = Path(name)
-        title, group, script, desc = sounds.get(file.name, [file.stem, "待命名", "", ""])
-        links = ([script] if script else []) + [SOURCE+"/Audio/GameAudio.cpp", SOURCE+"/Audio/SoundMix.cpp"]
-        import_file(lib, name, "配乐" if file.suffix == ".ogg" else "音效", group,
-                    title=title, description=desc, sources=links)
-
-
-def import_references(lib):
-    for folder, label in REFERENCE_FOLDERS.items():
-        for file in sorted((ROOT/REFS/folder).rglob("*")):
-            if not file.is_file() or file.suffix.lower() not in FORMAT:
-                continue
-            group = label
-            if folder == "oath-tower":
-                if file.parent.name == "study":
-                    group = "圣弓分镜"
-                elif file.parent.name == "field":
-                    group = {"city": "王城", "bow": "圣弓", "watch": "守城实战", "planner": "工作台",
-                             "spacing": "节点排布", "tiers": "机件分层"}.get(file.stem.split("-")[0], "闯关实拍")
-                else:
-                    group = "早期方案"
-            import_file(lib, file.relative_to(ROOT).as_posix(), "实拍与分镜", group)
+def import_workspace(lib):
+    """收录范围和实时素材馆相同，见 scan.py。"""
+    found = scan.workspace(ROOT)
+    for notice in found.notices:
+        print(PREFIX, "提醒", notice, flush=True)
+    for path, file in found.files.items():
+        lib.copy(file, path)
+    for path, data in found.texts.items():
+        lib.write(path, data)
+    for path, row in found.rows.items():
+        if "rect" in row:
+            lib.write(path, crop_png(lib.root/row["sheet"], row["rect"]))
+        details = {k: v for k, v in row.items() if k not in ("path", "ext", "size")}
+        lib.add(path, **details)
+    lib.motions.extend(found.motions)
 
 
 def import_history(lib):
     # 按提交保存差异版本，工作区已经有的同内容文件无需再拷贝。
-    roots = [*PRODUCTION, ICONS, ART, *[f"{REFS}/{d}" for d in REFERENCE_FOLDERS]]
-    seen = set()
     current = {i["sha256"] for i in lib.items.values()}
-    log = git("log", "--format=@%H %cs", "--raw", "--no-abbrev", "--no-renames",
-              lib.revision, "--", *roots).decode("utf-8")
-    for line in log.splitlines():
-        if line.startswith("@"):
-            commit, date = line[1:].split()
-        if not line.startswith(":"):
-            continue
-        fields, name = line.split("\t", 1)
-        _, target_mode, _, blob, status = fields.split()
-        if (status == "D" or blob in seen or target_mode == "120000"
-                or Path(name).suffix.lower() not in FORMAT | {".js"}):
-            continue
-        seen.add(blob)
+    for commit, date, name, blob in vault.history(ROOT, rules(), lib.revision):
         data = git("cat-file", "blob", blob)
-        if hashlib.sha256(data).hexdigest() in current:
+        sha = hashlib.sha256(data).hexdigest()
+        if sha in current or not data:
             continue
+        current.add(sha)
         target = f"往期/{date}-{commit[:8]}/{name}"
         lib.write(target, data)
-        group = "合成与画稿" if name.startswith(ART) else "历版音频" if Path(name).suffix in AV else "历版美术"
-        lib.add(target, "历史与试稿", group, key=f"{commit}:{name}", description=f"{date} · {commit[:8]}，仅归档变化文件。")
+        lib.add(target, scan.ARCHIVE, vault.history_group(name), key=f"{commit}:{name}", state="旧版",
+                description=f"{date} · {commit[:8]}，仅归档变化文件。")
+    for file, name in vault.kept(ROOT):
+        sha = checksum(file)
+        if sha in current:
+            continue
+        current.add(sha)
+        target = f"往期/留底/{Path(name).parent.as_posix()}/{file.name}"
+        lib.copy(file, target)
+        lib.add(target, scan.ARCHIVE, vault.history_group(name), Path(name).stem, key=name, state="旧版",
+                description="覆盖前自动留底，尚未提交过。")
 
 
 def append_works(lib, directory):
@@ -161,12 +80,12 @@ def append_works(lib, directory):
             continue
         group = local.parts[0] if len(local.parts) > 1 else "补充素材"
         category = "补充作品"
-        if group in ("开发日志", "录制备选", "开发日志制作稿"):
+        if group in JOURNAL:
             category = "开发日志"
             if group == "开发日志" and len(local.parts) > 2:
                 group = local.parts[1].removeprefix("城堡守卫-")
         elif group.endswith("试稿"):
-            category = "历史与试稿"
+            category = scan.ARCHIVE
         target = "作品/" + local.as_posix()
         lib.copy(file, target)
         lib.add(target, category, group, key=local.as_posix())
@@ -179,10 +98,10 @@ def preserve_previous(lib, previous):
         append_works(lib, previous/"作品")
     seen = {x["sha256"] for x in lib.items.values()}
     stamp = dt.datetime.fromisoformat(catalog["built"]).strftime("%Y%m%d-%H%M%S")
-    roots = tuple(p + "/" for p in [*PRODUCTION, ART, *[f"{REFS}/{d}" for d in REFERENCE_FOLDERS]])
+    material = rules().material
     for entry in catalog["files"]:
         path = entry["path"]
-        if not (path.startswith(roots) or path == ICONS) or entry["sha256"] in seen:
+        if not material(path) or entry["sha256"] in seen:
             continue
         source = (previous/path).resolve()
         if not source.is_relative_to(previous) or checksum(source) != entry["sha256"]:
@@ -190,11 +109,14 @@ def preserve_previous(lib, previous):
         group = "弓声试稿" if source.name.startswith(("bow-", "divine-")) and source.suffix in (".wav", ".cjs") else "本地试稿"
         name = f"作品/{group}/{stamp}/{path}"
         lib.copy(source, name)
-        lib.add(name, "历史与试稿", group, key=path, description=f"保存自 {stamp} 的素材库")
+        lib.add(name, scan.ARCHIVE, group, key=path, description=f"保存自 {stamp} 的素材库")
         seen.add(entry["sha256"])
 
 
 def build(output, extras, previous):
+    missing = [tool for tool in ("node", "ffprobe", "ffmpeg") if not shutil.which(tool)]
+    if missing:
+        raise ValueError(f"打包需要先安装 {'、'.join(missing)}，只浏览请打开 素材馆.command")
     revision = git("rev-parse", "HEAD").decode().strip()
     now = dt.datetime.now().astimezone()
     name = "Stark-CastleGuard-" + now.strftime("%Y%m%d-%H%M%S")
@@ -202,8 +124,7 @@ def build(output, extras, previous):
     with tempfile.TemporaryDirectory(dir=output, prefix=".building-") as tmp:
         directory = Path(tmp)/name
         lib = Library(directory, revision, now.isoformat(timespec="seconds"))
-        import_game(lib)
-        import_references(lib)
+        import_workspace(lib)
         import_history(lib)
         kinds = [("游戏素材", "Game")]
         if extras or previous:
@@ -231,7 +152,7 @@ def build(output, extras, previous):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT/"个人素材库")
+    parser.add_argument("--output", type=Path, default=ROOT/vault.SHELF)
     parser.add_argument("--extras", type=Path, help="仅指定已整理的项目作品文件夹，附加打包完整版")
     parser.add_argument("--previous", type=Path, help="上一版素材库目录，保留已有作品及被替换的原件")
     args = parser.parse_args()

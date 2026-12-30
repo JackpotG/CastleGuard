@@ -43,7 +43,7 @@ Mana Research（法力研究）提高法力容量。旧记录给出 Lv.15 → 34
 
 ### 2026-12-09：公开原图补证
 
-Android Central 原始实机评测的 [Stage 4 截图原图](references/defender-ii/mana-research-stage4.jpg) 已放大核对并归档。该图显示：
+Android Central 原始实机评测的 [Stage 4 截图原图](../generated/references/defender-ii/mana-research-stage4.jpg) 已放大核对并归档。该图显示：
 
 - 法力研究自身等级角标为 `1`，面板为 `Current: 100`、`Next: 120`，下一次升级费用 `10` 水晶。因此只能记录这张图的 Lv.1 → Lv.2 读数，不能将上面的后期拟合外推为该图的全等级公式；版本差异与分段增长两种可能尚未排除。
 - 连线明确从法力研究分别通向闪电击、冰刺与火球，再由三个一阶法术各自通向雷暴、冰霜新星与陨石。右侧画面没有覆盖三阶节点，不能用它确认三阶连线。

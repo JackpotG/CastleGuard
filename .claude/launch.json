@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "8099", "--directory", "/Users/mac/Workspace/CastleGuard/code/axmol/CastleGuard/build_wasm/bin/CastleGuard"],
       "port": 8099
+    },
+    {
+      "name": "asset-library",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["tools/asset-library/serve.py"],
+      "port": 8790
     }
   ]
 }

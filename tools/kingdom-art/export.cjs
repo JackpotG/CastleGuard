@@ -5,10 +5,10 @@ const sharp = require("sharp");
 const fs = require("node:fs");
 const path = require("node:path");
 const bowBuild = require("./prepare-bow.cjs");
+const publish = require("./publish.cjs");
 const bowOnly = process.argv.includes("--bow");
 
 const content = path.resolve(__dirname, "../../code/axmol/CastleGuard/Content");
-const output = path.join(content, "kingdom");
 const verify = process.argv.includes("--check");
 GlobalFonts.registerFromPath(path.join(content, "fonts/NotoSansSC-Regular.ttf"), "CG");
 const manifest = {};
@@ -16,12 +16,16 @@ const pages = [];
 const padding = 4;
 const limit = 2048;
 
-function emit(filename, bytes, folder = output) {
-  const target = path.join(folder, filename);
-  if (verify) {
-    if (!fs.existsSync(target) || !fs.readFileSync(target).equals(bytes))
-      throw new Error("画稿与资源不一致 " + filename);
-  } else fs.writeFileSync(target, bytes);
+// 核对时与游戏目录比较。出图时先攒在内存里，全部画完再发布，中途报错不会留下半套资源。
+const drafts = new Map();
+function emit(filename, bytes, family = "kingdom") {
+  if (!verify) {
+    drafts.set(path.join(family, filename), bytes);
+    return;
+  }
+  const target = path.join(content, family, filename);
+  if (!fs.existsSync(target) || !fs.readFileSync(target).equals(bytes))
+    throw new Error("画稿与资源不一致 " + filename);
 }
 
 function trim(plate) {
@@ -113,10 +117,9 @@ function pack(group, plates) {
 }
 
 async function main(){
-  if(!verify)fs.mkdirSync(output,{recursive:true});
   const groups=new Map();
   let district;
-  const index=path.join(output,"layers.json");
+  const index=path.join(content,"kingdom/layers.json");
   if (bowOnly) {
     const previous = JSON.parse(fs.readFileSync(index, "utf8"));
     for (const [key, layer] of Object.entries(previous))
@@ -152,16 +155,19 @@ async function main(){
     console.log(name,canvas.width+"×"+canvas.height,Math.ceil(bytes.length/1024)+" KiB");
   }
   emit("layers.json",Buffer.from(JSON.stringify(manifest,null,0).replaceAll('],"','],\n"')+"\n"));
-  bowBuild.record(verify);
-  if (bowOnly) return;
+  if (bowOnly) {
+    publish(drafts, "kingdom-art", "node tools/kingdom-art/export.cjs --bow");
+    bowBuild.record(verify);
+    return;
+  }
   for(const [key] of district.pieces){
     if(!Object.hasOwn(manifest,key))throw new Error("王城物件没有对应图层 " + key);
   }
   const rowList = rows=>"  [\n"+rows.map(row=>"    "+JSON.stringify(row)).join(",\n")+"\n  ]";
   emit("district.json",Buffer.from('{\n  "pieces":\n'+rowList(district.pieces)+',\n  "windows":\n'+rowList(district.windows)+',\n  "doors":\n'+rowList(district.doors)+',\n  "floating":\n'+rowList(district.floating)+'\n}\n'));
-  const audio=path.join(content,"audio");
-  if(!verify)fs.mkdirSync(audio,{recursive:true});
-  require("./game-sounds.cjs")((name,bytes)=>emit(name,bytes,audio));
+  require("./game-sounds.cjs")((name,bytes)=>emit(name,bytes,"audio"));
+  publish(drafts, "kingdom-art", "node tools/kingdom-art/export.cjs");
+  bowBuild.record(verify);
   console.log(Object.keys(manifest).length, "layers", verify?"verified":"exported");
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

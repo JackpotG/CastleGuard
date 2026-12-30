@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stark 的个人素材库 · 城堡守卫</title>
+<title>城堡守卫 · 素材馆</title>
 <style>
 :root{--ink:#1a3235;--muted:#647775;--edge:#dce3df;--accent:#146a60;--bg:#f5f6f2}
 *{box-sizing:border-box}
@@ -27,7 +27,7 @@ nav{height:62px;background:#fff}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex-shrink:0}
 header{color:#fff;background:#0d282e;overflow:hidden}
 header>div{position:relative;isolation:isolate;padding-block:27px 30px}
-header>div:before{content:"";position:absolute;inset:0 0 0 32%;background:linear-gradient(90deg,#0d282e,transparent 67%,#0d282e1a),linear-gradient(#0d282e20,#0d282e40),url("docs/references/oath-tower/field/city-ceremonies.jpg") left 53% / 300% auto no-repeat;z-index:-1}
+header>div:before{content:"";position:absolute;inset:0 0 0 32%;background:linear-gradient(90deg,#0d282e,transparent 67%,#0d282e1a),linear-gradient(#0d282e20,#0d282e40),url("generated/references/oath-tower/field/city-ceremonies.jpg") left 53% / 300% auto no-repeat;z-index:-1}
 .kicker{color:#edc782;font:600 11px/1.4 -apple-system,sans-serif;letter-spacing:3.1px}
 h1{margin:6px 0 13px;font:700 35px/1.3 "Songti SC","STSong",serif;letter-spacing:3px}
 .stats{color:#e0ece8;font-size:13px;gap:18px;flex-wrap:wrap}
@@ -60,7 +60,15 @@ select,.secondary{background:white;border:1px solid var(--edge);border-radius:7p
 .pic{height:148px}
 .pic img{width:100%;height:100%;object-fit:contain;padding:18px 12px;position:absolute}
 .pic .scene{padding:0;object-fit:cover}
-.pic svg{width:42px;height:42px;stroke-width:1.15}
+.pic svg:not(.frame){width:42px;height:42px;stroke-width:1.15}
+.pic .frame{position:absolute;inset:0;width:100%;height:100%;padding:18px 12px}
+.pic video{width:100%;height:100%;object-fit:cover;position:absolute;pointer-events:none}
+.stage .frame{width:var(--width);height:auto;max-width:100%;max-height:74vh;min-width:0;min-height:0}
+.fresh{border-color:#d7a146;box-shadow:0 0 0 2px #d7a14655}
+#notices{margin:0 0 14px;padding:9px 14px;border:1px solid #ead9b4;background:#fdf8ec;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+#notices summary{cursor:pointer}
+#notices p{margin-top:6px;color:var(--muted)}
+#news{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0d282e;color:white;border-radius:9px;padding:10px 18px;box-shadow:0 8px 28px #07131d44;z-index:3}
 .label{position:absolute;right:7px;bottom:7px;background:#0e1a22cb;color:#fff;padding:2px 6px;font:500 10px/1.4 -apple-system,sans-serif;border-radius:4px;letter-spacing:.4px}
 .card strong,.card small{display:block;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card strong{margin:10px 0 3px;font-size:14px;font-weight:600}
@@ -115,7 +123,7 @@ body:has(dialog[open]){overflow:hidden}
 </style>
 <div class="top"><nav>
   <div class="brand"><img src="单图/kingdom/insignia/crest.png" alt="">Stark 的个人素材库<span>城堡守卫</span></div>
-  <div class="actions"><a href="使用说明.txt" target="_blank">使用说明</a><a href="目录.json" download>JSON</a><a class="primary" href="清单.csv" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载清单</a></div>
+  <div class="actions" id="exports"><a href="使用说明.txt" target="_blank">使用说明</a><a href="目录.json" download>JSON</a><a class="primary" href="清单.csv" download><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载清单</a></div>
 </nav></div>
 <header><div><div class="kicker">CASTLEGUARD &nbsp; / &nbsp; STARK</div><h1>城堡守卫 · 素材馆</h1><div id="stats" class="stats"></div></div></header>
 <main>
@@ -125,20 +133,22 @@ body:has(dialog[open]){overflow:hidden}
     <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>
     <input type="search" placeholder="搜索名称、文件名或动作说明" aria-label="搜索素材"></label>
   </div>
-  <div class="controls"><select id="group" aria-label="主题"></select><select id="format" aria-label="格式"></select><button id="clear" hidden>清空筛选</button><button class="secondary" id="flip">浅色底</button></div>
+  <div class="controls"><select id="group" aria-label="主题"></select><select id="state" aria-label="状态"></select><select id="format" aria-label="格式"></select><select id="order" aria-label="排序"><option value="">默认排序</option><option value="new">最近更新</option></select><button id="clear" hidden>清空筛选</button><button class="secondary" id="flip">浅色底</button></div>
+  <details id="notices" hidden><summary></summary></details>
   <div id="grid"></div><p id="empty" hidden>没有匹配的素材。请更换关键词，或清空筛选。</p>
   <button id="more" class="secondary" hidden>查看更多</button>
 </section>
 </main>
 <dialog><button id="close" aria-label="关闭预览">✕</button><div id="detail"><div class="stage"></div><div id="info"></div></div></dialog>
+<div id="news" role="status" hidden></div>
 <script>
 'use strict';
-const data=/*CATALOG*/;
+// 离线包写入固定目录。实时素材馆这里是 null，打开后向本机服务读取。
+const packed=/*CATALOG*/;
 const $=s=>document.querySelector(s);
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls||'';if(text!=null)n.textContent=text;return n};
 const url=s=>s.split('/').map(encodeURIComponent).join('/');
 const base=s=>s.split('/').pop();
-const entries=new Map(data.files.map(x=>[x.path,x]));
 const paths={
  '全部素材':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  '美术单图':'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M15 8h1',
@@ -154,51 +164,71 @@ const paths={
  '历史与试稿':'M3 4v5h5M3 9a9 9 0 1 1 0 7m9-9v6l4 2'
 };
 function icon(name){const span=node('span');span.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(paths[name]||paths['原稿与说明'])+'"/></svg>';return span.firstChild}
-const all='全部素材',search=$('input'),group=$('#group'),format=$('#format'),dialog=$('dialog');
+const all='全部素材',search=$('input'),group=$('#group'),state=$('#state'),format=$('#format'),order=$('#order'),dialog=$('dialog');
 const featured=['workshop-court','clocktower-court','archive-court','fountain','home-seal','monster/boss','monster/fast','monster/shield-shielded','monster/flyer','monster/summoner','bow-6','wings','spell-diadem','miracle-clock','tower-gold','home-lantern','cottage-east','ballista','bell','cart'];
-const art=data.files.filter(x=>x.category==='美术单图');
 const priority=x=>{const i=featured.indexOf(x.key);return i<0?100:i};
-art.sort((a,b)=>priority(a)-priority(b)||a.group.localeCompare(b.group,'zh')||a.key.localeCompare(b.key,'en',{numeric:true}));
-const rest=data.files.filter(x=>x.category!=='美术单图');
-const rows=[...art,...data.motions,...rest];
 const tags=x=>x.media?['导览',...new Set(x.media.map(m=>entries.get(m).ext))]:[x.ext];
-const related=new Map();
-for(const x of data.motions)for(const m of x.media)related.set(m,[...related.get(m)||[],x.title]);
-const searchable=x=>[x.category,x.group,x.key,x.title,x.description,x.path,x.media,x.sources,related.get(x.path),...tags(x)].join(' ').toLowerCase();
-const index=new Map(rows.map(x=>[x,searchable(x)]));
-let selected=all,page=[],shown=0;
-const lists=new Map([[all,rows]]);
-const side=$('#side');
-side.append(node('small','','浏览素材'));
-for(const key of Object.keys(paths)){
-  if(!lists.has(key))lists.set(key,rows.filter(x=>x.category===key));
-  const list=lists.get(key); if(!list.length)continue;
-  if(['动画导览','实拍与分镜'].includes(key))side.append(node('div','sep'));
-  const b=node('button');b.dataset.name=key;b.append(icon(key),document.createTextNode(key),node('em','',list.length));
-  b.onclick=()=>{search.value='';choose(key);window.scrollTo(0,0)};
-  side.append(b);
+const searchable=x=>[x.category,x.group,x.state,x.key,x.title,x.description,x.path,x.media,x.sources,related.get(x.path),...tags(x)].join(' ').toLowerCase();
+let data,entries,related,index,lists,selected=all,page=[],shown=0;
+const fresh=new Set();
+// 目录里有什么分类就列什么，表中的顺序只管排列和图标。新分类自动排在最后。
+function load(next){
+  data=next;
+  entries=new Map(data.files.map(x=>[x.path,x]));
+  related=new Map();
+  for(const x of data.motions)for(const m of x.media)related.set(m,[...related.get(m)||[],x.title]);
+  const art=data.files.filter(x=>x.category==='美术单图');
+  art.sort((a,b)=>priority(a)-priority(b)||a.group.localeCompare(b.group,'zh')||(a.key||a.title).localeCompare(b.key||b.title,'en',{numeric:true}));
+  const rows=[...art,...data.motions,...data.files.filter(x=>x.category!=='美术单图')];
+  index=new Map(rows.map(x=>[x,searchable(x)]));
+  const known=Object.keys(paths),present=[...new Set(rows.map(x=>x.category))];
+  const names=[...known.filter(k=>present.includes(k)),...present.filter(k=>!known.includes(k))];
+  lists=new Map([[all,rows],...names.map(k=>[k,rows.filter(x=>x.category===k)])]);
+  if(!lists.has(selected))selected=all;
+  sidebar();
 }
-const stamp=node('div','',data.kind+' · '+data.built.slice(0,10));stamp.id='stamp';side.append(node('div','sep'),stamp);
-for(const key of ['美术单图','音效','配乐','动画导览']){
-  const stat=node('span');stat.append(node('b','',data.counts[key]),document.createTextNode(key));$('#stats').append(stat);
+function sidebar(){
+  const side=$('#side'),stats=$('#stats');
+  side.replaceChildren(node('small','','浏览素材'));stats.replaceChildren();
+  for(const [key,list] of lists){
+    if(['动画导览','实拍与分镜'].includes(key))side.append(node('div','sep'));
+    const b=node('button');b.dataset.name=key;b.append(icon(key),document.createTextNode(key),node('em','',list.length));
+    b.onclick=()=>{search.value='';choose(key);window.scrollTo(0,0)};
+    side.append(b);
+  }
+  // 分类数量在侧栏，顶部按状态计数。两处都由目录实时算出。
+  const states=new Map([[all,lists.get(all).length]]);
+  for(const x of data.files)if(x.state)states.set(x.state,(states.get(x.state)||0)+1);
+  for(const [name,count] of states){
+    const stat=node('span');stat.append(node('b','',count),document.createTextNode(name));stats.append(stat);
+  }
+  const stamp=node('div','',data.live?'实时目录 · '+data.built.slice(11,16)+' 更新':'离线快照 · '+data.built.slice(0,10));
+  stamp.id='stamp';side.append(node('div','sep'),stamp);
+  const notes=data.notices||[],box=$('#notices');
+  box.hidden=!notes.length;
+  box.replaceChildren(node('summary','',notes.length+' 条提醒'),...notes.map(t=>node('p','',t)));
 }
 function options(control,title,values){
   control.replaceChildren(new Option(title,''));
-  for(const v of new Set(values))control.add(new Option(v,v));
+  for(const v of new Set(values))if(v)control.add(new Option(v,v));
+  control.hidden=control.length<2;
 }
 function choose(key){
   selected=key;
   document.querySelectorAll('aside button').forEach(b=>b.classList.toggle('active',b.dataset.name===key));
   const list=lists.get(key);
   options(group,'全部主题',list.map(x=>x.group));
+  options(state,'全部状态',list.map(x=>x.state));
   options(format,'全部格式',list.flatMap(tags));
   $('#heading').textContent=key;filter();
 }
+const newest=x=>x.media?Math.max(0,...x.media.map(m=>entries.get(m).updated||0)):x.updated||0;
 function filter(){
   const terms=search.value.trim().toLowerCase().split(/\s+/);
-  page=lists.get(selected).filter(x=>(!group.value||x.group===group.value)&&(!format.value||tags(x).includes(format.value))&&terms.every(t=>index.get(x).includes(t)));
+  page=lists.get(selected).filter(x=>(!group.value||x.group===group.value)&&(!state.value||x.state===state.value)&&(!format.value||tags(x).includes(format.value))&&terms.every(t=>index.get(x).includes(t)));
+  if(order.value)page.sort((a,b)=>newest(b)-newest(a));
   $('#total').textContent=page.length+' 项';$('#grid').replaceChildren();shown=0;
-  $('#clear').hidden=!(group.value||format.value||search.value);$('#empty').hidden=page.length!==0;more();
+  $('#clear').hidden=!(group.value||state.value||format.value||search.value);$('#empty').hidden=page.length!==0;more();
 }
 function label(x){
   if(x.media)return x.media.length?x.media.length+' 份对照':'源码';
@@ -206,20 +236,39 @@ function label(x){
   if(x.seconds!=null)return x.seconds<1?Math.round(x.seconds*1000)+' ms':x.seconds.toFixed(1)+' s';
   return x.size?x.size.join(' × '):x.ext;
 }
+// 实时版的单图没有独立文件，直接从图页上取出对应区域显示。
+function framed(x){
+  const make=(tag,values)=>{
+    const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const k in values)n.setAttribute(k,values[k]);
+    return n;
+  };
+  const sheet=entries.get(x.sheet),[width,height]=x.size;
+  const outer=make('svg',{class:'frame',width,height,viewBox:`0 0 ${width} ${height}`,style:`--width:${width}px`});
+  // 内层按矩形裁边，避免卡片留白处露出图页上的邻图。
+  const inner=make('svg',{width,height,viewBox:x.rect.join(' '),overflow:'hidden'});
+  inner.append(make('image',{href:url(x.sheet)+'?'+sheet.sha256.slice(0,8),width:sheet.size[0],height:sheet.size[1]}));
+  outer.append(inner);
+  return outer;
+}
+const sound=x=>['OGG','MP3','WAV','M4A','FLAC'].includes(x.ext);
 const picture=x=>x&&['PNG','WEBP','JPG','JPEG','SVG','ICNS','GIF'].includes(x.ext);
 const video=x=>['MP4','WEBM','MOV'].includes(x.ext);
 function more(){
   const stop=Math.min(shown+60,page.length);
   for(;shown<stop;shown++){
     const x=page[shown],file=x.media?entries.get(x.media[0]):x;
-    const b=node('button','card');b.title=x.title+' · '+(x.key||x.group);
+    const b=node('button','card'+(fresh.has(x.path)?' fresh':''));b.title=x.title+' · '+(x.key||x.group);
     const frame=node('div','pic');
-    if(file&&(picture(file)||file.preview)){
+    if(file&&data.live&&file.rect)frame.append(framed(file));
+    else if(file&&data.live&&video(file)&&!file.preview){
+      const clip=node('video');clip.muted=true;clip.preload='metadata';clip.src=url(file.path)+'#t=1';frame.append(clip);
+    }else if(file&&(file.preview||picture(file)&&file.ext!=='ICNS')){
       const img=node('img',['实拍与分镜','补充作品','开发日志','动画导览'].includes(x.category)?'scene':'');
       img.loading='lazy';img.alt='';img.src=url(file.preview||file.path);frame.append(img);
-    }else frame.append(icon(file?.rate?(x.category==='配乐'?x.category:'音效'):x.category==='动画导览'?x.category:'原稿与说明'));
+    }else frame.append(icon(file&&sound(file)?(x.category==='配乐'?x.category:'音效'):x.category==='动画导览'?x.category:'原稿与说明'));
     frame.append(node('span','label',x.media?(x.media.length?'动画导览':'仅源码'):x.frames?'动图':x.ext));
-    b.append(frame,node('strong','',x.title),node('small','',x.group+'  ·  '+label(x)));
+    b.append(frame,node('strong','',x.title),node('small','',[x.state&&x.state!=='游戏内'?x.state:'',x.group,label(x)].filter(Boolean).join('  ·  ')));
     b.onclick=()=>detail(x,file);$('#grid').append(b);
   }
   $('#more').hidden=shown===page.length;
@@ -232,12 +281,13 @@ function link(path,title,download=false){
 function detail(x,file){
   const stage=$('.stage'),info=$('#info');
   stage.replaceChildren();info.replaceChildren();
-  info.append(node('div','type',x.category+'   /   '+x.group),node('h2','',x.title));
+  info.append(node('div','type',[x.category,x.group,x.state].filter(Boolean).join('   /   ')),node('h2','',x.title));
   if(x.description)info.append(node('p','',x.description));
   if(file){
-    if(picture(file)){
+    if(data.live&&file.rect)stage.append(framed(file));
+    else if(picture(file)&&(file.ext!=='ICNS'||file.preview)){
       const img=node('img');img.alt=file.title;img.src=url(file.ext==='ICNS'?file.preview:file.path);stage.append(img);
-    }else if(video(file)||file.rate){
+    }else if(video(file)||sound(file)){
       const player=node(video(file)?'video':'audio');player.controls=true;player.playsInline=true;
       player.src=url(file.path);player.loop=file.category==='配乐';stage.append(player);
       if(!video(file))player.play().catch(()=>{});
@@ -267,15 +317,53 @@ function detail(x,file){
     info.append(node('h3','','关联文件'));
     for(const path of x.sources){const a=link(path,base(path)+' ↗');a.className='related';a.title=path;info.append(a)}
   }
-  if(file)info.append(node('h3','','SHA-256'),node('code','',file.sha256));
+  if(file?.sha256)info.append(node('h3','','SHA-256'),node('code','',file.sha256));
   if(!dialog.open)dialog.showModal();
   info.scrollTop=dialog.scrollTop=0;
 }
-$('#more').onclick=more;search.oninput=group.onchange=format.onchange=filter;
+$('#more').onclick=more;search.oninput=group.onchange=state.onchange=format.onchange=order.onchange=filter;
 $('#clear').onclick=()=>{search.value='';choose(selected)};
 $('#flip').onclick=ev=>{ev.currentTarget.textContent=document.body.classList.toggle('light')?'深色底':'浅色底'};
 $('#close').onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 dialog.onclose=()=>$('.stage').replaceChildren();
-choose(all);
+
+// 目录更新时保留当前分类、筛选、已展开的数量和滚动位置。
+function refresh(next){
+  const before=new Set(data.files.map(x=>x.path));
+  const keep=[group.value,state.value,format.value],count=shown,top=scrollY;
+  load(next);
+  const added=data.files.filter(x=>!before.has(x.path));
+  added.forEach(x=>fresh.add(x.path));
+  choose(selected);
+  [group,state,format].forEach((c,i)=>{c.value=keep[i];if(c.selectedIndex<0)c.value=''});
+  filter();while(shown<count&&shown<page.length)more();
+  scrollTo(0,top);
+  const gone=[...before].filter(p=>!entries.has(p)).length;
+  announce([added.length?'新增 '+added.length+' 项':'',gone?'移除 '+gone+' 项':''].filter(Boolean).join('，')||'内容已更新');
+}
+let quiet;
+function announce(text){
+  const news=$('#news');news.textContent=text;news.hidden=false;
+  clearTimeout(quiet);quiet=setTimeout(()=>news.hidden=true,5000);
+}
+let version='',busy=false;
+async function sync(){
+  if(busy||data&&document.hidden)return;
+  busy=true;
+  try{
+    const answer=await fetch(url('目录.json'),{cache:'no-store',headers:version?{'If-None-Match':version}:{}});
+    if(answer.status===200){
+      const next=await answer.json();version=answer.headers.get('ETag');
+      if(data)refresh(next);else{load(next);choose(all)}
+    }else if(answer.status!==304)throw answer.status;
+  }catch{announce('连不上素材馆，请重新打开 素材馆.command')}
+  busy=false;
+}
+if(packed){load(packed);choose(all)}
+else{
+  $('#exports').hidden=true;$('#heading').textContent='正在整理素材';
+  sync();setInterval(sync,3000);
+  addEventListener('focus',sync);document.addEventListener('visibilitychange',sync);
+}
 </script>
 </html>

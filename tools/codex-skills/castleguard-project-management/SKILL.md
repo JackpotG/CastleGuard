@@ -1,6 +1,6 @@
 ---
 name: castleguard-project-management
-description: Manage CastleGuard task order, scope, and verification evidence. Use for CastleGuard progress and commit reviews, documentation, environment setup, implementation, and milestone closeout.
+description: Manage CastleGuard task order, scope, and verification evidence. Use for CastleGuard progress and commit reviews, documentation, environment setup, implementation, art, audio and animation asset generation, and milestone closeout.
 ---
 
 # CastleGuard Project Management
@@ -34,6 +34,30 @@ description: Manage CastleGuard task order, scope, and verification evidence. Us
 - 新增或修改玩法、成长、经济、关卡、内容或发布开关时，先核对哪些参数会由策划调整。新功能、原型、独立维护和后续补改都要核对，无需等 Stark 另行提醒。记录可调参数、固定机制、玩家存档与只读结果的归属。
 - 当次完成源表、游戏解析执行、工作台入口与控件、草稿与保存校验、旧数据兼容及测试。养成树进入「技能树配置」，与游戏共用节点布局和关系定义，按同尺寸画面对照位置、连线含义和分支切换。灰度和版本分组进入「发布配置」并独立保存。多个入口编辑同一数据时共用草稿。自动机数值沿用游戏侧声明生成表单。
 - 状态检查同时检查配表登记和钟楼字段，安装 Node 后还会检查表单覆盖。涉及工具时在临时副本改值、保存、重载并验证游戏消费。未验证项要明确列出。不得只凭已有接口或局部测试通过断言同步完成。
+
+## 素材生成与入库
+
+生成或新增图片、图集、声音、动画、视频、画稿时执行，废稿和落选方案同样适用。`AGENTS.md` 的「生成素材统一入口：generated/（强制）」是硬性规则。完整路径表和登记方法见 `docs/configuration/个人素材库.md`。
+
+1. 所有素材原件只放 `generated/`，生成前按用途确定子目录。
+
+   | 用途 | 路径（从仓库根目录算起） |
+   | --- | --- |
+   | 游戏使用的图页、图集、声音 | `generated/game/` 下的 `kingdom/`、`atlas/`、`audio/`，由 `publish.py` 写入 |
+   | 未进游戏的定稿及源文件 | `generated/定稿/<主题>/` |
+   | 废稿、落选方案、试音 | `generated/废稿/<主题>/` |
+   | 尚未决定 | `generated/待定/<主题>/` |
+   | 实拍、分镜、对照和试听 | `generated/references/<主题>/` |
+   | 中间稿、草稿 | `generated/temp/<主题>/` |
+   | 其他新类型 | `generated/<类型>/` |
+
+   画稿代码和合成脚本属于源码，放 `tools/kingdom-art/`。
+2. 文件名用 `日期_来源_名称`，例如 `2026-12-30_unit-knight_concept.png`。新版加 `_v2` 另存，不覆盖、不移动、不删除已提交的原件。
+3. 提示词、模型和参数写进同目录的 `.md`，写明对应的文件名。
+4. 游戏素材用 `python3 tools/asset-library/publish.py <文件或目录> --family <kingdom|atlas|audio> --source <来源> --how "<提示词、模型和参数>"` 发布。它保存新原件，更新 `generated/game/current.json`，再复制进 `code/axmol/CastleGuard/Content/`。`export.cjs`、`game-sounds.cjs` 和 `score.py` 已自动调用。不要直接改 `Content/` 里的图页、图集和声音。
+5. 只能输出到临时目录的工具，当次把成品和废稿存进上表路径。没有用到的素材不进 `Content/`，以免打进安装包。
+6. 在 `tools/asset-library/` 的 `art.json`、`audio.json`、`motion.json` 或 `themes.json` 补中文名和用途。数量由程序统计，不写固定数字。换用引擎时，同一任务内更新 `publish.py` 的发布目录、测试和路径表。
+7. 交付前运行 `python3 tools/asset-library/publish.py --check`，打开素材馆确认能搜到且没有新提醒，并列出素材路径。
 
 ## 文档归类
 

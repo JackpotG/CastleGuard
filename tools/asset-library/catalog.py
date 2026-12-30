@@ -1,6 +1,8 @@
 """文件目录、媒体信息、快照校验。只处理调用方明确选中的文件。"""
 import csv
+import functools
 import hashlib
+import io
 import json
 import shutil
 import subprocess
@@ -10,9 +12,10 @@ from pathlib import Path
 
 from PIL import Image
 
+import pixels
+from media import AV, IMAGES
+
 HERE = Path(__file__).resolve().parent
-IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".icns"}
-AV = {".mp4", ".webm", ".ogg", ".mp3", ".wav", ".m4a", ".flac", ".mov"}
 INDEXES = {"index.html", "目录.json", "清单.csv", "使用说明.txt", "SHA256SUMS"}
 
 
@@ -26,6 +29,21 @@ def digest(stream):
 def checksum(path):
     with path.open("rb") as f:
         return digest(f)
+
+
+@functools.lru_cache(maxsize=1)
+def load_sheet(path):
+    with Image.open(path) as image:
+        return image.convert("RGBA")
+
+
+def crop_png(path, rect):
+    sheet = load_sheet(path)
+    pixels.check(rect, sheet.size)
+    x, y, w, h = rect
+    output = io.BytesIO()
+    sheet.crop((x, y, x+w, y+h)).save(output, "PNG")
+    return output.getvalue()
 
 
 def media_info(file, thumb):
@@ -99,7 +117,13 @@ class Library:
                 ext in IMAGES and item["bytes"] > 250000):
             item["preview"] = f"预览/{sha}.webp"
             preview = self.target(item["preview"])
-        item.update(media_info(file, preview))
+        try:
+            item.update(media_info(file, preview))
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+            # 废稿里可能有残缺文件。原件照常归档，只是没有缩略图和媒体信息。
+            print("[AssetLibrary] 无法读取媒体信息", name, error, flush=True)
+            if preview and not preview.is_file():
+                item.pop("preview")
         self.items[name] = item
 
     def validate(self):

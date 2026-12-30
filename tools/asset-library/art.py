@@ -1,31 +1,22 @@
-"""从两种图集无损提取单图。游戏中的素材 ID 和定位数据始终来自原索引。"""
-import io
+"""解析两种图集索引，给单图配名称和原稿出处。游戏中的素材 ID 和定位数据始终来自原索引。"""
 import json
+import os
 import plistlib
 import re
+import shutil
 import subprocess
 from pathlib import Path
-
-from PIL import Image
 
 GAME = "code/axmol/CastleGuard"
 CONTENT = GAME + "/Content"
 SOURCE = GAME + "/Source"
 ICONS = CONTENT + "/config/progression-icons.json"
 ART = "tools/kingdom-art"
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent
+RENDERER = "tools/config-editor/progression-icons.js"
+HOME = "tools/config-editor/planner-home.js"
 
-# 名称用于分类和检索，不参与游戏图集绘制。
-SHEETS = {
-    "court": "王城界面", "district": "街巷与林道", "field": "城外战场", "fountain": "喷泉",
-    "insignia": "界面徽记", "light": "弓光与指引", "miracles": "神迹", "night": "旧城夜景",
-    "oath-bow": "圣弓", "paper": "手记", "parapet": "城墙设施", "peoples": "建筑与车队",
-    "relic": "机架与弓翼", "spells": "法术", "town": "旧城日景", "town-ground": "王城地面",
-    "town-vigil": "王城灯火", "wall": "城墙", "welcome": "居民与天色", "city-art": "建筑",
-    "field-art": "荒野与熔岩", "game-art": "战斗与界面", "ground-art": "地形",
-    "moat-art": "护城河", "monster-action": "怪物动作部件", "monsters": "怪物立绘",
-    "number-art": "数字", "oath-art": "钟楼与机件", "panel-art": "面板与按钮",
-}
+# 图页对应的画稿。没有列出的图页仍会入库，关联到通用画稿。
 DRAW = {
     "oath-bow": "bow-art", "miracles": "miracle-art", "spells": "spell-art",
     "fountain": "fountain-art", "district": "district-art", "town-ground": "district-art",
@@ -81,86 +72,50 @@ def source_links(page, key, family):
         f"{SOURCE}/{brush}.cpp", SOURCE + "/UI/IconSheet.cpp"]
 
 
-def read_plist(path):
+def read_plist(path, page):
+    """逐帧给出 (名称, 矩形, 附加数据, 问题)。page 是图页在游戏里的文件名，个别帧有问题时其余帧照常收录。"""
     data = plistlib.loads(path.read_bytes())
     meta = data["metadata"]
-    if meta["format"] != 3 or meta["textureFileName"] != path.with_suffix(".png").name:
-        raise ValueError(f"图集版本或配图不匹配 {path}")
+    if meta["format"] != 3 or meta["textureFileName"] != page:
+        raise ValueError("图集版本或配图名称不匹配")
     for key, item in data["frames"].items():
         rect = list(map(int, re.findall(r"-?\d+", item["textureRect"])))
+        fault = None
         if item["textureRotated"] or item["spriteSize"] != item["spriteSourceSize"] or item["spriteOffset"] != "{0,0}":
-            raise ValueError(f"需先适配旋转或裁边帧 {key}")
-        if rect[2:] != list(map(int, re.findall(r"\d+", item["spriteSize"]))):
-            raise ValueError(f"尺寸不一致 {key}")
-        yield key, rect, {}
+            fault = "旋转或裁边帧暂不能拆出"
+        elif rect[2:] != list(map(int, re.findall(r"\d+", item["spriteSize"]))):
+            fault = "索引中的两处尺寸不一致"
+        yield key, rect, {}, fault
 
 
-def read_kingdom(path):
+def read_layers(path):
     for key, (page, x, y, w, h, ax, ay, density) in json.loads(path.read_text("utf-8")).items():
-        if density <= 0:
-            raise ValueError(key)
-        yield page, key, [x, y, w, h], {"origin": [ax, ay], "density": density}
+        yield page, key, [x, y, w, h], {"origin": [ax, ay], "density": density}, None if density > 0 else "密度无效"
 
 
-def png_crop(sheet, rect):
-    x, y, w, h = rect
-    if min(x, y) < 0 or min(w, h) <= 0 or x+w > sheet.width or y+h > sheet.height:
-        raise ValueError(f"裁切越界 {rect} / {sheet.size}")
-    output = io.BytesIO()
-    sheet.crop((x, y, x+w, y+h)).save(output, "PNG")
-    return output.getvalue()
+def find_node():
+    """双击启动的窗口不一定带有终端里的 PATH，补查几个常见位置。"""
+    extra = [str(Path.home()/".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+    return shutil.which("node", path=os.pathsep.join([os.environ.get("PATH", ""), *extra]))
 
 
-def export_art(lib):
-    icons = json.loads((lib.root / ICONS).read_text("utf-8"))["icons"]
-    names = json.loads((HERE / "art.json").read_text("utf-8"))
-    names.update({"progression/" + i["id"]: i["name"] for i in icons})
-    frames = {}
-    index = f"{CONTENT}/kingdom/layers.json"
-    for page, key, rect, extra in read_kingdom(lib.root / index):
-        frames.setdefault(("kingdom", page), []).append((key, rect, extra))
-    for path in sorted((lib.root / CONTENT / "atlas").glob("*.plist")):
-        frames["atlas", path.stem] = list(read_plist(path))
-    sheets = {p.relative_to(lib.root).as_posix() for f in ["atlas", "kingdom"]
-              for p in (lib.root / CONTENT / f).glob("*.png")}
-    indexed = {f"{CONTENT}/{family}/{page}.png" for family, page in frames}
-    if sheets != indexed:
-        raise ValueError(f"图集与索引不匹配 {sheets ^ indexed}")
-    for (family, page), rows in frames.items():
-        filename = f"{CONTENT}/{family}/{page}.png"
-        group = SHEETS.get(page, page)
-        meta = index if family == "kingdom" else filename[:-4] + ".plist"
-        lib.add(filename, "整页图集", family, group, sources=[meta], description=f"含 {len(rows)} 张单图")
-        with Image.open(lib.root / filename) as image:
-            sheet = image.convert("RGBA")
-        for key, rect, extra in rows:
-            target = f"单图/{family}/{page}/{key}.png"
-            lib.write(target, png_crop(sheet, rect))
-            lib.add(target, "美术单图", "养成图标" if key.startswith("progression/") else group,
-                    frame_name(key, names), key=key, rect=rect, sheet=filename,
-                    sources=[filename, meta] + source_links(page, key, family), **extra)
-    export_vectors(lib, icons)
-
-
-def export_vectors(lib, icons):
-    # 复用工作台矢量渲染入口，保持图形、颜色和坐标转换一致。
-    renderer = "tools/config-editor/progression-icons.js"
+def progression_svgs(root, icons):
+    """复用工作台矢量渲染入口，保持图形、颜色和坐标转换一致。"""
+    node = find_node()
+    if not node:
+        raise ValueError("没有找到 Node.js，养成图标的矢量版暂不显示")
     code = """const art=require('./'+process.argv[1]),icons=require('./'+process.argv[2]).icons;
               process.stdout.write(JSON.stringify(icons.map(icon=>art.svg(icon))))"""
-    vectors = json.loads(subprocess.check_output(["node", "-e", code, renderer, ICONS], cwd=lib.root))
-    for icon, svg in zip(icons, vectors, strict=True):
-        name = "矢量/养成/" + icon["id"] + ".svg"
-        lib.write(name, svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1).encode())
-        lib.add(name, "矢量与工具", "养成图标", icon["name"], sources=[ICONS, renderer])
-    home = "tools/config-editor/planner-home.js"
-    labels = dict(chapters="章节", levels="关卡", tree="技能树", release="发布", oath="自动机", balance="平衡")
-    matches = re.findall(r"^    (\w+): '(<.+>)',", (lib.root/home).read_text("utf-8"), re.M)
+    vectors = json.loads(subprocess.check_output([node, "-e", code, RENDERER, ICONS], cwd=root))
+    for icon, svg in zip(icons, vectors):
+        yield icon, svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1).encode()
+
+
+def workbench_svgs(root):
+    head = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" '
+            'stroke="#46967d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">')
+    matches = re.findall(r"^    (\w+): '(<.+>)',", (root/HOME).read_text("utf-8"), re.M)
     if not matches:
-        raise ValueError("无法定位工作台图标")
+        raise ValueError("没有定位到工作台首页图标")
     for key, body in matches:
-        name = f"矢量/工作台/{key}.svg"
-        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" '
-               'stroke="#46967d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">')
-        lib.write(name, (svg + body + "</svg>").encode())
-        lib.add(name, "矢量与工具", "工作台", labels.get(key, key), sources=[home],
-                description="沿用首页线稿，独立文件采用固定绿色。")
+        yield key, (head + body + "</svg>").encode()

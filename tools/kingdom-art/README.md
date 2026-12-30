@@ -9,9 +9,11 @@
 | 命令 | 用途 |
 |---|---|
 | `npm run check` | 在内存中重绘并与现有 PNG、图层索引、王城布局和 57 份合成音效逐字节比较，不写入游戏目录 |
-| `npm run build` | 生成 `code/axmol/CastleGuard/Content/kingdom` 下的 19 个图页、`layers.json`、`district.json` 和 `Content/audio` 下的 57 份合成音效 |
+| `npm run build` | 重绘 19 个图页、`layers.json`、`district.json` 和 57 份合成音效，把有变化的原件存进 `generated/game/`，再复制到 `code/axmol/CastleGuard/Content/` |
 
 `court-art.cjs` 复用王城画笔，绘制书阁、关卡匾、金色光球、指引与弹窗。图页 `court.png` 与 `light.png` 将大小悬殊的图层穿插排列。`guide-hand.cjs` 绘制教学手套，指尖与游戏点击点重合。`welcome-art.cjs` 绘制居民、护卫、工具、圣弓翼徽和题记饰边。门前与街上的人复用部件。提篮、灯笼的锚点在握柄，灯芯位于提柄下方 10 个设计单位，随手腕带动街区灯光。`city-light.cjs` 在黎明和黄昏调用 `city-sunlight.cjs`。斜照随时段换向，三座建筑按原画轮廓和瓦面、石柱的位置计算迎光面、檐下阴影和边缘反光，烘焙进原有晨昏图。夜间先按建筑原画减薄遮光，再按 `courts` 中的屋徽、屋脊、檐角与花坛位置布光。屋面保留蓝色，立柱受暖光，草地上的反光向外减弱。摊棚和住宅门灯取自街区门轴。钟楼和书阁的值夜侧窗常亮，住宅窗格亮起留给祈愿。河岸灯在水面映出短光纹。出图分别检查晨昏屋面的光照方向、夜间远离灯芯的瓦面和墙面遮光量，以及门灯、檐灯与花坛灯。三幅天色图和归来原稿同在 `welcome.png` 中。19 个图页共 480 层。
+
+全部出图成功后才发布，中途报错不会改动现有素材。旧版原件保留在 `generated/game/`，规则见[个人素材库](../../docs/configuration/个人素材库.md#发布到游戏)。试过但不用的画稿和声音放进 `generated/废稿/<主题>/`。
 
 ## 法术与神迹
 

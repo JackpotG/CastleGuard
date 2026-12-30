@@ -145,6 +145,7 @@ function effects(emit) {
 module.exports=effects;
 
 if (require.main===module) {
-  const dir=path.resolve(__dirname,"../../code/axmol/CastleGuard/Content/audio");
-  effects((name,bytes)=>fs.writeFileSync(path.join(dir,name),bytes));
+  const files=new Map();
+  effects((name,bytes)=>files.set("audio/"+name,bytes));
+  require("./publish.cjs")(files,"game-sounds","node tools/kingdom-art/game-sounds.cjs");
 }
