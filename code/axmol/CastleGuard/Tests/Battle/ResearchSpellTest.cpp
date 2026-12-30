@@ -93,6 +93,32 @@ TEST_SUITE("OriginalResearchBattle")
         CHECK_EQ(resources.mana(), 100);
         CHECK_EQ(resources.cooldownRemaining(2), 0);
     }
+    TEST_CASE("tower flash times follow actual independent shots and end with reload")
+    {
+        CastleDefenseModel model;
+        CastleDefenseStats stats;
+        stats.towers = 2;
+        model.reset(stats, {}, {10, 0});
+        const std::vector<DefenseTarget> targets{{1, {0, 100}, 10}, {2, {5, 200}, 20}};
+        model.advance(.1f, {});
+        CHECK_FALSE(model.towerShotAge(0));
+        model.advance(.1f, targets, 1);
+        CHECK_FALSE(model.towerShotAge(0));
+        REQUIRE(model.towerShotAge(1));
+        CHECK(*model.towerShotAge(1) == 0);
+        model.advance(.075f, targets);
+        REQUIRE(model.towerShotAge(0));
+        CHECK(*model.towerShotAge(0) == 0);
+        CHECK(*model.towerShotAge(1) == doctest::Approx(.075f));
+        model.advance(2, {});
+        CHECK_FALSE(model.towerShotAge(0));
+        CHECK_FALSE(model.towerShotAge(1));
+        model.advance(.1f, targets);
+        model.reset(stats, {}, {});
+        CHECK_FALSE(model.towerShotAge(0));
+        CHECK_FALSE(model.towerShotAge(1));
+    }
+
     TEST_CASE("towers reserve distinct targets and deal single-target magic damage")
     {
         CastleDefenseModel model;

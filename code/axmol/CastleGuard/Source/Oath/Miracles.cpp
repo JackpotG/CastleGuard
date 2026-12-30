@@ -2,18 +2,19 @@
 
 namespace oath
 {
-Miracles::Effect Miracles::invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, bool away, const OathTuning& t)
+Miracles::Effect Miracles::invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, const OathTuning& t)
 {
+    if (!faith.hasCombatMiracle() || (_used && !_followUp)) return Effect::None;
     const int b = faith.selected;
     const int nodes = faith.tree[b];
-    if (!(nodes & 1) || (_used && !_followUp) || (b == 3 && !away) || (b == 2 && !target)) return Effect::None;
+    if (b == 2 && !target) return Effect::None;
     if (_followUp)
     {
+        if (b == 0 && _slow > 0) _slow = 0;
+        else if (b == 2 && _marked) _marked = 0;
+        else return Effect::None;
         _followUp = false;
-        if (b == 0) { _slow = 0; return Effect::Pierce; }
-        if (b == 2) { _marked = 0; return Effect::Volley; }
-        _protection |= 8;
-        return Effect::Recall;
+        return b == 0 ? Effect::Pierce : Effect::Volley;
     }
     _used = true;
     _followUp = (nodes & 8) && b != 1;
@@ -34,9 +35,7 @@ Miracles::Effect Miracles::invoke(const Faith& faith, MonsterInstanceId target, 
         _expose = nodes & 2;
         _transfer = nodes & 4;
         return Effect::Mark;
-    default:
-        _protection = nodes & 7;
-        return Effect::Escort;
+    default: return Effect::None;
     }
 }
 int Miracles::absorb(int damage, int hp)

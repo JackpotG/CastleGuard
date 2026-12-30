@@ -297,6 +297,7 @@ bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats,
         arrow.loaded = false;
         decorate(arrow);
         arrow.loadedShotIndex = -1;
+        arrow.critical = critical;
         arrow.damage = critical ? static_cast<int>(std::ceil(stats.arrowDamage * stats.multiShotDamage * stats.criticalDamage))
                                 : static_cast<int>(std::ceil(stats.arrowDamage * stats.multiShotDamage));
         arrow.knockbackDistance = stats.knockbackDistance;
@@ -338,7 +339,7 @@ void PlayerArcher::updateProjectiles(float delta, const Rect& bounds,
                              pos.y < bounds.getMinY() - OUT_OF_BOUNDS_MARGIN ||
                              pos.y > bounds.getMaxY() + OUT_OF_BOUNDS_MARGIN;
         if (hitTest({previous, pos, arrow.damage, arrow.knockbackDistance, arrow.poisonSlow,
-                     arrow.poisonDuration, arrow.source}) || outside)
+                     arrow.poisonDuration, arrow.source, arrow.critical}) || outside)
         {
             arrow.active = false;
             arrow.visual.hide();

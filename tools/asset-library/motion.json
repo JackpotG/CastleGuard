@@ -1,0 +1,555 @@
+[
+  {
+    "title": "神明接弓与自动机接防",
+    "group": "圣弓与箭矢",
+    "description": "机架松扣后圣弓升起，完整降临约 1.18 秒，交还时弓臂先合拢再扣紧，约 1.35 秒，中途换手从当前姿态折返。",
+    "sources": ["UI/BowMotion.cpp", "UI/OathMount.cpp", "UI/OathBow.cpp", "UI/BowOrbit.cpp"],
+    "media": ["oath-tower/field/bow-descent.webp", "oath-tower/field/bow-wasm-stage1.webp", "oath-tower/field/bow-settlement.webp"]
+  },
+  {
+    "title": "危城紧急降临",
+    "group": "圣弓与箭矢",
+    "description": "应召后完整交接约 1.53 秒，玩家可以立刻瞄准，原有装填进度继续推进。",
+    "sources": ["UI/BowMotion.cpp", "UI/OathBow.cpp", "Scene/MainSceneOath.cpp"],
+    "media": ["oath-tower/field/watch-crisis-handoff.webp", "oath-tower/field/watch-emergency.webp"]
+  },
+  {
+    "title": "反曲弓拉弦与回弹",
+    "group": "圣弓与箭矢",
+    "description": "第 11 关约四分之一速实拍对照两种执弓姿态，悬弓的弓心与金臂一同后移，离弦后弦心回到两弦钉连线上。",
+    "sources": ["UI/BowMotion.cpp", "UI/BowString.cpp", "UI/BowLimbs.cpp", "UI/OathBow.cpp"],
+    "media": ["oath-tower/field/bow-recurve.mp4", "oath-tower/field/bow-recurve.webp", "campaign-baseline/bow.jpg"]
+  },
+  {
+    "title": "装填与重新搭箭",
+    "group": "圣弓与箭矢",
+    "description": "按本次射击间隔计，约 23% 开始搭箭，49% 搭好，88.8% 接近满弦，换手沿用同一次装填。",
+    "sources": ["Battle/BowPose.h", "UI/BowMotion.cpp", "UI/OathArrow.cpp"],
+    "media": ["campaign-baseline/bow.jpg", "oath-tower/field/bow-reload.jpg"]
+  },
+  {
+    "title": "飞羽与执弓提示",
+    "group": "圣弓与箭矢",
+    "description": "斜射时飞羽从文字下方扫过，「自动机接防」常驻，「神明降临」从 1.35 秒开始淡出，1.95 秒消失。",
+    "sources": ["UI/BowCaption.cpp", "UI/BowMotion.h", "UI/BowMotion.cpp", "UI/OathBow.cpp"],
+    "media": ["oath-tower/field/bow-pinion-layers.webp", "oath-tower/field/bow-descent.webp"]
+  },
+  {
+    "title": "离弦金印与前后风切",
+    "group": "圣弓与箭矢",
+    "description": "第 1 关原速实拍中箭镞与尾羽错开破风，神明离弦约 0.033 秒后显出金印，持续约 0.171 秒，多箭共用一次。",
+    "sources": ["UI/BowRelease.cpp", "UI/BowMotion.h", "UI/OathArrow.cpp", "UI/ArrowTrail.cpp"],
+    "media": ["oath-tower/field/bow-flight-feather-play.mp4", "oath-tower/field/bow-flight-feather-compare.webp", "oath-tower/field/shot-motion.jpg"]
+  },
+  {
+    "title": "瞄准辅助线与多箭分路",
+    "group": "圣弓与箭矢",
+    "description": "各支箭的虚线按射路指向首个相交目标，绿色提示还会考虑弹速、目标移动和格挡。",
+    "sources": ["UI/ArcheryView.cpp", "Battle/ArrowAim.cpp", "Scene/MainSceneArchery.cpp"],
+    "media": ["oath-tower/field/attack-contact.jpg", "oath-tower/field/shot-motion.jpg"]
+  },
+  {
+    "title": "命中碎光",
+    "group": "圣弓与箭矢",
+    "description": "碎光沿实际箭路在接触处散开约 0.15 秒，密集命中会合并同一目标的反馈。",
+    "sources": ["UI/ArcheryView.cpp", "Scene/MainScene.cpp"],
+    "media": ["oath-tower/field/shot-motion.jpg"]
+  },
+  {
+    "title": "归城唤醒圣弓",
+    "group": "圣弓与箭矢",
+    "description": "弓心亮起后光点分三路沿羽缘掠过，唤醒光效在 2 秒内收去，确认出征或退出钟楼时再按指令交接。",
+    "sources": ["UI/BowAwakening.cpp", "UI/CityBowOrder.h", "UI/KingdomCity.cpp"],
+    "media": ["oath-tower/field/city-bow-return.webp", "oath-tower/field/city-return-order.webp"]
+  },
+  {
+    "title": "守军与居民迎神",
+    "group": "王城与仪式",
+    "description": "白昼垂旗、晨昏行钟礼、夜晚执矛，约 1.12 秒出现城门卫队、守钟人或守夜人的字幕，打开钟楼或出征可中断。",
+    "sources": ["UI/CityWelcome.cpp", "UI/CityStories.h", "UI/CityPerson.cpp", "UI/CityChronicle.cpp"],
+    "media": ["oath-tower/field/city-greeting.webp", "oath-tower/field/city-greeting-frames.webp"]
+  },
+  {
+    "title": "街坊日常与河岸转身",
+    "group": "王城与仪式",
+    "description": "提篮人与南岸街坊各按自己的步速行走，折返前减速、收脚、沉身换脚，重新进城时两岸起步位置错开。",
+    "sources": ["UI/CityStreetLife.cpp", "UI/CityPerson.cpp"],
+    "media": ["oath-tower/field/city-street-walk.webp", "oath-tower/field/city-street-reload.webp"]
+  },
+  {
+    "title": "巡卫与提灯人",
+    "group": "王城与仪式",
+    "description": "巡卫和街坊听钟后依次收步行礼，提灯跟着手腕轻摆，打开钟楼再返回时从原处起身续走。",
+    "sources": ["UI/CityStreetLife.cpp", "UI/CityPerson.cpp", "UI/CityWelcome.cpp"],
+    "media": ["oath-tower/field/city-street-motion.webp", "oath-tower/field/city-street-life.webp"]
+  },
+  {
+    "title": "钟楼传令",
+    "group": "王城与仪式",
+    "description": "铜钟摆动约 0.20 秒后送出金光，约 1.24 秒抵达弓座，机架按最后生效的指令响应。",
+    "sources": ["UI/CityChronicle.cpp", "UI/CityBowOrder.h", "UI/CityBuildingView.cpp", "UI/CityStories.h"],
+    "media": ["oath-tower/field/royal-bell.jpg", "oath-tower/field/city-ceremonies.jpg"]
+  },
+  {
+    "title": "万家祈愿",
+    "group": "王城与仪式",
+    "description": "窗灯先汇入泉心，约 2.12 秒出现祈愿字幕，光点再飞向弓心，结束后恢复当前时段的水光与灯火。",
+    "sources": ["UI/CityChronicle.cpp", "UI/CityFountain.cpp", "UI/CityStories.h", "UI/KingdomDistrict.cpp"],
+    "media": ["oath-tower/field/city-ceremonies.jpg", "oath-tower/field/city-fountain.webp", "animation/motion.jpg"]
+  },
+  {
+    "title": "战利品归程",
+    "group": "王城与仪式",
+    "description": "开闸后车队沿大道进城，金币飞向钱包，约 3.65 秒出现归城字幕，重温画面不会再次入账。",
+    "sources": ["UI/CityChronicle.cpp", "UI/CityStories.h", "UI/KingdomWallet.cpp"],
+    "media": ["oath-tower/field/city-return-order.webp", "oath-tower/field/inner-gate.jpg", "oath-tower/field/city-ceremonies.jpg"]
+  },
+  {
+    "title": "出战与在线回城",
+    "group": "王城与仪式",
+    "description": "第 55 关原速录像以城墙为参照平移约 1.10 秒，回城仍可见机架和塔弹，点城门接回同一场战斗。",
+    "sources": ["Scene/MainScene.cpp", "Scene/MainSceneOath.cpp", "UI/KingdomCity.cpp"],
+    "media": ["oath-tower/field/city-watch.mp4", "oath-tower/field/city-watch-resume.webp", "oath-tower/field/city-watch-button.webp"]
+  },
+  {
+    "title": "圣池流水与升光",
+    "group": "环境与光影",
+    "description": "流水用 24 帧循环 1.05 秒，光幕用 48 帧循环 2.8 秒，祈愿时两层随天色淡出并保留相位。",
+    "sources": ["UI/CityFountain.h", "UI/CityFountain.cpp"],
+    "media": ["oath-tower/field/city-fountain-motion.webp", "oath-tower/field/city-fountain.webp"]
+  },
+  {
+    "title": "水渠、睡莲与岸灯倒影",
+    "group": "环境与光影",
+    "description": "水纹从西向东流动，河心快于近岸，睡莲原地起伏，夜间岸灯倒影随波断续，桥面和岸石静止。",
+    "sources": ["UI/CityCanal.cpp", "UI/KingdomDistrict.cpp"],
+    "media": ["oath-tower/field/city-river-night.webp", "oath-tower/field/city-river.webp"]
+  },
+  {
+    "title": "树冠、旗布与炊烟",
+    "group": "环境与光影",
+    "description": "低枝先动，树梢稍后回摆，旗面从系点向尾端传递褶皱，烟团从住宅烟囱口升起后逐渐散去。",
+    "sources": ["UI/SceneryWind.cpp", "UI/CityAir.cpp"],
+    "media": ["oath-tower/field/city-wind.webp"]
+  },
+  {
+    "title": "晨昏斜光与夜灯",
+    "group": "环境与光影",
+    "description": "晨光从工坊一侧照来，黄昏换向钟楼一侧，入夜后路灯光晕错开明灭，祈愿时日常光晕减弱。",
+    "sources": ["UI/CityTime.h", "UI/KingdomDistrict.cpp", "UI/CityAir.cpp"],
+    "media": ["oath-tower/field/city-sunlight.webp", "oath-tower/field/city-night.webp", "oath-tower/field/city-night-detail.webp"]
+  },
+  {
+    "title": "林道与墙旗",
+    "group": "环境与光影",
+    "description": "城外林缘和旗布随风拂动，第 24 关暂停 0.9 秒的实拍中树梢、路旗和墙旗均保持原帧。",
+    "sources": ["UI/SceneryWind.cpp", "UI/WallFacilityView.cpp", "Scene/MainScene.cpp"],
+    "media": ["oath-tower/field/field-wind.webp", "oath-tower/field/field-wind-frames.webp"]
+  },
+  {
+    "title": "火盆摇曳",
+    "group": "环境与光影",
+    "description": "火苗高度、宽度与亮度交替变化，约 0.52 秒一轮，多簇火错开起始时间。",
+    "sources": ["UI/FlameView.cpp", "UI/WallFacilityView.cpp"],
+    "media": []
+  },
+  {
+    "title": "熔岩流动与火星",
+    "group": "环境与光影",
+    "description": "熔岩沿地面河道流动，气泡约 0.9 至 1.6 秒鼓起，火星约 0.7 至 1.6 秒消散。",
+    "sources": ["UI/LavaView.cpp", "Scene/LavaFlow.cpp"],
+    "media": []
+  },
+  {
+    "title": "魔法塔发射",
+    "group": "城防与战果",
+    "description": "塔弹飞出后晶核在装填开始的前 0.23 秒留光，第 55 关回城录像可对照塔弹与圣弓各自的发射时机。",
+    "sources": ["UI/CastleDefenseView.cpp", "Battle/CastleDefenseModel.cpp", "UI/WallFacilityView.cpp"],
+    "media": ["oath-tower/field/city-watch.mp4", "oath-tower/field/city-watch-fire.webp"]
+  },
+  {
+    "title": "城墙受击",
+    "group": "城防与战果",
+    "description": "墙面在真实触点迸出约 0.23 秒的碎光，狂暴怪重击、自爆与首领冠焰的迸光范围更大。",
+    "sources": ["UI/WallImpactView.cpp", "Scene/MainSceneMonsterActions.cpp"],
+    "media": ["oath-tower/field/attack-contact.jpg"]
+  },
+  {
+    "title": "击杀金币飞入钱箱",
+    "group": "城防与战果",
+    "description": "非派遣战斗中实际获得金币时，数字在击杀处弹出约 0.38 秒，金币再用约 0.72 秒飞到目标处。",
+    "sources": ["Battle/CoinPickupAnimator.cpp", "Scene/MainScene.cpp"],
+    "media": []
+  },
+  {
+    "title": "万灯归城",
+    "group": "城防与战果",
+    "description": "派遣战报确认入库后，三对灯相隔 0.11 秒向车队或机架收拢，关闭或切页会收走灯光，金额保留。",
+    "sources": ["UI/OathNotices.cpp", "UI/OathPages.cpp"],
+    "media": ["spells/return-cargo.webp", "spells/return-reload.webp"]
+  },
+  {
+    "title": "普通怪挥爪",
+    "group": "怪物与首领",
+    "description": "贴墙后左右爪交替抬起，身体前倾落爪，基准起手 0.32 秒，击退到射程外会中断出招。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainScene.cpp"],
+    "media": ["oath-tower/field/attack-contact.jpg", "oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "快速怪双刃交叉",
+    "group": "怪物与首领",
+    "description": "双刃从两侧错开挥下，基准起手仅 0.19 秒，交叉时刀痕与触点同时亮起。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "远程怪举弓放箭",
+    "group": "怪物与首领",
+    "description": "举弓朝实际落点转向，拉紧弓弦后放箭，弹丸抵达城墙才显示受击。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Battle/EnemyBoltPool.cpp", "Scene/MainSceneMonsterActions.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "持盾兵挥斧与木盾破裂",
+    "group": "怪物与首领",
+    "description": "右手收盾让出斧路，木盾挡箭时约 0.18 秒迸屑，破裂时约 0.43 秒散落，破盾后不再举盾。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "UI/GuardImpactView.cpp", "Battle/MonsterGuard.cpp"],
+    "media": ["oath-tower/field/wood.jpg", "oath-tower/field/monster-attacks.jpg", "animation/motion.jpg"]
+  },
+  {
+    "title": "魔封盾兵断箭与破封",
+    "group": "怪物与首领",
+    "description": "双掌青焰托住浮动咒印，挡箭时箭头与尾羽分开掉落，破封后符文约 0.56 秒升散，露出本体。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "UI/MonsterView.cpp", "UI/GuardImpactView.cpp", "Battle/MonsterGuard.cpp"],
+    "media": ["oath-tower/field/veil.jpg", "oath-tower/field/monster-attacks.jpg", "oath-tower/field/watch-spell-touch.webp"]
+  },
+  {
+    "title": "幽灵怪隐身与扑击",
+    "group": "怪物与首领",
+    "description": "幽灵隐身时变为半透明并避开箭矢，出手时身体上浮再前扑，两侧蓝色幽火交替伸向墙头。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainScene.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "自爆怪引信",
+    "group": "怪物与首领",
+    "description": "逼近城墙时引信逐渐缩短，约 0.55 秒的预警只提示危险，触墙才爆炸，提前击杀会阻止自爆。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainScene.cpp", "Battle/CombatEffectPool.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "飞行怪悬停发射",
+    "group": "怪物与首领",
+    "description": "双翼在游荡中扇动，攻击前悬停 0.5 秒并收翼聚光，弹丸沿目标方向发射。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Battle/EnemyBoltPool.cpp", "Scene/MainSceneMonsterActions.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "分裂怪双钳与分身",
+    "group": "怪物与首领",
+    "description": "双钳张开再向中间剪合，死亡时从原位置左右各生成一只小快速怪。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainScene.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "护符怪金环与冲撞",
+    "group": "怪物与首领",
+    "description": "背后金环旋转蓄势，胸前护符向墙头下压，金环抵挡一次伤害后碎裂，实体护符仍能撞击。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Battle/MonsterGuard.cpp", "UI/GuardImpactView.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "召唤怪落杖",
+    "group": "怪物与首领",
+    "description": "法杖绕握点抬起，紫色宝石随杖尖发亮，落杖点出现阵纹，增援处的闪光持续约 0.25 秒。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainSceneMonsterActions.cpp", "Battle/CombatEffectPool.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "治疗怪扩散光波",
+    "group": "怪物与首领",
+    "description": "白十字升起并聚光，绿色治疗波从施法者向外扩散，约 0.5 秒后消退。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainSceneMonsterActions.cpp", "Battle/CombatEffectPool.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "狂暴怪双拳重击",
+    "group": "怪物与首领",
+    "description": "双拳抬高、身体拉起，落拳时重心下沉，两侧分别迸出红色触点光。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "UI/WallImpactView.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg"]
+  },
+  {
+    "title": "雾冠领主三道冠焰",
+    "group": "怪物与首领",
+    "description": "首领悬停蓄力 1.2 秒，双拳与王冠各聚一焰，三焰收至胸前后随张臂动作分路射向城墙。",
+    "sources": ["UI/MonsterMotion.cpp", "Battle/MonsterAttack.cpp", "Scene/MainSceneMonsterActions.cpp", "Battle/EnemyBoltPool.cpp"],
+    "media": ["oath-tower/field/attack-contact.jpg", "oath-tower/field/monster-attacks.jpg", "oath-tower/field/watch-boss-auto.webp"]
+  },
+  {
+    "title": "选点与取消",
+    "group": "工坊法术",
+    "description": "按住时范围跟随施法手指，松开前拖回法术栏可取消，另一根手指离开不会提前触发施法。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "Scene/MainSceneResearch.cpp", "Battle/SkillAimGesture.h"],
+    "media": ["oath-tower/field/watch-spell-touch.webp", "spells/spell-interrupt.webp"]
+  },
+  {
+    "title": "火球",
+    "group": "工坊法术",
+    "description": "火球从弓心沿抛物线飞出，按正式表约 0.4 秒落地，爆心向外卷起火舌，余烬落下。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "Battle/ResearchSpell.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-fire.webp", "spells/spell-compare-1.webp"]
+  },
+  {
+    "title": "陨石",
+    "group": "工坊法术",
+    "description": "陨石逐段从空中斜坠，岩壳沿裂纹崩开，飞行中暂停会保留位置，重开或回城会清掉旧落点。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "Battle/ResearchSpell.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-fire.webp", "spells/spell-interrupt.webp", "spells/spell-compare-2.webp"]
+  },
+  {
+    "title": "末日审判",
+    "group": "工坊法术",
+    "description": "新版原速实拍中九枚裁决印预告落点，陨石加速坠入印心，火柱、裂纹与岩屑随后消退，每波重新排布。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "UI/JudgmentMotion.cpp"],
+    "media": ["spells/judgment.mp4", "spells/judgment-waves.webp", "spells/judgment-repeat.webp"]
+  },
+  {
+    "title": "冰刺",
+    "group": "工坊法术",
+    "description": "松手即在接触点亮起霜纹，冰棱破土而出，切面接光后碎晶散落。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-ice.webp", "spells/spell-compare-1.webp"]
+  },
+  {
+    "title": "冰霜新星",
+    "group": "工坊法术",
+    "description": "六芒雪晶从中心展开，周围冰棱依次向外扩张，碎晶随冲击散开。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-ice.webp", "spells/spell-compare-2.webp"]
+  },
+  {
+    "title": "冰河世纪",
+    "group": "工坊法术",
+    "description": "新版原速实拍中九处冰峰错开升起，约 1.08 秒后撤去大冰峰，仍被冻结的怪物保留脚下冰棱。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "UI/JudgmentMotion.cpp", "UI/JudgmentMotion.h"],
+    "media": ["spells/judgment.mp4", "spells/judgment-comparison.webp", "spells/judgment-repeat.webp"]
+  },
+  {
+    "title": "闪电击",
+    "group": "工坊法术",
+    "description": "主雷与分叉同时击中触点，地面电弧展开，雷枝随即收细熄灭。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-lightning.webp", "spells/spell-compare-1.webp"]
+  },
+  {
+    "title": "雷暴",
+    "group": "工坊法术",
+    "description": "每次脉冲更换雷枝，接地后电弧与亮点沿落点向外扩散。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-lightning.webp", "spells/spell-compare-2.webp"]
+  },
+  {
+    "title": "诸神黄昏",
+    "group": "工坊法术",
+    "description": "新版原速实拍中三路主雷与六道短雷交错接地，电链沿本波落点连接，三段各换一次构图。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "UI/JudgmentMotion.cpp"],
+    "media": ["spells/judgment.mp4", "spells/judgment-waves.webp", "spells/judgment-repeat.webp"]
+  },
+  {
+    "title": "终阶叠放、暂停与清场",
+    "group": "工坊法术",
+    "description": "三招连放时最新一招独占完整天幕，旧招保留落点，暂停保持原帧，重开与离场时清除临时图层。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "UI/JudgmentMotion.cpp", "UI/EffectLayers.cpp"],
+    "media": ["spells/judgment-overlap.webp", "spells/judgment-interrupt.webp"]
+  },
+  {
+    "title": "燃烧、冻结与感电",
+    "group": "工坊法术",
+    "description": "火焰、冰棱和电弧随目标移动，到期消失，关键帧使用提高怪物生命的独立测试包录制。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp", "UI/MonsterView.cpp", "Scene/MainSceneResearch.cpp"],
+    "media": ["spells/spell-status.webp"]
+  },
+  {
+    "title": "降临 · 钟声止息",
+    "group": "战斗神迹",
+    "description": "弓心敲响钟盘，指针随敌军减速的剩余时间走动，止息结束或追击生效时收走钟盘。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "Oath/Miracles.cpp"],
+    "media": ["spells/combat-miracles.mp4"]
+  },
+  {
+    "title": "降临 · 黎明一箭",
+    "group": "战斗神迹",
+    "description": "贯穿光路按释放时的弓向点亮，金羽沿原方向掠出，约 0.56 秒消散，转弓不会带偏旧光路。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "UI/MiracleMotion.h"],
+    "media": ["spells/combat-miracles.mp4"]
+  },
+  {
+    "title": "庇护 · 圣辉屏障",
+    "group": "战斗神迹",
+    "description": "护板从城墙中央向两侧升起，受击处下陷后回弹，盾量耗尽便撤下护板，只保留仍有效的防护徽记。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "Oath/Miracles.cpp"],
+    "media": ["spells/combat-miracles.mp4"]
+  },
+  {
+    "title": "庇护 · 最后的救赎",
+    "group": "战斗神迹",
+    "description": "最后的救赎生效时，受击处额外展开双翼与星光，挡伤余光约 0.32 秒消退。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "Oath/Miracles.cpp", "UI/MiracleMotion.h"],
+    "media": []
+  },
+  {
+    "title": "神罚 · 裁决印记",
+    "group": "战斗神迹",
+    "description": "印记锁定并跟随实际目标，转移时星光在约 0.23 秒内从旧位置飞向新目标，失去目标即撤去。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "UI/MiracleMotion.h"],
+    "media": ["spells/combat-miracles.mp4"]
+  },
+  {
+    "title": "神罚 · 天穹齐射",
+    "group": "战斗神迹",
+    "description": "按裁决范围铺开金色印阵，光箭与碎光落在确认命中的位置，约 0.56 秒收尾。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "UI/MiracleMotion.h"],
+    "media": ["spells/combat-miracles.mp4"]
+  },
+  {
+    "title": "教学手套点按与拖动",
+    "group": "教学与界面",
+    "description": "手套按 1.55 秒一轮演示真实触点上的按压或拖动，玩家完成操作或跳过教学后收起。",
+    "sources": ["UI/GuideOverlay.cpp", "Scene/GuideDirector.cpp", "Scene/MainSceneGuide.cpp"],
+    "media": ["oath-tower/field/first-watch.jpg"]
+  },
+  {
+    "title": "关前简报淡出",
+    "group": "教学与界面",
+    "description": "开战前的章节、关名与规则横幅持续 3 秒，最后 0.6 秒连同衬底一起淡出。",
+    "sources": ["UI/LevelBriefingView.cpp", "UI/LevelBriefingView.h"],
+    "media": []
+  },
+  {
+    "title": "法术栏冷却与选中",
+    "group": "教学与界面",
+    "description": "选中的技能在原位放大，施放后图标压暗，刻度与秒数跟随实际冷却减少，就绪后清除遮罩。",
+    "sources": ["UI/SkillButtonView.cpp", "UI/SkillHud.cpp"],
+    "media": ["oath-tower/field/watch-spell-touch.webp", "oath-tower/field/watch-spell-rejected.webp"]
+  },
+  {
+    "title": "急信中的首领悬浮",
+    "group": "教学与界面",
+    "description": "首领求援时雾冠领主每 1.8 秒单程移动 7 个设计单位，缓慢上下浮动。",
+    "sources": ["UI/OathNotices.cpp"],
+    "media": ["oath-tower/field/watch-orders-summons-return.webp"]
+  },
+  {
+    "title": "守城手记演武与试射",
+    "group": "教学与界面",
+    "description": "手记每 2.5 秒演示一次出手，复用战场招式，试射可查看木盾或魔封破损，演示不会产生战斗伤害。",
+    "sources": ["UI/MonsterBook.cpp", "UI/MonsterMotion.cpp", "UI/GuardImpactView.cpp"],
+    "media": ["oath-tower/field/monster-attacks.jpg", "oath-tower/field/wood.jpg", "oath-tower/field/veil.jpg"]
+  },
+  {
+    "title": "钟楼弓架陈列",
+    "group": "教学与界面",
+    "description": "空弦圣弓在机架上缓慢转向，钟盘每 55 秒转一圈，左右大小齿轮分别以 13 秒与 8 秒为周期反向旋转。",
+    "sources": ["UI/WatchIllustration.cpp", "UI/OathMount.cpp", "UI/OathBow.cpp"],
+    "media": ["oath-tower/field/watch-orders-summons-return.webp"]
+  },
+  {
+    "title": "旧版火球与爆炸",
+    "group": "旧版技能",
+    "description": "旧版火球沿弧线飞行 0.6 秒，落点圆盘和光环扩散渐隐，工坊法术另按施法排程计时。",
+    "sources": ["Battle/FireballPool.cpp", "Battle/CombatEffectPool.cpp", "Scene/MainScene.cpp"],
+    "media": []
+  },
+  {
+    "title": "旧版冰冻区",
+    "group": "旧版技能",
+    "description": "蓝色半透明圆盘覆盖冰冻区域，边缘亮度随持续时间逐渐降低。",
+    "sources": ["Battle/CombatEffectPool.cpp", "Scene/MainScene.cpp"],
+    "media": []
+  },
+  {
+    "title": "箭雨落痕",
+    "group": "旧版技能",
+    "description": "箭雨在目标区域依次安排十处落点，间隔 0.15 秒，每次接触的白色短线约 0.25 秒收缩消失。",
+    "sources": ["Battle/ArrowRain.cpp", "Battle/CombatEffectPool.cpp", "Scene/MainScene.cpp"],
+    "media": []
+  },
+  {
+    "title": "旧版闪电",
+    "group": "旧版技能",
+    "description": "白芯黄边的折线从上方劈下，落点光圈扩散，约 0.3 秒后一起消退。",
+    "sources": ["Battle/CombatEffectPool.cpp", "Scene/MainScene.cpp"],
+    "media": []
+  },
+  {
+    "title": "早期接管与交还",
+    "group": "历史实拍与分镜",
+    "description": "圣铸级测试档的早期实拍只截取城墙中央，保留当时的交接动作，当前反曲弓外形见第 11 关慢放。",
+    "sources": ["UI/OathBow.cpp", "UI/BowMotion.cpp"],
+    "media": ["oath-tower/takeover.webp", "oath-tower/field/bow-14-auto-18e9e8c.png", "oath-tower/field/bow-14-descent-18e9e8c.png", "oath-tower/field/bow-14-divine-18e9e8c.png"]
+  },
+  {
+    "title": "圣弓交接分镜",
+    "group": "历史实拍与分镜",
+    "description": "独立分镜用正面单箭展示松扣、升弓、悬浮与交还，跟拍镜头用于观察飞箭，游戏中的交接由实时指令驱动。",
+    "sources": ["UI/BowMotion.cpp", "UI/OathBow.cpp"],
+    "media": ["oath-tower/study/bow-handoff-array.mp4", "oath-tower/study/bow-handoff.webp", "oath-tower/study/bow-handoff-states.webp", "oath-tower/study/bow-handoff-hover.webp", "oath-tower/study/bow-handoff-light.webp"]
+  },
+  {
+    "title": "飞箭与尾光分镜",
+    "group": "历史实拍与分镜",
+    "description": "早期试稿对照箭长、尾光长短、金印和破风宽度，追踪慢放只供查看飞行细节。",
+    "sources": ["UI/ArrowTrail.cpp", "UI/OathArrow.cpp", "UI/BowRelease.cpp"],
+    "media": ["oath-tower/study/bow-flight.webp", "oath-tower/study/bow-flight-wind.webp", "oath-tower/study/bow-release-comparison.webp", "oath-tower/study/bow-flight-comparison.webp", "oath-tower/study/bow-flight-balance.webp", "oath-tower/study/bow-flight-light-comparison.webp", "oath-tower/study/bow-flight-single.webp"]
+  },
+  {
+    "title": "第 14 关双向交接",
+    "group": "历史实拍与分镜",
+    "description": "Windows 早期实拍记录机架与悬弓换手，使用旧版风痕，同帧图可与交互分镜比较。",
+    "sources": ["UI/OathBow.cpp", "UI/BowMotion.cpp"],
+    "media": ["oath-tower/study/bow-native-stage14.mp4", "oath-tower/study/bow-native-handoff.webp", "oath-tower/study/bow-native-comparison.webp"]
+  },
+  {
+    "title": "箭尖短风切试版",
+    "group": "历史实拍与分镜",
+    "description": "第 1 关早期实拍对照长弧和贴刃折光，此时尾羽尚未加入错帧风切。",
+    "sources": ["UI/ArrowTrail.cpp", "UI/OathArrow.cpp"],
+    "media": ["oath-tower/field/bow-flight-edge-play.mp4", "oath-tower/field/bow-flight-edge-compare.webp"]
+  },
+  {
+    "title": "整弓受力与接缝试版",
+    "group": "历史实拍与分镜",
+    "description": "历史实拍比较机架与悬弓受力、弓心后移和蓝晶接缝，保留调整反曲弧线前的弓型。",
+    "sources": ["UI/BowMotion.cpp", "UI/BowLimbs.cpp"],
+    "media": ["oath-tower/field/bow-divine-rig.webp", "oath-tower/field/bow-limbs.webp", "oath-tower/field/bow-limb-arc.webp", "oath-tower/field/bow-join-compare.webp"]
+  },
+  {
+    "title": "空弦回弹与弓弧试版",
+    "group": "历史实拍与分镜",
+    "description": "两次慢放分别记录弦心尖角修正与弓弦间距调整，最终弓型见反曲弓拉弦与回弹。",
+    "sources": ["UI/BowMotion.cpp", "UI/BowString.cpp"],
+    "media": ["oath-tower/field/bow-string-release.mp4", "oath-tower/field/bow-string-release.webp", "oath-tower/field/bow-brace.mp4", "oath-tower/field/bow-brace.webp"]
+  },
+  {
+    "title": "旧版王城迎接",
+    "group": "历史实拍与分镜",
+    "description": "早期归城实拍记录打开城门求援前后的迎接状态，现行四时礼节见守军与居民迎神。",
+    "sources": ["UI/CityWelcome.cpp", "UI/CityChronicle.cpp"],
+    "media": ["oath-tower/field/city-welcome.webp", "oath-tower/field/city-welcome-frames.webp"]
+  },
+  {
+    "title": "首版九法术合拍",
+    "group": "历史实拍与分镜",
+    "description": "第 15 关网页原速合拍按三列展示九招，末日审判、冰河世纪与诸神黄昏采用重做前的终阶动作。",
+    "sources": ["UI/SpellMotion.cpp", "UI/SpellView.cpp"],
+    "media": ["spells/spell-motion.mp4", "spells/spell-overview.webp", "spells/spell-compare-3.webp"]
+  },
+  {
+    "title": "早期四支神迹与归途",
+    "group": "历史实拍与分镜",
+    "description": "历史录像保留战场引路和召回，现行战斗只用降临、庇护、神罚，万灯归城改在派遣战报中演出。",
+    "sources": ["UI/MiracleMotion.cpp", "UI/MiracleView.cpp", "UI/OathNotices.cpp"],
+    "media": ["spells/miracles.mp4", "spells/miracle-overview.webp", "spells/return-battle.webp", "spells/return-tree.webp"]
+  }
+]

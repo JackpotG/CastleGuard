@@ -73,6 +73,15 @@ void Machine::breakPart(uint32_t roll, MonsterType cause, bool overloaded)
         }
 }
 
+void Faith::restoreSelection(int branch)
+{
+    // 旧档可能携带归途。按固定顺序补选已学的战斗神迹，尚未研习时只定位到首页。
+    if (canEquip(branch)) { selected = branch; return; }
+    selected = 0;
+    for (int i = 0; i < ReturnBranch; ++i)
+        if (canEquip(i)) { selected = i; break; }
+}
+
 int Faith::reward(World world, bool first, bool boss, bool rescued, bool automatic, const OathTuning& tuning)
 {
     const int devotion = first ? tuning.firstFaith + (boss ? tuning.bossFaith : 0) : 0;
@@ -114,7 +123,7 @@ bool Progress::act(Action action, int index, EconomyModel& wallet, int stage)
     case Action::Repair: machine.damage[index] = 0; break;
     case Action::Learn:
         faith.tree[index / 4] |= 1 << (index % 4);
-        faith.selected = index / 4;
+        if (faith.canEquip(index / 4)) faith.selected = index / 4;
         break;
     case Action::Offer: faith.offered |= 1 << index; break;
     case Action::Pray:
@@ -123,7 +132,6 @@ bool Progress::act(Action action, int index, EconomyModel& wallet, int stage)
         faith.points = addClamped(faith.points, rules.costs.prayerGain);
         break;
     case Action::Select:
-        if (index < 0 || index >= BRANCHES || !faith.tree[index] || (index == 3 && !rules.autonomy)) return false;
         faith.selected = index;
         break;
     case Action::ChangePath:

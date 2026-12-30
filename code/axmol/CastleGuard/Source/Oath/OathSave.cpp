@@ -215,12 +215,12 @@ bool Progress::readSave(const std::string& text)
         machine.restorePart(i, item("levels", i, 60), item("damage", i, 80));
     faith.points = number("faith"); faith.prayers = number("prayers", 10000);
     faith.path = Path(number("path", 2)); faith.offered = number("offered", 15);
-    faith.selected = number("selected", 3);
     for (int i = 0; i < BRANCHES; ++i)
     {
         const int v = item("tree", i, 15);
         if ((faith.offered & (1 << i)) && (v & 1)) faith.tree[i] = v;
     }
+    faith.restoreSelection(number("selected", BRANCHES - 1));
     orders.priority = Policy(number("priority", int(Policy::Count) - 1, int(orders.priority)));
     orders.autoBow = number("auto", 1, orders.autoBow); orders.cast = number("cast", 1, orders.cast);
     orders.reserve = number("reserve", 75, orders.reserve); orders.sacrifice = number("sacrifice", 1, orders.sacrifice);

@@ -353,7 +353,7 @@ function renderSidebar() {
   }
   if (state.mode === "balance") {
     head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button><button data-action="select-balance-category" data-category="modifiers" class="${state.balanceCategory === "modifiers" ? "active" : ""}">词缀与规则</button></div>`;
-    head.innerHTML += '<button class="sidebar-item" data-action="open-tool" data-mode="oath" data-category="oath"><strong>守誓钟楼 · 自动机 ↗</strong><small>机件 · 守城 · 神迹 · 离线</small></button>';
+    head.innerHTML += '<button class="sidebar-item" data-action="open-tool" data-mode="oath" data-category="oath"><strong>守誓钟楼 · 自动机 ↗</strong><small>机件 · 守城 · 神迹与归途 · 离线</small></button>';
     if (state.balanceCategory === "modifiers") {
       const data = documentData();
       let section = "";
@@ -596,7 +596,7 @@ function renderTree() {
   if (isTowerTree()) {
     const machine = state.track === "oath";
     const hint = machine ? "按解锁机阶分层，金线表示机件联动，青线表示升级前置。拖动节点可调整位置或互换。" :
-      "选择上排神迹展开该枝，拖动卡片调整位置。分支可设置全部满足或任选其一。";
+      "选择上排入口展开分支，拖动卡片调整位置。降临、庇护、神罚可携带参战，归途只用于派遣。";
     const graph = renderTowerGraph(nodes,selected);
     $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">技能树配置 · 守誓钟楼</p>
       <h1>${trackNames[state.track]}</h1><div class="meta-row">${nodes.length} 节点</div></div></div>
@@ -645,7 +645,7 @@ function renderOath() {
 }
 function renderOathInspector() {
   const track = ["machine","parts"].includes(state.oathTab) ? "oath" :
-    ["faith","miracles"].includes(state.oathTab) ? "miracles" : null;
+    ["faith","miracles","rules"].includes(state.oathTab) ? "miracles" : null;
   const treeLink = track ? `<button class="secondary-button" data-action="open-tool" data-mode="tree" data-track="${track}">打开${trackNames[track]}养成树 →</button>` : "";
   $("#inspector").innerHTML = treeLink + OathWorkbench.inspector(documentData(),state.oathTab,state.documents.levels.data.levels) +
     '<p class="oath-file">oath.json · 保存后重新构建并启动游戏生效</p>';

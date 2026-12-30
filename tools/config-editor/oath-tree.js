@@ -20,9 +20,9 @@ const OathTree = (() => {
     descent:["敌军放缓","止息时长加倍","加深减速","再次施展，贯穿前方"],
     shelter:["吸收墙伤","加厚屏障","挡一次重击","危城施放可免死一次"],
     judgment:["标记增伤","印记生效时，中箭驱散魔封","击杀传递","再次施展，区域齐射"],
-    return:["引路灯","护送","封库","再次施展，召回车队"]
+    return:["离线城破时降低在途损失","进一步降低在途损失","城仓保全额度加倍","在派遣战报中收回在途金币，守军继续出征"]
   };
-  const tracks = {oath:"自动机", miracles:"神迹"};
+  const tracks = {oath:"自动机", miracles:"神迹与归途"};
   const growth=typeof module!=="undefined"?require("./tower-growth.js"):TowerGrowth;
   const safe = text => String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
   function entries(track,data,layout) {
@@ -54,7 +54,8 @@ const OathTree = (() => {
         node.node=n;
         node.name ||= nodes[branch][n];
         node.description ||= description;
-        node.summary=branches[branch]+" · "+(!n?"上供后开启":config.any?"前置任选一项":"前置全部满足");
+        const category=branch==="return"?"归途 · 派遣":branches[branch];
+        node.summary=category+" · "+(!n?"上供后开启":config.any?"前置任选一项":"前置全部满足");
       }
       result.push(node);
     }
@@ -151,7 +152,7 @@ const OathTree = (() => {
         price(path+".costIncrement","表后每级费用增量",t.costIncrement)+
         '<h3>机件性能</h3>'+item.tuningKeys.map(k=>tuning(k)).join("");
     } else {
-      page = "miracles";
+      page = item.branch === "return" ? "rules" : "miracles";
       const path = "learn."+item.branch, t = c.learn[item.branch];
       if (item.node === 0) fields += currency("offer",c.offer,"各枝共用上供币种")+
         price("offer.costs."+item.branchIndex,"本枝上供费用",c.offer.costs[item.branchIndex]);
@@ -161,11 +162,14 @@ const OathTree = (() => {
         judgment:[["markSeconds","markBonus"],[],[],["volleyRadius","finisherScale"]],
         return:[["lampDivisor"],["escortDivisor"],[],[]]};
       fields+=keys[item.branch][item.node].map(k=>tuning(k)).join("");
-      if (item.branch === "return") fields += field("oath","returnNodeMinutes","每个归途节点延长离线（分钟）",data.returnNodeMinutes,"number");
+      if (item.branch === "return") {
+        if (item.node === 2) fields += field("oath","protectedCoins","城仓基础保全金币",data.protectedCoins,"number");
+        fields += field("oath","returnNodeMinutes","每个归途节点延长离线（分钟）",data.returnNodeMinutes,"number");
+      }
     }
     return `<h3 class="section-title">成长数值</h3>
       <div class="stack">${fields}${item.id === "machine" ? "" : field("oath-lore",item.id,"守城题记",data.lore?.[item.id] ?? "")}
-      <button class="secondary-button" data-action="oath-tab" data-tab="${page}">查看${{machine:"整机与维修",parts:"机件升级",miracles:"神迹效果"}[page]} →</button>
+      <button class="secondary-button" data-action="oath-tab" data-tab="${page}">查看${{machine:"整机与维修",parts:"机件升级",miracles:"神迹效果",rules:"出征与离线"}[page]} →</button>
       <small class="muted">与自动机共用 oath.json，保存时一并写入。</small></div>`;
   }
   return {tracks,entries,inspector,graph,board,sidebarOrder};

@@ -21,7 +21,7 @@ bool Progress::meetsRequirements(int i,int stage) const
 {
     if(i<0 || i>=int(rules.tree.nodes.size())) return false;
     const auto& node=rules.tree.nodes[i];
-    if(stage<node.unlockStage || (node.branch==3 && !rules.autonomy)) return false;
+    if(stage<node.unlockStage || (node.branch==Faith::ReturnBranch && !rules.autonomy)) return false;
     if(node.branch>=0 && !TowerTree::isRoot(i) && !faith.learned(node.branch,0)) return false;
     if(i>=TowerTree::Builtins && node.branch<0 && !machine.tier) return false;
     if(node.prerequisites.empty()) return true;
@@ -63,6 +63,8 @@ Fee Progress::quote(Action action,int i,int stage) const
     case Action::Repair:
         if (i < 0 || i >= PartCount || !machine.damage[i]) return {};
         return c.repair.at((machine.damage[i]-1)/10);
+    case Action::Select:
+        return faith.canEquip(i) ? Fee{Token::Coins,0} : Fee{};
     case Action::Offer:
         if (i < 0 || i >= BRANCHES || (faith.offered & (1 << i)) || !meetsRequirements(TowerTree::miracle(i,0),stage)) return {};
         return devotion(c.offer.at(i),c.offerReduction);

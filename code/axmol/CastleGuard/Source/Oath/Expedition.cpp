@@ -131,6 +131,17 @@ bool Progress::start(Order order, const std::vector<LevelConfig>& levels, int ne
     return true;
 }
 
+bool Progress::canRecallCargo() const
+{
+    return rules.autonomy && faith.canRecallCargo() && trip.active() && trip.startMs > 0 &&
+           !journal.catchingUp() && !journal.pending() && trip.transit > 0;
+}
+
+int Progress::recallCargo(EconomyModel& wallet)
+{
+    return canRecallCargo() ? deliver(wallet) : -1;
+}
+
 int Progress::deliver(EconomyModel& wallet)
 {
     const int cargo = int(std::min<int64_t>(trip.transit, std::numeric_limits<int>::max()));
@@ -210,16 +221,17 @@ void Progress::settle(EconomyModel& wallet, SettlementSummary& result, int stage
     }
     if (!result.victory && offline)
     {
-        // 离线时无法点击神迹，携带归途的守军沿用已研习的护送和封库效果。
-        const int protection = out.protection | (faith.selected == 3 ? faith.tree[3] : 0);
-        const int divisor = (protection & 2) ? t.escortDivisor : (protection & 1) ? t.lampDivisor : t.lossDivisor;
+        // 归途随研习常驻，离线城破时只读取归途树，与携带的战斗神迹无关。
+        const int divisor = faith.learned(Faith::ReturnBranch, 1) ? t.escortDivisor :
+                            faith.learned(Faith::ReturnBranch, 0) ? t.lampDivisor : t.lossDivisor;
         report.lost = trip.transit / divisor;
         trip.transit -= report.lost;
         // 本场零掉落只承担已有车队的途损和机件战损。保留原掷骰顺序供旧档续战。
         const auto raidRoll = draw(player, rolls) % 100;
         if (out.gross > 0 && raidRoll < unsigned(t.raidChance))
         {
-            const int exposed = std::max(0, wallet.totalCoins() - rules.protectedCoins * ((protection & 4) ? 2 : 1));
+            const int protectedCoins = rules.protectedCoins * (faith.learned(Faith::ReturnBranch, 2) ? 2 : 1);
+            const int exposed = std::max(0, wallet.totalCoins() - protectedCoins);
             report.raided = std::min(rules.raidCap, int(int64_t(exposed) * t.raidPercent / 100));
             wallet.spendCoins(report.raided);
         }

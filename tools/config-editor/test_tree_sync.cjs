@@ -17,7 +17,7 @@ print(json.dumps(dict(routes={k: str(v) for k, v in CONFIG_PATHS.items()},
                       scripts=list(STATIC_FILES), schema=describe_oath(), frames=icon_frames())))
 `], {cwd: __dirname, encoding: "utf8"}));
 
-function startPlanner() {
+function startPlanner(oath) {
   const elements = new Map(), writes = [];
   const element = () => ({
     classList: {toggle() {}}, addEventListener() {}, innerHTML: "",
@@ -31,6 +31,7 @@ function startPlanner() {
   };
   const documents = Object.fromEntries(Object.entries(routes).map(([kind, file]) =>
     [kind, {data: JSON.parse(read("../../" + file))}]));
+  if (oath) documents.oath.data = structuredClone(oath);
   const responses = {...documents, "oath/schema": schema,
     attributes: {data: JSON.parse(read(`${game}/Content/config/upgrade-attributes.json`))},
     icons: {data: JSON.parse(read(`${game}/Content/config/progression-icons.json`)), frames},
@@ -51,7 +52,7 @@ function startPlanner() {
     vm.runInContext(read(url.slice(1)), context, {filename: url});
   }
   return {html: id => querySelector("#" + id).innerHTML, writes, ...vm.runInContext(
-    "({state, navigate, renderTree, saveCurrent, validateDraft, usesResearchTree, OathEditor, TowerGrowth})", context)};
+    "({state, navigate, renderTree, setCurrentField, saveCurrent, validateDraft, usesResearchTree, OathEditor, TowerGrowth})", context)};
 }
 
 function gameTracks() {
@@ -95,6 +96,11 @@ test("游戏每棵技能树都能从工作台进入、选中全部节点、编�
       const controls = ['data-field="treeX" type="number"', 'data-field="treeX" type="range"',
                         'data-action="position-preset"', 'data-action="select-icon"'];
       if (kind !== "oath" || !app.TowerGrowth.isRoot(node)) controls.push('data-field="treeRow" type="number"');
+      if (track === "miracles" && !node.track) {
+        const dispatch = app.TowerGrowth.group(node) === "return";
+        controls.push(dispatch ? 'data-tab="rules"' : 'data-tab="miracles"');
+        assert.equal(html("inspector").includes('data-field="returnNodeMinutes"'), dispatch, label);
+      }
       for (const control of controls) assert.ok(html("inspector").includes(control), label + " 缺少 " + control);
     }
     assert.equal(app.validateDraft().join("，"), "");
@@ -103,6 +109,46 @@ test("游戏每棵技能树都能从工作台进入、选中全部节点、编�
     assert.equal(saved?.kind, kind, track + " 保存目标");
     assert.deepEqual(saved.data, JSON.parse(JSON.stringify(state.documents[kind].data)));
   }
+});
+
+test("归途沿用旧钟楼表，在技能树编辑、保存后可从出征与离线重载", async () => {
+  const old = JSON.parse(read("../../" + routes.oath));
+  delete old.returnNodeMinutes;
+  delete old.tuning;
+  delete old.tree;
+  const app = startPlanner(old);
+  await new Promise(setImmediate);
+  app.navigate("tree", "miracles", false);
+  assert.match(app.html("main-content"), /神迹与归途/);
+  assert.equal(app.state.documents.oath.data.returnNodeMinutes, 0);
+  const set = (node, scope, field, value) => {
+    app.state.node = "miracle.return." + node;
+    app.renderTree();
+    assert.ok(app.html("inspector").includes(`data-scope="${scope}" data-field="${field}"`), field);
+    app.setCurrentField({dataset: {scope, field}, value: String(value)});
+  };
+  set(0, "oath-cost", "offer.costs.3", 23);
+  set(0, "oath-tuning", "lampDivisor", 7);
+  set(1, "oath-tuning", "escortDivisor", 9);
+  set(2, "oath", "protectedCoins", 337);
+  set(3, "oath", "returnNodeMinutes", 18);
+  set(3, "oath-cost", "learn.return.costs.3", 31);
+  await app.saveCurrent();
+  assert.deepEqual(app.writes.map(write => write.kind), ["oath"]);
+  const restored = startPlanner(app.writes[0].data);
+  await new Promise(setImmediate);
+  restored.navigate("oath", "rules", false);
+  const data = restored.state.documents.oath.data;
+  assert.equal(data.costs.offer.costs[3], 23);
+  assert.equal(data.costs.learn.return.costs[3], 31);
+  assert.equal(data.protectedCoins, 337);
+  assert.equal(data.returnNodeMinutes, 18);
+  assert.equal(data.tuning.lampDivisor, 7);
+  assert.equal(data.tuning.escortDivisor, 9);
+  assert.match(restored.html("main-content"), /data-field="protectedCoins"[^>]*value="337"/);
+  assert.match(restored.html("inspector"), /万灯归城[^]*派遣战报[^]*在途金币[^]*继续出征/);
+  restored.navigate("oath", "miracles", false);
+  assert.doesNotMatch(restored.html("main-content"), /归途|lampDivisor|escortDivisor|protectedCoins|returnNodeMinutes/);
 });
 
 // Cover the raw document before normalization can discard new columns. The replica

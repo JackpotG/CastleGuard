@@ -44,9 +44,9 @@ void MainScene::advanceAirborne(Monster& m, float delta, float moveScale)
 void MainScene::resolveWallStrike(const WallStrike& impact)
 {
     if (_wallHP <= 0) return;
-    if (_battleRoot->isVisible() && !_oathView.monitoring())
+    if (wallCombatVisible())
         _wallImpacts.strike(impact.target, impact.action);
-    damageWall(impact.damage, impact.source);
+    damageWall(impact.damage, impact.source, DamageKind::Attack, impact.target.x);
 }
 
 void MainScene::releaseMonsterAction(Monster& m)
@@ -58,6 +58,7 @@ void MainScene::releaseMonsterAction(Monster& m)
         AXLOGD("[MonsterAttack] release type={} distance={:.2f} limit={} power={}",
                monsterTypeId(m.type), (origin - m.targetPos).length(), m.reach.limit, m.actionPower);
 #endif
+    if (auto cue = sound::attack(m.attack.action())) _audio.battle(*cue);
     switch (m.attack.action())
     {
     case MonsterAction::CrownVolley:

@@ -58,12 +58,13 @@ public:
     bool towerAction(oath::Action action, int index = 0);
     bool dispatch(oath::Order order, int64_t now, int repeatStage = 0);
     int recall(oath::Stop reason);
+    int recallCargo();
     void delayExpedition(int64_t delay);
     void suspendExpedition(int64_t now);
     void beginOfflineReturn(int64_t now);
     void finishOfflineReturn();
     void acknowledgeOfflineReturn();
-    void takeCommand(bool summon);
+    void takeCommand();
     int expeditionStage() const;
     Attendance attendanceAt(int stage) const;
     SettlementSummary settleEndlessRun();

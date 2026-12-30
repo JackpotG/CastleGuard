@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/UpgradePanel.h"
 
 #include "UI/KingdomPanel.h"
@@ -70,7 +71,10 @@ bool UpgradePanel::init()
         _tabs[i]->setTitleText(tabNames[i]);
         _tabArt[i] = PanelArt::create();
         _tabs[i]->addChild(_tabArt[i], -1);
-        _tabs[i]->addClickEventListener([this, section = sections[i]](Object*) { switchSection(section); });
+        _tabs[i]->addClickEventListener([this, section = sections[i]](Object*) {
+            sound::interfaceCue(sound::touch);
+            switchSection(section);
+        });
         addChild(_tabs[i], 3);
     }
     for (auto*& icon : _walletIcons)
@@ -111,6 +115,7 @@ bool UpgradePanel::init()
     _startButton->addClickEventListener([this](Object*) {
         if (_startRunCallback)
         {
+            sound::interfaceCue(sound::touch);
             _startRunCallback();
         }
     });
@@ -123,6 +128,7 @@ bool UpgradePanel::init()
     auto* closeIcon = KingdomArt::place(_closeButton, "close", CLOSE_BUTTON_SIZE * .5f, CLOSE_BUTTON_SIZE * .5f);
     closeIcon->setScale(.47f);
     _closeButton->addClickEventListener([this](Object*) {
+        sound::interfaceCue(sound::close);
         setVisible(false);
         if (_closeCallback) _closeCallback();
     });
@@ -147,6 +153,7 @@ bool UpgradePanel::init()
         if (touch != _dismissTouch) return;
         _dismissTouch = nullptr;
         if (!isVisible() || !_details->isVisible() || !isBlankPoint(touch->getLocation())) return;
+        sound::interfaceCue(sound::close);
         _details->clearSelection();
         _feedback->setString("");
         refresh();
@@ -552,6 +559,7 @@ void UpgradePanel::drawNode(TreeNodeView& node, NodeState state, bool affordable
 void UpgradePanel::selectNode(int id, bool skill)
 {
     _feedback->setString("");
+    sound::interfaceCue(sound::touch);
     _details->select(id, skill);
     refresh();
     for (const auto& track : _tracks)
@@ -570,6 +578,7 @@ void UpgradePanel::selectNode(int id, bool skill)
 
 void UpgradePanel::showResult(const PurchaseResult& result)
 {
+    sound::interfaceCue(result.purchased() ? sound::upgrade : sound::denied);
     switch (result.status)
     {
     case PurchaseStatus::Purchased:

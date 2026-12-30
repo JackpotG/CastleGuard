@@ -97,9 +97,9 @@ def validate_tree(nodes):
         if track(node) != "machine":
             root = key.endswith(".0")
             if root != (node["treeRow"] == 0) or (not root and not node["prerequisites"]):
-                raise ValueError("神迹入口须在首层，下级节点须有前置条件")
+                raise ValueError("神迹与归途的入口须在首层，下级节点须有前置条件")
             if key in NATIVE and node.get("initialLevel", 0):
-                raise ValueError("原生神迹需在上供后研习")
+                raise ValueError("神迹与归途的内置节点需在上供后研习")
         if key == "machine" and node["prerequisites"]:
             raise ValueError("整机装配不能依赖其他节点")
     if not NATIVE.issubset(by_id):

@@ -17,10 +17,10 @@ const OathWorkbench = (() => {
     drive: ["操弓与预瞄", "转向 · 装填 · 追踪 · 稳定", ["旋转齿盘","动力机构与制动器","拉弦绞盘","观测镜与追踪机构","测距仪与机械计算器","稳定机构"]],
     orders: ["守城指令", "默认指令 · 危城 · 选敌与协同", ["新档指令", "守城警戒", "选敌与协同"]],
     casting: ["凡人施法", "引导 · 献祭 · 过载", ["凡人施法"]],
-    faith: ["上供与神迹", "信仰来源 · 祈福与研习费用", ["守城信仰"]],
-    miracles: ["神迹效果", "降临 · 庇护 · 神罚 · 归途", ["降临", "庇护", "神罚"]],
-    rules: ["出征与离线", "回收 · 运输 · 离线风险", ["离线城破"]],
-    lore: ["节点题记", "整机 · 机件 · 祈福 · 神迹", []]
+    faith: ["祈福与上供", "信仰 · 神迹与归途的研习费用", ["守城信仰"]],
+    miracles: ["神迹效果", "降临 · 庇护 · 神罚", ["降临", "庇护", "神罚"]],
+    rules: ["出征与离线", "归途 · 回收与运输 · 离线风险", ["离线城破"]],
+    lore: ["节点题记", "整机 · 机件 · 祈福 · 神迹与归途", []]
   };
   const pageFor = section => Object.keys(pages).find(id => pages[id][2].includes(section)) || "machine";
   const sidebar = page => Object.entries(pages).map(([id,[title,subtitle]]) =>
@@ -109,14 +109,13 @@ const OathWorkbench = (() => {
     return section("在线与离线派遣",number("regroupSeconds","每胜整队搜集（秒）")) +
       section("离线出征与运输",number("advancePercent","首通回收率 %")+number("repeatPercent","非首通回收率 %")+
         number("deliveryInterval","每几胜运回")+number("offlineMinutes","基础时长（分钟）")+
-        number("returnNodeMinutes","归途每节点延长（分钟）")+number("protectedCoins","城仓保全金币")+number("raidCap","单次洗劫上限"));
+        number("returnNodeMinutes","归途每节点延长（分钟）")+number("protectedCoins","城仓基础保全金币")+number("raidCap","单次洗劫上限"));
   }
   function render(data, schema, page, field, options) {
     const tuning = renderTuning(data.tuning,schema,page,field,options);
     if (page === "rules") return renderRules(data,field) + tuning;
     if (page === "lore") return editor.renderLore(data,field);
     if (["machine","parts","faith"].includes(page)) return tuning + editor.render(data.costs,page,field,options);
-    if (page === "miracles") return tuning + '<h2 class="section-title">归途</h2><button class="secondary-button" data-action="oath-tab" data-tab="rules">调整离线时长与护送损失 →</button>';
     return tuning;
   }
 
@@ -161,18 +160,21 @@ const OathWorkbench = (() => {
         link("orders","设置新档指令");
       case "faith": return "<h2>祈福与上供</h2>"+
         note("信仰来源","守住城墙后结算。独立版派遣重守未触发救援时不增加祈福次数。神恩减免只在分支版本生效。")+
-        note("研习路径","先上供，再研习首节点。分支的前置和关卡条件见技能树。研习原有神迹会携带该枝，扩展节点为常驻加成。")+link("miracles","调整神迹效果");
-      case "miracles": return "<h2>四枝神迹</h2>"+
+        note("研习路径","先上供，再研习首节点。研习降临、庇护或神罚的内置节点会携带该支。归途用于派遣，扩展节点提供常驻加成，均不改变战斗神迹。")+
+        link("miracles","调整神迹效果")+link("rules","调整归途与派遣");
+      case "miracles": return "<h2>三支战斗神迹</h2>"+
         note("降临","凝光使止息时长加倍，回响加深减速。再次发动黎明一箭会结束减速。")+
         note("庇护","屏障值按最大墙血除以配置值计算。固守挡一次重击，最后的救赎在危城施放时可免死一次。")+
         note("神罚","印记提高物理伤害，破阵使箭能驱散魔封，肃清允许击杀后传递。齐射与黎明一箭共用伤害倍率。")+
-        note("归途","已研习节点常驻延长离线时间。携带时引路灯和护送降低途损，封库加倍保全，万灯归城可再次施展召回车队。")+link("faith","调整上供与研习");
+        link("faith","调整上供与研习");
       case "rules": return "<h2>出征与坚守</h2>"+
         note("整队搜集","首场立即开战。每次胜利后，如果还有下一场，守军会整队搜集。在线和离线共用间隔，0 秒表示连续作战。修改从下一次胜利起生效。")+
         note("在线与离线","在线全额入库。离线按胜场运回，到达时限后收队坚守。离线城破先扣在途损失，再判定洗劫，剩余物资运回。途损按在途金币除以对应除数向下取整。")+
-        note("归途","延长时长无需携带。护送与保全效果需要携带。")+
-        note("战报","钟楼分别保留最近十场战斗和十次离线归来。战报记录实际结果，修改配表不会重算已经入库的收益。");
-      case "lore": return '<h2>节点题记</h2><p class="info-note">选中机件或神迹时显示，留空隐藏。整机显示当前阶段的题记，装配前先读木制篇。</p><h3>游戏预览</h3><p id="lore-sample" class="lore-sample"></p>';
+        note("归途","每个已研习的内置节点常驻延长离线时限。引路灯和护送降低在途损失，封库使城仓保全额度加倍。研习后即生效，不占战斗神迹位。")+
+        note("万灯归城","研习后可在非战斗时打开派遣战报，将已结算的在途金币立即入库，守军继续出征。")+
+        note("战报","钟楼分别保留最近十场战斗和十次离线归来。战报记录实际结果，修改配表不会重算已经入库的收益。")+
+        link("faith","调整上供与研习");
+      case "lore": return '<h2>节点题记</h2><p class="info-note">选中机件、神迹或归途节点时显示，留空隐藏。整机显示当前阶段的题记，装配前先读木制篇。</p><h3>游戏预览</h3><p id="lore-sample" class="lore-sample"></p>';
     }
   }
   return {pages,sidebar,normalize,setTuning,editTuning,validate,render,inspector};

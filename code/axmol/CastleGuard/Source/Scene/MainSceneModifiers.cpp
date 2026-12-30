@@ -47,7 +47,7 @@ void MainScene::applyLevelModifiers()
     }
     if (GameData::getInstance().attendanceAt(int(_levelIndex) + 1) != Attendance::Free)
         briefing.chapterName += "  ·  神明亲征";
-    _briefing.show(briefing);
+    if (!_guardingFromCity) _briefing.show(briefing);
     _briefingHold = LevelBriefingView::BANNER_SECONDS;
     AXLOGI("[Campaign][Briefing] level briefing: stage={}, id={}, rule={}, arrowSpeedScale={}, manaRegenScale={}",
            _levelIndex + 1, level.id, battleRuleId(_rule), currentCombatStats().arrowSpeedScale,
@@ -58,7 +58,7 @@ void MainScene::updateLevelModifiers(float delta)
 {
     _briefing.tick(delta);
     if (_briefingHold > 0.0f) _briefingHold = std::max(0.0f, _briefingHold - delta);
-    _briefing.setStatus(ruleStatusLine());
+    if (!_guardingFromCity) _briefing.setStatus(ruleStatusLine());
 }
 
 std::string MainScene::ruleStatusLine() const

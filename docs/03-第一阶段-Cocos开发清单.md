@@ -136,6 +136,65 @@
 - Windows 游戏与测试目标构建通过，C++ 180 项通过。变更的四页共 28 帧通过同机逐像素复烘比对。存量游戏页及战场装饰页在 Windows 的跨平台全量比对有像素差异，保留仓库版本。图集及桌面验证范围见 `docs/17`。
 - 2026-12-17 复查游戏运行时绘制。移除图标及血条的程序回退，将带描边的四种数字样式迁入图集。Windows C++ 188 项、45 帧复烘比对及完整／缺失资源启动检查通过，验证范围见 `docs/17`。
 
+### 2026-12-30 圣弓轻起音与逐轮发声
+
+- 玩家试听后认为泛音版尾部的颤音不好听，改回上一版（柔化版）再调。去掉 D、A 泛音，单发恢复 240 毫秒，连射仍为 95 毫秒。松弦起音放缓到 3 毫秒，气爆和低频冲击减到柔化版的三成左右，三层风声的增益不变。对比柔化版，单发前 5 毫秒的均方根电平降低 10.2 至 10.6 dB，连射降低 9.0 至 11.1 dB，30 至 55 毫秒的风声相差不超过 1.3 dB。只改 8 份离弦音效，其余 50 份音效与 4 首配乐逐字节一致。
+- 每轮发射响一声，单发和五重箭相同。取消 105 毫秒的最短发声间隔，战斗允许的最快射速（0.05 秒一轮）也不会漏声。属于固定声音表现，射击逻辑、策划表、存档和主线任务 `CG-M2-CONTENT-05` 均不变。
+- [同节奏、同播放增益对比](references/audio/bow-gentle.wav)前四秒为柔化版，后四秒为新版。预览网页实测：第 6 关单发按住 7 秒，1 秒一轮，录得 7 声；另一局共录得 8 声，与战报的手动 2 支、自动机 6 支一致。第 55 关五重箭按住 4 秒，0.2 秒一轮，录得 21 声，相邻约 0.2 秒。玩家试听对比后确认采用这一版。未测 Windows、微信真机和手机外放。
+- macOS 开发版和正式版、WASM 构建通过，三端 62 份音频与源文件一致。隔离运行 `CastleGuard_test` 通过 395 项、705815 条断言。`node --test tools/kingdom-art/test-divine-shot.cjs` 三项通过。`python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`、`git diff --check` 通过。
+
+### 2026-12-30 圣弓破风与神圣泛音
+
+- 根据玩家试听反馈去掉弓弦爆响，箭锋和尾羽先后掠过，风声中渐入轻柔的五度泛音。普通单发延至 290 毫秒，连射保持 95 毫秒。对比上版，玩家三种单发前 10 毫秒的均方根电平降低 17.0 至 19.0 dB，三种连射降低 8.0 至 10.6 dB。只改 8 份离弦音效，其余 50 份音效与 4 首配乐逐字节一致。属于固定声音表现，射击逻辑、策划表、存档和主线任务 `CG-M2-CONTENT-05` 均不变。
+- [同节奏、同播放增益对比](references/audio/bow-aura.wav)前四秒为上一版，后四秒为新版。[Chrome 战斗实录](references/audio/bow-aura-battle.mp3)来自隔离存档第 15、55 关，依次为玩家单发、五重箭连射、机架单发、机架连射，各四秒。玩家长按时分别录得 4 声和 18 声，每轮齐射只响一次。源录音无削波，回城后未再触发弓声。未测 Windows、微信真机和手机外放。
+- macOS 开发版和正式版资源构建、WASM 构建通过，逐一核对三端音频。隔离运行 `CastleGuard_test` 通过 395 项、705801 条断言。`node --test tools/kingdom-art/test-divine-shot.cjs` 三项通过，覆盖起音、破风、泛音、收尾和资源一致性。`python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`、`git diff --check` 通过。
+
+### 2026-12-30 离弦音量微调
+
+- 保留破风版的节奏和音色变化，在归一化后降低离弦电平并轻收高频。[相同节奏与播放增益对比](references/audio/bow-soft.wav)前四秒为破风原版，后四秒为柔化版。8 份离弦素材的均方根电平下降 1.74 至 1.86 dB，3 至 7 kHz 频段下降 3.10 至 3.21 dB，单发和连射分别保持 240 和 95 毫秒。其余 54 份音频逐字节一致。
+- 在上一条相同构建环境中重新运行 macOS 开发版与正式版、WASM 构建，逐一核对三份客户端中的音频。隔离运行 `CastleGuard_test` 通过 395 项、705801 条断言。`node --test tools/kingdom-art/test-divine-shot.cjs` 三项通过，加入离弦峰值和起音亮度上限。仅改固定音频表现，未改运行时逻辑和策划表。`python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`、`git diff --check` 通过。本次试听直接使用游戏素材，未复测手机外放。
+
+### 2026-12-30 圣弓离弦与破风
+
+- 指定维护。按再次试听反馈简化发射声，弓臂冲击紧接下行风声。去掉和声、金属长音和混响，单发从 410 毫秒缩至 240 毫秒，连射保持 95 毫秒。只换神明与自动机的 8 个离弦文件，逐字节确认其余 50 份音效与 4 首配乐保持一致。音色属于固定表现，音量、射击间隔、战斗、配表和存档均未改。主线仍为 `CG-M2-CONTENT-05`。
+- [同一播放增益、同一节奏对比](references/audio/bow-wind.wav)前四秒是上版，后四秒是新版。[原速网页实录](references/audio/bow-wind-battle.mp3)截取 Chrome 隔离存档第 15、55 关，每段四秒，依次为玩家单发、五重箭连射、机架单发、机架连射。两关实录长按期间各有 4 次、18 次发射声。五重箭每轮只响一次，暂停、回城未继续射响，回战场后能接弓。源录音未削波。未测 Windows、微信真机和手机外放听感。
+- 在工程内运行 `cmake --build build --target CastleGuard_prepare CastleGuard_test -j 5`、`cmake --build build-prod --target CastleGuard_prepare -j 5` 和 `cmake --build build_wasm --target CastleGuard -j 6` 通过，核对三份客户端资源。隔离运行 `CastleGuard_test`，395 项、705801 条断言通过。根目录 `node --test tools/kingdom-art/test-divine-shot.cjs` 三项通过，覆盖起音、风声由亮转沉、尾部消退和资源一致性。`python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`、`git diff --check` 通过。
+
+### 2026-12-30 圣弓、全局音效与配乐
+
+- 指定维护。替换原先的单根拨弦声，神明与机架各有快慢两档。全游戏共 58 份音效，含保留的传令钟。覆盖离弦、普通与暴击命中、格挡与破防、怪物出手、墙体和设施、九种法术与旧技能、三支战斗神迹、交接、祈愿、归城、手记、工坊、奖励和胜负。[弓声对比](references/audio/bow-compare.wav)前四秒为旧版，后四秒为新版，每段均含两次单发和一组连射。[四首原创配乐节选](references/audio/kingdom.mp3)依次为王城、亲征、自动机、首领，各九秒。
+- [网页实录剪辑](references/audio/gameplay.mp3)来自 Chrome 隔离测试档的 44100 Hz 单声道输出，原速拼接，统一调整试听音量。开头王城和第 15 关单发，12.25 秒切第 55 关五重箭，16.25 秒回到暂停、施法、自动机和回城，35 秒切第 25 关首领。该关用开发跳波进入第三波。实录三段源音频均未削波。第 55 关每 0.2 秒齐射，实录长按期间 18 轮各响一次。暂停配乐增益从 0.235 降到 0.067。两档回城均只有一条王城曲，增益同为 0.31，继续守城期间未听到新的攻击声。首领入场切曲，击败后恢复亲征曲。
+- 在游戏工程运行 `cmake --build build --target CastleGuard_test CastleGuard_prepare -j 5`、`cmake --build build-prod --target CastleGuard_prepare -j 5`、`cmake --build build_wasm --target CastleGuard -j 6` 通过。隔离存档运行 `CastleGuard_test`，395 项、705801 条断言通过。桌面包 62 份音频逐一与源文件核对。根目录 `node --test tools/kingdom-art/test-divine-shot.cjs` 三项通过，`node tools/kingdom-art/export.cjs --check` 核对 480 层及合成音效。四首 Ogg 解码长度均和原稿一致，循环边界相邻采样差低于各自全曲相邻差的第 99 百分位。
+- 音色、混音和触发属于固定表现，使用已有攻击间隔、施法延时、段数及实际结果，未增策划字段、存档或发布开关。根目录 `python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`、`git diff --check` 通过。主线仍为 `CG-M2-CONTENT-05`。未逐项实录全部音效，未验证 Windows、微信真机、手机外放与后台恢复的听感。
+
+### 2026-12-30 自动机守城时在线回城
+
+- 指定维护。自动机执弓且当前关允许离场时，换手下方出现「返回王城」。战场撤下战报按钮。单局与连续派遣沿用各自的战斗、结算和指令。回城保留城墙飞箭、装填、塔弹和受击，塔芯短光跟随每座塔实际发射。主线仍为 `CG-M2-CONTENT-05`。
+- 游戏工程运行 `cmake --build build --target CastleGuard_test CastleGuard -j 5`、`cmake --build build-prod --target CastleGuard -j 5`、`cmake --build build_wasm --target CastleGuard -j 6` 通过。独立存档目录运行 `CastleGuard_test`，391 项、705575 条断言通过。覆盖所有亲征标记、接弓与交还、单局在线胜负、派遣全额与离线损耗、双塔占用和装填。
+- 关卡沿用工作台亲征标记，自动机与魔法塔沿用原有成长和射击间隔，搜集与运输比例只用于离线。回城显隐和发射反馈为固定行为，沿用原有表、存档与灰度。根目录执行 `python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py`、`git diff --check` 通过。
+- Chrome 网页版 10 组独立存档实测。第 5、25 关检查亲征，第 6 关对比单局和派遣收益、整队和第 7 关续战，第 17 关核对神迹接弓和工坊，第 24 关验证下一关求援，第 24、55 关带双塔回城并再次接弓。见[同尺寸对照、原速片和中断结果](25-王城养成与神明守城路线.md#自动机守城时返回王城)。未测 Windows、微信真机、实际触屏手感及设备帧率。
+
+### 2026-12-30 归途移出战斗
+
+- 按指定调整，神迹由玩家主动接弓施展，战场只保留降临、庇护、神罚。归途的时限与离线保护随研习生效。万灯归城在派遣战报收回已结算的在途金币，守军继续出征。旧档保留节点与有效的战斗神迹选择。原携带归途时按顺序补选已学战斗神迹。主线仍为 `CG-M2-CONTENT-05`。
+- 游戏工程执行 `cmake --build build --target CastleGuard_test CastleGuard -j 6`、`cmake --build build-prod --target CastleGuard -j 5`、`cmake --build build_wasm --target CastleGuard -j 6` 均通过。独立目录运行 `CastleGuard_test`，388 项、705523 条断言通过。覆盖研习、旧档、战斗消耗、离线城破、入库与重复点击。
+- 工作台「技能树配置 → 神迹与归途」保留 16 个内置节点和原 ID，归途直达「出征与离线」。沿用 `oath.json` 的时长、费用、保全和损失参数，不增加发布开关。根目录执行 `node --test tools/config-editor/test_*.cjs` 90 项和 `python3 -m unittest discover -s tools/config-editor -p 'test_*.py'` 106 项通过。覆盖旧表、逐节点编辑、保存、校验、重载。执行 `python3 tools/config-editor/check_workbench.py --require-node`、`python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py` 和 `git diff --check` 通过。
+- Chrome 网页隔离档对比改动前 4 组、改动后 7 组，核对战场按钮、研习与神罚追击、收回金币、整队和播放中重载。工作台逐枝切换核对卡片、连线和参数入口。见[同尺寸对照与关键帧](29-法术与神迹动画.md#归途移至派遣战报)。未测 Windows、微信真机与触屏操作。
+
+### 2026-12-30 终阶三招全场演出
+
+- 指定追加维护，仅重做末日审判、冰河世纪和诸神黄昏的全场动画。分区变化落点，施法与段号锁定位置，三招共用一组天幕。沿用原配表与战斗判定，未新增可调字段、存档或发布开关，主线指针不动。
+- 游戏工程执行 `cmake --build build --target CastleGuard_test CastleGuard -j 5`、`cmake --build build-prod --target CastleGuard -j 5` 和 `cmake --build build_wasm --target CastleGuard -j 5`，均通过。独立目录运行 `CastleGuard_test`，385 项、705336 条断言通过。三份构建的图集、索引、养成表和怪物表与源文件一致。
+- 仓库根目录执行 `node tools/kingdom-art/export.cjs --check`，19 页、480 层复核通过。执行 `python3 tools/config-editor/check_workbench.py --require-node` 和 `python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py` 通过。
+- 网页第 15 关对照冷却后同点再施、分段、暂停、重开、回城再入与三招同屏。见[终阶原速实拍与验收](29-法术与神迹动画.md#2026-12-30-终阶复拍)。Windows、微信真机、触屏手感和设备性能未测。
+
+### 2026-12-30 九种法术与四支神迹
+
+- 按指定范围重做闯关九种法术与四支神迹的七个动作。沿用现有等级、施法排程、伤害、消耗与钟楼条件。只调整固定动画和状态反馈，工作台与存档结构不变。主线仍为 `CG-M2-CONTENT-05`。
+- 在游戏工程执行 `cmake --build build --target CastleGuard_test CastleGuard -j 6`、`cmake --build build-prod --target CastleGuard -j 6` 和 `cmake --build build_wasm --target CastleGuard -j 6` 通过。独立目录运行 `CastleGuard_test`，381 项、686440 条断言通过。
+- 仓库根目录执行 `node tools/kingdom-art/export.cjs --check`，19 个图页、473 层核对通过。新增两页和图层索引与三份构建包逐字节核对一致。`python3 tools/config-editor/check_workbench.py --require-node` 和 `python3 tools/codex-skills/castleguard-project-management/scripts/check_project_state.py` 通过。
+- Chrome 网页隔离存档覆盖九法术与七个神迹动作，另测陨石取消、暂停恢复、重开、回城再入和高生命敌人的持续效果。见[原速短片、同尺寸对照与中断结果](29-法术与神迹动画.md)。Windows、微信真机、触屏手感与性能待验。此次演出核对不计入主线自然养成与首领平衡验收。
+
 ### 2026-12-26 王城街巷、页边题记与首次操作教学
 
 - 指定维护，保留首通奖励池的任务顺序和默认开关。范围、参考和实拍见 [docs/24 第 11.9 节](24-守誓钟楼与神迹系统讨论稿.md#119-题记仪式和分节教学2026-12-26)。

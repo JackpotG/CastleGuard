@@ -1,15 +1,8 @@
 #include "UI/BowRelease.h"
-#include "audio/AudioEngine.h"
 #include "Scene/KingdomLayout.h"
 
 using namespace ax;
 using namespace bow_motion;
-
-namespace
-{
-constexpr const char* DIVINE_SHOT = "audio/divine-shot.wav";
-constexpr const char* DIVINE_SALVO = "audio/divine-salvo.wav";
-}
 
 void BowRelease::init(Node* pivot, Node* front)
 {
@@ -35,8 +28,6 @@ void BowRelease::init(Node* pivot, Node* front)
     _flash.init(_burst, "oath-flash", 4);
     for (auto& spark : _sparks) spark.init(_burst, "oath-flicker-0", 2);
     clear();
-    AudioEngine::preload(DIVINE_SHOT);
-    AudioEngine::preload(DIVINE_SALVO);
 }
 
 void BowRelease::clear()
@@ -46,18 +37,13 @@ void BowRelease::clear()
     _foreground->setVisible(false);
 }
 
-void BowRelease::launch(float heading, float interval, float time, bool divine)
+void BowRelease::launch(float heading, float interval, bool divine)
 {
     _seconds = 0;
     _divine = divine;
     _burst->setRotation(90.f - degrees * heading);
     _foreground->setRotation(_burst->getRotation());
     _strength = .36f + .64f * ease(.06f, .65f, interval);
-    if (time >= _nextSound)
-    {
-        AudioEngine::play2d(interval < .48f ? DIVINE_SALVO : DIVINE_SHOT, false, .25f + .53f * _strength);
-        _nextSound = time + .105f;
-    }
 }
 
 void BowRelease::imprint()

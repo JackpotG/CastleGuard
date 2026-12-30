@@ -9,7 +9,7 @@ int Progress::offlineMinutes() const
 {
     int minutes = rules.offlineMinutes;
     for (int node = 0; node < 4; ++node)
-        if (faith.learned(3, node)) minutes += rules.returnNodeMinutes;
+        if (faith.learned(Faith::ReturnBranch, node)) minutes += rules.returnNodeMinutes;
     return minutes;
 }
 

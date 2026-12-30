@@ -13,6 +13,29 @@ using namespace ax;
 using namespace oath;
 namespace V = UpgradeVisuals;
 
+// 万灯归城只回应这次已完成的交付。切页会移除整组灯光，账本不依赖动画。
+void OathView::cargoDelivered(int amount)
+{
+    if (!_monitor || _modal || amount < 0) return;
+    auto* note = KingdomArt::label(_pageRoot, StringUtils::format("本次入库 +%d 金币", amount),
+                                   0, -254, 20, KingdomPanel::gold, 3);
+    note->runAction(Sequence::create(DelayTime::create(1.65f), FadeOut::create(.24f),
+                                     RemoveSelf::create(), nullptr));
+    if (!amount) return;
+    for (float side : {-1.f, 1.f})
+        for (int i = 0; i < 3; ++i)
+        {
+            auto* lamp = KingdomArt::place(_pageRoot, "miracle-lamp", side*(252-32*i), 163+26*i, 3);
+            lamp->setScale(lamp->getScaleX()*.53f);
+            lamp->setOpacity(0);
+            lamp->runAction(Sequence::create(DelayTime::create(i*.11f),
+                Spawn::create(EaseSineIn::create(MoveTo::create(.64f, Vec2(side*28,205))),
+                              Sequence::create(FadeIn::create(.13f),DelayTime::create(.29f),
+                                               FadeOut::create(.22f),nullptr),nullptr),
+                RemoveSelf::create(),nullptr));
+        }
+}
+
 const char* oathStopText(Stop reason)
 {
     switch (reason)

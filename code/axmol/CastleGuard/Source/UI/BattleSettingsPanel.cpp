@@ -83,9 +83,9 @@ void BattleSettingsPanel::setButtonVisible(bool visible)
     _button->setVisible(visible);
 }
 
-void BattleSettingsPanel::setHomeName(const char* name)
+void BattleSettingsPanel::setHomeName(const char* name, bool endBattle)
 {
-    if (_city) _city->setString(std::string("返回") + name);
+    if (_city) _city->setString(endBattle ? "结束并回城" : std::string("返回") + name);
 }
 
 BattleSettingsPanel::Action BattleSettingsPanel::actionAt(const Vec2& point) const

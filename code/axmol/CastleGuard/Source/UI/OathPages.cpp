@@ -33,7 +33,7 @@ constexpr const char* NODES[][4] = {{"钟声止息","凝光","回响","黎明一
 constexpr const char* EFFECTS[][4] = {{"敌军放缓","时长加倍","加深减速","再按贯穿前方"},
     {"吸收墙伤","加厚屏障","挡一次重击","危城施放免死一次"},
     {"标记增伤","印记生效时，中箭驱散魔封","击杀传递","再按区域齐射"},
-    {"携带降低离线途损","携带强化离线护送","携带加倍保全","再次施展召回车队"}};
+    {"离线城破时减少在途损失","加强护送，进一步减少途损","城仓保全额度翻倍","在派遣战报运回在途金币，守军继续出征"}};
 
 int balance(Token token,const EconomyModel& wallet,const Faith& faith)
 {
@@ -81,7 +81,7 @@ DetailContent promotion(const Machine& m)
 }
 }
 
-std::string OathView::feedback(A action)
+std::string OathView::feedback(A action, int item)
 {
     switch (action)
     {
@@ -90,7 +90,7 @@ std::string OathView::feedback(A action)
     case A::Improve: return "升级成功";
     case A::Repair: return "修复完成";
     case A::Offer: return "上供完成";
-    case A::Learn: return "已研习并携带";
+    case A::Learn: return item/4==Faith::ReturnBranch ? "归途已研习，派遣生效" : "已研习并携带";
     case A::Pray: return "祈福完成";
     default: return "";
     }
@@ -295,7 +295,8 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
     const auto& f=p.faith;
     const int b=_branch;
     const bool offered=f.offered & (1<<b);
-    const bool disabled=b==3 && !p.rules.autonomy;
+    const bool passive=b==Faith::ReturnBranch;
+    const bool disabled=passive && !p.rules.autonomy;
     const TowerBoard board(p.rules.tree,b);
     drawBoard(board,p,wallet);
     for(int i:board.cards)
@@ -307,11 +308,13 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
             p.quote(A::Learn,branch*4+n,_availableStage);
         const bool known=f.learned(branch,n);
         const auto pos=board.centres[i];
+        const char* badge = n || !known ? "" : branch==Faith::ReturnBranch ? "常" :
+                            f.selected==branch ? "携" : "";
         card({pos.x,pos.y},n || !config.name.empty() ? nodeName(p.rules.tree,i) : BRANCH[branch],
              tower_icons::frame(p.rules.tree,i),{n?C::Miracle:C::Branch,A::Auto,n?n:branch},
              branch==b && (n==0 || (_growth<0 && !_prayer && _node==n)),
              known?State::Completed:fee.amount<0?State::Locked:State::Available,
-             fee.amount<=balance(fee.currency,wallet,f),!n && known && f.selected==branch?"携":"");
+             fee.amount<=balance(fee.currency,wallet,f),badge);
     }
     button(StringUtils::format("祈福 × %d",f.prayers),-176,oath::layout::prayerY,238,{C::Prayer},oath_art::LAMP);
     if(p.rules.world==World::Branch)
@@ -336,9 +339,8 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
     detail.title=nodeName(p.rules.tree,selected);
     detail.lore=GrowthLore::shared().miracle(b,_node);
     detail.description=config.description.empty()?EFFECTS[b][_node]:config.description;
-    if(b==3 && p.rules.returnNodeMinutes)
-        detail.description+=StringUtils::format(" · 离线上限常驻 +%d 分钟（现 %d）",
-                                                  p.rules.returnNodeMinutes,p.offlineMinutes());
+    if(passive && p.rules.returnNodeMinutes)
+        detail.description+=StringUtils::format(" · 离线 +%d 分钟",p.rules.returnNodeMinutes);
     if(disabled || !offered)
     {
         detail.action=disabled?"未开放":"上供";
@@ -346,6 +348,13 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
         detail.next="开放研习";
         if(disabled) detail.addRequirement(false,"归途需要自主作战");
         purchase(p,wallet,detail,A::Offer,b);
+    }
+    else if(passive && f.learned(b,_node))
+    {
+        detail.complete=true;
+        detail.action="常驻生效";
+        detail.current=StringUtils::format("派遣 · 离线上限 %d 分钟",p.offlineMinutes());
+        _details->present(detail,0,"",{});
     }
     else if(f.learned(b,_node))
     {
@@ -357,7 +366,11 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
     else
     {
         detail.action="研习";
-        if(p.meetsRequirements(selected,_availableStage)) { detail.current="未研习"; detail.next="习得并携带"; }
+        if(p.meetsRequirements(selected,_availableStage))
+        {
+            detail.current=passive ? "派遣 · 未研习" : "未研习";
+            detail.next=passive ? "研习后常驻" : "习得并携带";
+        }
         purchase(p,wallet,detail,A::Learn,b*4+_node);
     }
 }

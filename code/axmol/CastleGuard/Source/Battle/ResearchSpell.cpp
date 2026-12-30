@@ -130,7 +130,7 @@ bool ResearchSpellCasts::schedule(ResearchSpellId id, const SpellLevel& stats, S
         !std::isfinite(position.x) || !std::isfinite(position.y) || stats.castDelay < 0 ||
         id < ResearchSpellId::Fireball || id >= ResearchSpellId::Count || stats.damage <= 0 ||
         stats.pulses < 1 || stats.pulses > 16 || stats.pulseInterval < .05f || _casts.size() >= 64) return false;
-    _casts.push_back({{id, stats, position, source}, stats.castDelay, stats.pulses});
+    _casts.push_back({{id, stats, position, source, 0, _nextId++}, stats.castDelay});
     return true;
 }
 std::vector<SpellBurst> ResearchSpellCasts::advance(float delta)
@@ -140,14 +140,16 @@ std::vector<SpellBurst> ResearchSpellCasts::advance(float delta)
     for (auto& cast : _casts)
     {
         cast.remaining -= delta;
-        while (cast.pulses > 0 && cast.remaining <= 0)
+        while (cast.burst.pulse < cast.burst.stats.pulses && cast.remaining <= 0)
         {
             bursts.push_back(cast.burst);
-            --cast.pulses;
+            ++cast.burst.pulse;
             cast.remaining += cast.burst.stats.pulseInterval;
         }
     }
-    _casts.erase(std::remove_if(_casts.begin(), _casts.end(), [](const auto& c) { return c.pulses == 0; }), _casts.end());
+    _casts.erase(std::remove_if(_casts.begin(), _casts.end(), [](const auto& c) {
+        return c.burst.pulse == c.burst.stats.pulses;
+    }), _casts.end());
     return bursts;
 }
 

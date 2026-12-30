@@ -4,6 +4,7 @@
 #include "Battle/ResearchSpell.h"
 
 #include <array>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -47,6 +48,8 @@ public:
     void setTowerOrigins(SpellPoint left, SpellPoint right) { _towers[0] = left; _towers[1] = right; }
     std::vector<DefenseHit> advance(float delta, const std::vector<DefenseTarget>& targets, int busyTowers = 0);
     float movementMultiplier(const DefenseTarget& target) const;
+    // 只在真实发射后的装填期提供经过时间。未开火、空闲、未安装均无值。
+    std::optional<float> towerShotAge(int tower) const;
     const CastleDefenseStats& stats() const { return _stats; }
     const std::vector<MagicBolt>& bolts() const { return _bolts; }
 private:

@@ -58,10 +58,17 @@ void CastleDefenseModel::reset(CastleDefenseStats stats, SpellPoint left, SpellP
 {
     _stats = stats;
     _stats.towers = std::clamp(_stats.towers, 0, 2);
+    _stats.towerInterval = std::max(.1f, _stats.towerInterval);
     _towers[0] = left;
     _towers[1] = right;
     _cooldowns.fill(0);
     clearProjectiles();
+}
+
+std::optional<float> CastleDefenseModel::towerShotAge(int tower) const
+{
+    if (tower < 0 || tower >= _stats.towers || _cooldowns[tower] <= 0) return std::nullopt;
+    return _stats.towerInterval - _cooldowns[tower];
 }
 
 float CastleDefenseModel::movementMultiplier(const DefenseTarget& target) const
@@ -149,7 +156,7 @@ std::vector<DefenseHit> CastleDefenseModel::advance(float delta, const std::vect
         const auto direction = distance > 0 ? unitDirection(offset, distance) : SpellPoint{1, 0};
         _bolts.push_back({origin, nearest->id, direction, direction, distance + EXTRA_FLIGHT_DISTANCE});
         claimed.insert(nearest->id);
-        cooldown = std::max(.1f, _stats.towerInterval);
+        cooldown = _stats.towerInterval;
     }
 
     std::set<MonsterInstanceId> present;

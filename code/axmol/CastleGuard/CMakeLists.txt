@@ -143,7 +143,8 @@ if(EMSCRIPTEN)
     "${content_folder}/config/*.json"
     "${content_folder}/kingdom/*.json" "${content_folder}/kingdom/*.png"
     "${content_folder}/atlas/*.plist" "${content_folder}/atlas/*.png"
-    "${content_folder}/audio/*.wav")
+    "${content_folder}/audio/*.wav"
+    "${content_folder}/audio/*.ogg")
   set_property(TARGET ${APP_NAME} APPEND PROPERTY LINK_DEPENDS ${cg_web_assets})
 endif()
 

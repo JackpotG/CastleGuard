@@ -31,6 +31,7 @@ public:
         float knockbackDistance;
         float poisonSlow = 0, poisonDuration = 0;
         CombatSource source = CombatSource::Player;
+        bool critical = false;
     };
 
     void init(ax::Node* projectiles);
@@ -71,6 +72,7 @@ private:
         float knockbackDistance = 0.0f;
         float poisonSlow = 0, poisonDuration = 0;
         CombatSource source = CombatSource::Player;
+        bool critical = false;
         int loadedShotIndex = -1;
         bool loaded = false;
         bool active = false;

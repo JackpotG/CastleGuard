@@ -1,5 +1,4 @@
 #include "UI/OathBow.h"
-#include "audio/AudioEngine.h"
 
 using namespace ax;
 using namespace bow_motion;
@@ -34,12 +33,6 @@ void OathBow::layout(Vec2 pivot, float scale)
     _caption.layout(pivot, scale);
 }
 
-void OathBow::silence()
-{
-    if (_music >= 0) AudioEngine::stop(_music);
-    _music = -1;
-}
-
 void OathBow::prepareReturn(bool mounted)
 {
     _awakening.clear();
@@ -60,11 +53,6 @@ void OathBow::setControl(bool automatic, bool crisis)
     _awakening.clear();
     _caption.announce();
     AXLOGI("[OathTower] mount={} crisis={}", automatic ? "rise" : "descend", crisis);
-    if (crisis)
-    {
-        if (_music >= 0) AudioEngine::setVolume(_music, .035f);
-        AudioEngine::play2d("audio/oath-bell.wav", false, .8f);
-    }
 }
 
 void OathBow::bless()
@@ -72,28 +60,13 @@ void OathBow::bless()
     _blessing = 1.3f;
 }
 
-void OathBow::playMusic(bool playing)
-{
-    if (!playing) { silence(); return; }
-    if (crisis() && _handoff.elapsed() < 1.f) return;
-    if (_music >= 0 && _watchMusic == automatic())
-    {
-        if (crisis()) AudioEngine::setVolume(_music, .28f);
-        return;
-    }
-    silence();
-    _watchMusic = automatic();
-    _music = AudioEngine::play2d(automatic() ? "audio/oath-watch.wav" : "audio/oath-divine.wav", true, .28f);
-}
-
-const Pose& OathBow::update(float dt, bool audible, int tier, float heading,
+const Pose& OathBow::update(float dt, int tier, float heading,
                             const BowPose& reload, std::optional<float> departingNock)
 {
     _time += dt;
     _handoff.advance(dt);
     _blessing = std::max(0.f, _blessing - dt);
     _pose = Pose::sample(std::fmod(_time, 24.f), _handoff.position(), reload, departingNock);
-    playMusic(audible && tier > 0);
     const float turn = pi * .5f - heading;
     _rotor->setRotation(turn * degrees);
     const float deployment = 1 - ease(.01f, .61f, _handoff.position());

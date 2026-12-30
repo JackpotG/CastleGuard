@@ -38,8 +38,9 @@ bool MainScene::fireVolley(const ArrowVolley& volley, const PlayerCombatStats& s
     const bool divine = !_oath.automatic;
     if (!_archer.fire(volley, stats, divine)) return false;
     _oath.recordShot(volley.count);
-    // 手动和自动共用出箭事件。多重箭只响一次，后台补算不能重放离线期间的出箭声。
-    if (_battleRoot->isVisible() && !_oathView.monitoring())
+    // 王城能看见城头离弦，射击音效只在战场响起。多重箭共用一次反馈。
+    if (wallCombatVisible())
         _oathBow.release(_archer.heading(), _archer.reloadDuration(), divine);
+    _audio.release(_archer.reloadDuration(), divine);
     return true;
 }

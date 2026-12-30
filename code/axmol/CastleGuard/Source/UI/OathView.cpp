@@ -50,7 +50,7 @@ void OathView::init(Scene* scene,std::function<void(Input)> callback)
     _hud=Node::create();
     scene->addChild(_hud,18);
     int index=0;
-    for(auto action : {Command::Toggle,Command::Invoke,Command::Monitor})
+    for(auto action : {Command::Toggle,Command::Invoke,Command::ReturnCity})
     {
         auto& c=_controls[index++];
         c.action=action;
@@ -202,7 +202,7 @@ void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const 
         balance->setPositionX(x+std::max(14.f,balance->getContentSize().width*.5f-22.f));
         x+=170;
     }
-    const char* tabs[]={"守城","机件","神迹","战报"};
+    const char* tabs[]={"守城","机件","神迹与归途","战报"};
     for(int i=0;i<4;++i)
     {
         const float cx=oath::layout::columnX(i);
@@ -239,11 +239,14 @@ void OathView::monitor(const Progress& p,const WatchStatus& s)
     const auto mode = p.journal.catchingUp() ? WatchMode::CatchUp :
                       s.regroup ? WatchMode::Regroup : s.crisis ? WatchMode::Rescue : WatchMode::Battle;
     const bool waiting = mode == WatchMode::Regroup;
-    if(!_monitor || mode != _watchMode)
+    const bool dispatched = p.trip.startMs > 0;
+    const bool cargoReady = p.canRecallCargo();
+    if(!_monitor || mode != _watchMode || cargoReady != _cargoReady)
     {
         close();
         _monitor=true;
         _watchMode=mode;
+        _cargoReady=cargoReady;
         _panel->setVisible(true);
         _frame=PanelArt::create();
         _pageRoot->addChild(_frame);
@@ -261,17 +264,26 @@ void OathView::monitor(const Progress& p,const WatchStatus& s)
         _progress->setAlignment(TextHAlignment::CENTER);
         if(mode!=WatchMode::CatchUp)
         {
-            if(!p.journal.entries().empty())
-                button("离线记录",0,-200,246,{Command::History},oath_art::CART);
+            KingdomArt::place(_pageRoot,"close",271,357,3)->setScale(.47f);
+            target({271,357},{64,64},{Command::Close});
+            const bool history = dispatched && !p.journal.entries().empty();
+            const bool lamps = dispatched && p.rules.autonomy && p.faith.canRecallCargo();
+            if(history)
+                button("离线记录",lamps?-144:0,-200,246,{Command::History},oath_art::CART);
+            if(lamps)
+                button("万灯归城",history?144:0,-200,258,{Command::RecallCargo},oath_art::LAMP,cargoReady);
             if(!waiting)
-                button(s.crisis?"紧急降临":"进入战场",-144,-308,258,{s.crisis?Command::Rescue:Command::Watch},
+                button(s.crisis?"紧急降临":"进入战场",dispatched?-144:0,-308,258,{s.crisis?Command::Rescue:Command::Watch},
                        s.crisis?oath_art::FAITH:IconFrames::progression("weapon_bow"));
-            button("停止并召回",waiting?0:144,-308,258,{Command::Stop},oath_art::CART);
+            if(dispatched) button("停止并召回",waiting?0:144,-308,258,{Command::Stop},oath_art::CART);
         }
     }
     const auto route = p.trip.order==Order::Repeat?"重守":"推进";
     const char* state=s.crisis?"守军求援，接弓可立即救场":"进入战场，轻触即可降临守城";
-    const auto text=mode==WatchMode::CatchUp?
+    const auto text=!dispatched?
+        StringUtils::format("第 %d 关    第 %d 波\n\n城墙 %d%%\n\n自动机守城    ·    本局收益全额结算\n\n%s",
+                            s.stage,s.wave,s.wall,state):
+        mode==WatchMode::CatchUp?
         StringUtils::format("%s    第 %d 关    ·    胜利 %d 场\n\n在途 %" PRId64 "    入库 %" PRId64 "\n\n正在清点离线战果\n\n剩余 %d 秒",
             route,s.stage,p.report.wins,p.trip.transit,p.report.delivered,s.backlog):
         waiting?
@@ -290,11 +302,10 @@ OathView::Input OathView::touch(Vec2 point) const
     return {Command::None};
 }
 
-void OathView::hud(bool playing,const Progress& p,const Battle& b,bool crisis)
+void OathView::hud(bool playing,const Progress& p,const Battle& b,bool crisis,bool canReturn)
 {
     const auto& f=p.faith;
-    const bool power=f.tree[f.selected] && (!b.miracles.used() || b.miracles.followUp()) &&
-                     (f.selected!=3 || p.trip.active());
+    const bool power=f.hasCombatMiracle() && (!b.miracles.used() || b.miracles.followUp());
     _hud->setVisible(playing && (p.machine.tier || power));
     if(!_hud->isVisible()) return;
     float y=-192;
@@ -310,11 +321,15 @@ void OathView::hud(bool playing,const Progress& p,const Battle& b,bool crisis)
     };
     show(0,p.machine.tier,b.automatic?oath_art::FAITH:oath_art::part(Ring),
          b.automatic?(crisis?"紧急降临":"降临"):"自动");
-    const char* names[]={"止息","庇护","裁决","引路"};
-    const char* next[]={"贯穿","庇护","齐射","召回"};
-    const std::string frames[]={oath_art::BELL,IconFrames::progression("wall_armor"),IconFrames::RESULT_TARGET,oath_art::LAMP};
-    show(1,power,frames[f.selected],b.miracles.followUp()?next[f.selected]:names[f.selected]);
-    show(2,p.trip.startMs>0,oath_art::CART,"战报");
+    show(2,canReturn,IconFrames::progression("city_wall"),"返回王城");
+    if (power)
+    {
+        const char* names[]={"止息","庇护","裁决"};
+        const char* next[]={"贯穿","庇护","齐射"};
+        const std::string frames[]={oath_art::BELL,IconFrames::progression("wall_armor"),IconFrames::RESULT_TARGET};
+        show(1,true,frames[f.selected],b.miracles.followUp()?next[f.selected]:names[f.selected]);
+    }
+    else _controls[1].root->setVisible(false);
     const auto status=b.rite.remaining()>0 ? StringUtils::format("%s %.1fs",b.rite.sacrificed()?"献祭":"引导",b.rite.remaining()):"";
     if(_status->getString()!=status) _status->setString(status);
 }

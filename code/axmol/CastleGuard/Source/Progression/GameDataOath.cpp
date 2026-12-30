@@ -95,11 +95,19 @@ int GameData::recall(oath::Stop reason)
     return delivered;
 }
 
-void GameData::takeCommand(bool summon)
+int GameData::recallCargo()
+{
+    const int delivered = _tower.recallCargo(_economy);
+    if (delivered < 0) return delivered;
+    save();
+    AXLOGI("[OathTower] cargo delivered={} transit={} active={}", delivered, _tower.trip.transit, _tower.trip.active());
+    return delivered;
+}
+
+void GameData::takeCommand()
 {
     if (!_tower.trip.active()) return;
     // Invalidate the replay cursor immediately, while preserving the order for the battle report.
     _tower.trip.startMs = 0;
-    if (summon) _tower.deliver(_economy);
     save();
 }

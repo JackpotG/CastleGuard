@@ -14,7 +14,7 @@ struct DetailContent;
 class OathView
 {
 public:
-    enum class Command { None, Close, Decline, Edit, Advance, Repeat, Watch, Rescue, Stop, Toggle, Invoke, Monitor,
+    enum class Command { None, Close, Decline, Edit, Advance, Repeat, Watch, Rescue, Stop, RecallCargo, Toggle, Invoke, ReturnCity,
                          Page, Part, Branch, Miracle, Stage, Prayer, Route, Tactics,
                          Answer, History, DismissReceipt, Summon, Review, Growth };
     struct Input
@@ -28,7 +28,7 @@ public:
     GuideSpot spot(GuideTarget target) const;
     void open(const oath::Progress& p, const EconomyModel& wallet, int next);
     void show(const oath::Progress& p, const EconomyModel& wallet, int next, const std::string& note = "", bool report = false, bool success = false);
-    static std::string feedback(oath::Action action);
+    static std::string feedback(oath::Action action, int item);
     void close();
     struct WatchStatus
     {
@@ -36,6 +36,7 @@ public:
         bool crisis;
     };
     void monitor(const oath::Progress& p, const WatchStatus& status);
+    void cargoDelivered(int amount);
     void summons(Attendance reason, int stage);
     void receipt(const oath::OfflineJournal& journal, int index, bool arriving, const WatchStatus* watch = nullptr);
     void review(const oath::WatchHistory& history, int index);
@@ -43,7 +44,7 @@ public:
     bool monitoring() const { return _monitor; }
     bool opened() const { return _panel->isVisible(); }
     Input touch(ax::Vec2 point) const;
-    void hud(bool playing, const oath::Progress& p, const oath::Battle& battle, bool crisis);
+    void hud(bool playing, const oath::Progress& p, const oath::Battle& battle, bool crisis, bool canReturn);
 
 private:
     using State = UpgradeVisuals::NodeState;
@@ -59,6 +60,7 @@ private:
     int _page = 0, _branch = 0, _part = oath::PartCount, _node = 0, _repeat = 0;
     enum class WatchMode { Battle, CatchUp, Regroup, Rescue };
     WatchMode _watchMode = WatchMode::Battle;
+    bool _cargoReady = false;
     bool _monitor = false, _prayer = false, _modal = false;
     bool _repeatMode = false, _tactics = false;
     void dialog(float height);

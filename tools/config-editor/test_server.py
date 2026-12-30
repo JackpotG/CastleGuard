@@ -175,8 +175,8 @@ class ConfigEditorServerTest(unittest.TestCase):
         schema = self.request("/api/oath/schema")[1]
         self.assertEqual(schema["fields"]["reloadGain"]["kind"], "FLOAT")
         data = oath["data"]
-        data.update(regroupSeconds=47, advancePercent=99, repeatPercent=60)
-        data["tuning"].update(reloadGain=0.012, initialPriority=2)
+        data.update(regroupSeconds=47, advancePercent=99, repeatPercent=60, returnNodeMinutes=18, protectedCoins=337)
+        data["tuning"].update(reloadGain=0.012, initialPriority=2, lossDivisor=2, lampDivisor=7, escortDivisor=9)
         status, saved = self.request("/api/oath", oath)
         self.assertEqual(status, 200)
         oath.update(saved)
@@ -184,6 +184,7 @@ class ConfigEditorServerTest(unittest.TestCase):
         for key, invalid in (("advancePercent", 59), ("repeatPercent", 100), ("deliveryInterval", 0), ("offlineMinutes", 481),
                              ("regroupSeconds", -1), ("regroupSeconds", 3601), ("regroupSeconds", True),
                              ("returnNodeMinutes", -1), ("returnNodeMinutes", 121), ("worldWeights", [100, 0, 0]),
+                             ("protectedCoins", -1), ("tuning", {**data["tuning"], "escortDivisor": 6}),
                              ("tuning", {}), ("tuning", {**data["tuning"], "energyCost": 20, "energyCap": 3})):
             change = dict(oath, data={**data, key: invalid})
             self.assertEqual(self.request("/api/oath", change)[0], 400)

@@ -5,7 +5,7 @@
 #include "UI/KingdomDistrict.h"
 #include "UI/CityBowOrder.h"
 #include "UI/KingdomArt.h"
-#include "audio/AudioEngine.h"
+#include "Audio/SoundCue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -92,7 +92,10 @@ void CityChronicle::begin(CityStory story, bool replay, const CityBowOrder& orde
     KingdomArt::fit(_heading, cue.heading, 112);
     KingdomArt::fit(_line, cue.text, 496);
     _root->setVisible(active());
-    if (_story == CityStory::Bell) AudioEngine::play2d("audio/oath-bell.wav", false, .46f);
+    if (_story == CityStory::Bell) sound::interfaceCue(sound::bell);
+    else if (_story == CityStory::Prayer) sound::interfaceCue(sound::prayer);
+    else if (_story == CityStory::Convoy) sound::interfaceCue(sound::reward);
+    else if (welcoming()) sound::interfaceCue(sound::welcome);
     AXLOGI("[OathTower][City] story={} replay={}", int(story), replay);
 }
 

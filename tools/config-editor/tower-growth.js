@@ -97,7 +97,7 @@ const TowerGrowth = (() => {
       const last=maxRow(node,schema.layout);
       if (!int(node.treeRow,0,last) || !(node.treeX>=.12 && node.treeX<=.88)) return title+" 的层级应在 0 至 "+last+"，横向位置应在 0.12 至 0.88";
       if (group(node)!=="machine" && (isRoot(node)!==(node.treeRow===0) || (!isRoot(node) && !node.prerequisites.length)))
-        return "神迹入口须在首层，分支节点至少需要一个前置";
+        return "神迹与归途的入口须在首层，分支节点至少需要一个前置";
       const collision=rows.find(n=>n!==node && visible(n,node) && n.treeRow===node.treeRow && Math.abs(n.treeX-node.treeX)<.21-1e-6);
       if (collision) return title+" 与 "+(collision.name || collision.id)+" 位置重叠，可直接互换位置";
       if (!int(node.unlockStage??0,0,99999) || !int(node.initialLevel??0,0,cap(node))) return title+" 的解锁关卡或初始等级无效";

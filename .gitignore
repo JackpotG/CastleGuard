@@ -53,3 +53,6 @@ tmp/
 # ---- 策划配置桌面应用（由 tools/planner-app/build.py 生成）----
 /游戏策划配置.app/
 tools/planner-app/build/
+
+# 个人素材库的离线浏览目录、原片和压缩包
+/个人素材库/

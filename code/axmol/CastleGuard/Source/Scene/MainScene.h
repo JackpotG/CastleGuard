@@ -26,9 +26,12 @@
 #pragma once
 
 #include <optional>
+#include "Audio/GameAudio.h"
 #include "Scene/GuideDirector.h"
 #include "UI/OathView.h"
 #include "UI/OathBow.h"
+#include "UI/MiracleView.h"
+#include "UI/SpellView.h"
 #include "Oath/ExpeditionClock.h"
 
 #include "Campaign/CampaignConfig.h"
@@ -139,7 +142,10 @@ private:
     bool fireVolley(const ArrowVolley& volley, const PlayerCombatStats& stats);
     PlayerArcher _archer;
     OathView _oathView;
+    GameAudio _audio;
+    void updateAudio(float dt);
     OathBow _oathBow;
+    MiracleView _miracleView;
     oath::Battle _oath;
     oath::ExpeditionClock _expeditionClock;
     std::vector<oath::Contact> _contacts;
@@ -149,6 +155,7 @@ private:
     void advanceOath(float dt);
     void takeCommand();
     void invokeMiracle();
+    void updateMiracleView(float delta);
     void onOathKill(MonsterInstanceId id, MonsterType type);
     void resetOath(bool continueControl);
     void restoreExpedition();
@@ -165,6 +172,9 @@ private:
     int64_t _pausedAt = 0;
     OathView::WatchStatus watchStatus() const;
     void showOathMonitor();
+    bool canReturnToCity() const;
+    bool wallCombatVisible() const;
+    void showGuardCity(bool animate);
     void enterOathMonitor();
     void handleOathInput(OathView::Input input);
     void refreshBattleHint();
@@ -318,7 +328,8 @@ private:
     int _wallHP    = 100;           // 城墙当前血量
     int _wallMaxHP = 100;           // 本局开战时固化的城墙上限
     void resolveWallStrike(const WallStrike& impact);
-    void damageWall(int dmg, MonsterInstanceId source = 0, DamageKind kind = DamageKind::Attack);
+    void damageWall(int dmg, MonsterInstanceId source = 0, DamageKind kind = DamageKind::Attack,
+                    std::optional<float> contactX = {});
 
     // ---- 共享战斗 HUD：玩法核心 / 闯关 / 肉鸽共用 ----
     void refreshCombatHUD();
@@ -349,6 +360,7 @@ private:
     void showEntryMenu();
     void showModeSelect();
     void showCampaignMenu(bool animateReturn = false);
+    void positionCampaignCity(bool animate);
     void hideCampaignMenu();
     bool isCampaignCityMenuOpen() const;
     void setCombatControlsVisible(bool visible);
@@ -374,6 +386,7 @@ private:
     ModeHomePanel* _campaignMenuPanel   = nullptr;
     CastleWallView* _castleWall         = nullptr;  // 三种玩法共用的城墙，随共享世界转场
     bool _campaignTransitioning         = false;
+    bool _guardingFromCity = false;  // 王城可操作，当前战斗或整队仍在推进。
     ModeHomePanel* _roguelikeMenuPanel  = nullptr;
 #if CG_DEBUG_TOOLS
     void showDevelopmentMenu();
@@ -426,11 +439,13 @@ private:
     ResearchSpellLoadout::Slots _battleSpells{};
     std::array<SpellLevel, ResearchSpellLoadout::COUNT> _battleSpellStats{};
     ResearchSpellCasts _researchCasts;
+    SpellView _spellView;
     CastleDefenseModel _castleDefense;
     CastleDefenseView _castleDefenseView;
     SkillResources _skillResources;
     SkillAimGesture _skillAim;
     void updateAimIndicator(const ax::Vec2& pos);  // 重画指示圈并移到指定位置
+    void hideAimIndicator();
     SkillHud _skillHud;
 
     // 火球弹体：抛物线飞行（lerp + 拱高），到点爆炸结算 AOE

@@ -57,21 +57,25 @@ private:
 class Miracles
 {
 public:
-    enum class Effect { None, Slow, Pierce, Shield, Mark, Volley, Escort, Recall };
-    Effect invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, bool away, const OathTuning& tuning = {});
+    enum class Effect { None, Slow, Pierce, Shield, Mark, Volley };
+    Effect invoke(const Faith& faith, MonsterInstanceId target, int wall, int maxWall, const OathTuning& tuning = {});
     int absorb(int damage, int hp);
     bool breaksShield(MonsterInstanceId id) const { return _expose && id == _marked; }
     bool marked(MonsterInstanceId id) const { return _marked && id == _marked; }
+    MonsterInstanceId markedId() const { return _marked; }
+    float slowRemaining() const { return std::max(0.f, _slow); }
+    int shieldRemaining() const { return _shield; }
+    bool heavyReady() const { return _heavy; }
+    bool lastStandReady() const { return _lastStand; }
     void killed(MonsterInstanceId id, MonsterInstanceId successor);
     void advance(float dt);
     float timeScale() const { return _slow > 0 ? _scale : 1; }
     bool used() const { return _used; }
     bool followUp() const { return _followUp; }
-    int protection() const { return _protection; }
 private:
     bool _used = false, _followUp = false, _lastStand = false;
     bool _expose = false, _transfer = false, _heavy = false;
-    int _shield = 0, _protection = 0;
+    int _shield = 0;
     float _scale = 1, _slow = 0, _markTime = 0;
     MonsterInstanceId _marked = 0;
 };
@@ -85,6 +89,8 @@ struct Battle
     MonsterInstanceId commanded = 0;
     float commandDelay = 0;
     bool automatic = false, alarm = false;
+    // 只切换在线视角。单局自动守城无需先下达离线派遣指令。
+    bool canReturnToCity(Attendance presence) const { return automatic && presence == Attendance::Free; }
     void begin(const Progress& progress, bool continueControl, float heading);
     void recordShot(int count = 1);
     void recordTarget(MonsterInstanceId target, const std::vector<Contact>& contacts);

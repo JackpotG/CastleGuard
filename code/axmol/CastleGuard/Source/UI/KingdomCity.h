@@ -15,6 +15,7 @@ public:
     CREATE_FUNC(KingdomCity);
     void layout(const ax::Rect& viewport);
     void open(int stage, int tier, bool autoBow);
+    void setStage(int stage);
     GuideSpot spot(GuideTarget target);
     void requestBow(int tier, bool autoBow);
     void leaveTower(int tier, bool autoBow) { _order.leaveTower(tier, autoBow); }

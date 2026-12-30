@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/UpgradeDetailPanel.h"
 #include "UI/Epigraph.h"
 
@@ -261,7 +262,7 @@ void UpgradeDetailPanel::render(const DetailContent& content, int balance, const
                 UpgradeVisuals::drawButton(art, button->getContentSize(), true);
                 button->addChild(art, -1);
                 button->addClickEventListener([this, id = node.spell.id, slot](Object*) {
-                    GameData::getInstance().equipResearchSpell(id, slot);
+                    sound::interfaceCue(GameData::getInstance().equipResearchSpell(id, slot) ? sound::equip : sound::denied);
                     refresh();
                 });
                 _loadout->addChild(button);

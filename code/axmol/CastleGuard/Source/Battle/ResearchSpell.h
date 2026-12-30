@@ -4,6 +4,7 @@
 #include "rapidjson/document.h"
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,8 @@ struct SpellBurst
     SpellLevel stats;
     SpellPoint position;
     CombatSource source = CombatSource::Player;
+    int pulse = 0; // 从零起计。已触发的每段都带上自己的序号。
+    uint32_t castId = 0; // 同一次施放的所有段共用编号，重复选中同一点也能区分。
 
     bool covers(SpellPoint center) const;
     int directDamage() const;
@@ -70,13 +73,16 @@ struct SpellBurst
 class ResearchSpellCasts
 {
 public:
+    struct Cast { SpellBurst burst; float remaining; };
+    const std::vector<Cast>& pending() const { return _casts; }
+    uint32_t nextCastId() const { return _nextId; }
     void clear() { _casts.clear(); }
     bool schedule(ResearchSpellId id, const SpellLevel& stats, SpellPoint position,
                   CombatSource source = CombatSource::Player);
     std::vector<SpellBurst> advance(float delta);
 private:
-    struct Cast { SpellBurst burst; float remaining; int pulses; };
     std::vector<Cast> _casts;
+    uint32_t _nextId = 1;
 };
 
 // Per-enemy research effects, reset together when a monster-pool slot is reused.

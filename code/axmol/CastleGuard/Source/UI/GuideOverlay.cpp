@@ -47,7 +47,7 @@ Hint hint(T step)
     case T::Orders: return {"交接圣弓", "装配自动机后可设操弓指令。自主出征会有战损。点亮框继续。",true};
     case T::Parts: return {"机件", "点机件。整机进阶会解锁更多零件，受损的零件可以修复。"};
     case T::Drive: return {"传动装置", "点这枚机件，看看它影响哪项动作、需要怎样的整机。"};
-    case T::Miracles: return {"万家灯火", "点神迹。居民的信仰能唤醒四条不同的神迹路线。"};
+    case T::Miracles: return {"万家灯火", "点「神迹与归途」。三支神迹供你接弓作战，归途守护派遣车队。"};
     case T::Pray: return {"祈福与上供", "点祈福查看可得的信仰。上供后可研习神迹，本次只查看。"};
     case T::Report: return {"车队归程", "点战报。自主作战后在这里核对运回的物资和机件损伤。"};
     case T::LeaveTower: return {"回到广场", "点右上角关闭钟楼。城里人正等你去看最后一盏灯。"};

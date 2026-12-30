@@ -43,11 +43,17 @@ struct Orders
 };
 struct Faith
 {
+    // 归途保留第四棵树的存档编号，只有前三支占用战斗神迹位。
+    static constexpr int ReturnBranch = 3;
     int points = 0, prayers = 0, offered = 0, selected = 0;
     Path path = Path::Balanced;
     // One bit per node. Both middle nodes are available, either opens the capstone.
     std::array<int, BRANCHES> tree{};
     bool learned(int branch, int node) const { return (tree[branch] & (1 << node)) != 0; }
+    bool canEquip(int branch) const { return branch >= 0 && branch < ReturnBranch && learned(branch, 0); }
+    bool hasCombatMiracle() const { return canEquip(selected); }
+    bool canRecallCargo() const { return learned(ReturnBranch, 0) && learned(ReturnBranch, 3); }
+    void restoreSelection(int branch);
     int reward(World world, bool first, bool boss, bool rescued, bool automatic, const OathTuning& tuning = {});
 };
 struct Expedition
@@ -128,7 +134,7 @@ struct Outcome
     int towers = 0;
     std::set<MonsterType> slainBosses;
     Control control(bool dispatched) const;
-    int gross = 0, wave = 1, wall = 0, protection = 0;
+    int gross = 0, wave = 1, wall = 0;
     MonsterType cause = MonsterType::Normal;
     int64_t nextMs = 0;
 };
@@ -158,6 +164,9 @@ struct Progress
                const CampaignProgressionState& campaign, int64_t now, int repeatStage = 0);
     // 只返回这次收队实际入库的金额，整趟累计值保留在 report。
     int stop(Stop reason, EconomyModel& wallet, int stoppedStage = 0);
+    bool canRecallCargo() const;
+    // 万灯归城只收回已结算的车队。不可用返回 -1，钱包已满仍可能成功入库 0。
+    int recallCargo(EconomyModel& wallet);
     void settle(EconomyModel& wallet, SettlementSummary& result, int stage, const Outcome& outcome,
                 const std::vector<LevelConfig>& levels, int next, const CampaignProgressionState& campaign);
     int deliver(EconomyModel& wallet);

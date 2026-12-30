@@ -190,6 +190,54 @@ TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before 
     CHECK(restored.encode() == saved);
 }
 
+TEST_CASE("Only the machine guarding a free stage can leave the battlefield open from the city")
+{
+    for (bool dispatched : {false, true})
+    {
+        auto tower = installed(1);
+        if (dispatched) REQUIRE(tower.start(Order::Advance, campaign(), 1, {}, 500));
+        Battle battle;
+        battle.begin(tower, false, 0);
+        CHECK(battle.canReturnToCity(Attendance::Free) == dispatched);
+        if (!dispatched) battle.engage(0);
+        CHECK(battle.canReturnToCity(Attendance::Free));
+        for (auto presence : {Attendance::Tutorial, Attendance::Story, Attendance::Boss})
+            CHECK_FALSE(battle.canReturnToCity(presence));
+        REQUIRE(battle.takeOver(false));
+        CHECK_FALSE(battle.canReturnToCity(Attendance::Free));
+        battle.engage(0);
+        CHECK(battle.canReturnToCity(Attendance::Free));
+        CHECK(tower.trip.active() == dispatched);
+    }
+}
+
+TEST_CASE("A live machine handoff preserves the entire online run and does not start an expedition")
+{
+    for (bool victory : {false, true})
+    {
+        auto tower = installed(1);
+        EconomyModel wallet(500, 2);
+        wallet.startRun();
+        Battle battle;
+        battle.begin(tower, false, 0);
+        REQUIRE(wallet.recordKill(15));
+        battle.engage(0);
+        REQUIRE(battle.canReturnToCity(Attendance::Free));
+        REQUIRE(wallet.recordKill(12));
+        battle.result.gross = wallet.runCoins();
+        auto result = wallet.settle(victory, 4);
+        tower.settle(wallet, result, 1, battle.result, campaign(), 2, {});
+        CHECK(wallet.totalCoins() == 527);
+        CHECK(wallet.totalCrystals() == (victory ? 6 : 2));
+        CHECK(tower.report.delivered == 27);
+        CHECK(tower.report.costs == 0);
+        CHECK(tower.report.lost == 0);
+        CHECK(tower.report.raided == 0);
+        CHECK_FALSE(tower.trip.active());
+        CHECK_FALSE(wallet.settle(victory, 4).committed);
+    }
+}
+
 TEST_CASE("Online victories and breaches deliver full gold, only replay pays gathering costs")
 {
     for (const auto offline : {false, true})
@@ -346,48 +394,157 @@ TEST_CASE("Delivery at the wallet limit records only the coins that fit")
     CHECK(bank.totalCoins() == std::numeric_limits<int>::max());
 }
 
-TEST_CASE("Return lights extend the offline limit permanently, regardless of equipped branch")
+TEST_CASE("Return lights extend the offline limit without equipping or displacing combat miracles")
 {
     auto p = installed(2);
     p.rules.returnNodeMinutes = 15;
     EconomyModel bank(10000);
     p.faith.points = 1000;
+    REQUIRE(p.act(Action::Offer,2,bank));
+    REQUIRE(p.act(Action::Learn,8,bank));
     REQUIRE(p.act(Action::Offer,3,bank));
     CHECK(p.offlineMinutes() == 30);
     for (int n = 0; n < 4; ++n)
     {
         REQUIRE(p.act(Action::Learn,12+n,bank));
         CHECK(p.offlineMinutes() == 30 + (n+1)*15);
+        CHECK(p.faith.selected == 2);
+        CHECK(p.faith.hasCombatMiracle());
+        CHECK(p.faith.canRecallCargo() == (n == 3));
+        CHECK_FALSE(p.act(Action::Select,Faith::ReturnBranch,bank));
+        CHECK(p.faith.selected == 2);
     }
     REQUIRE(p.act(Action::Offer,0,bank));
     REQUIRE(p.act(Action::Learn,0,bank));
     CHECK(p.faith.selected == 0);
+    REQUIRE(p.act(Action::Select,2,bank));
     Progress saved;
     saved.restore(p.encode());
     saved.rules = p.rules;
+    CHECK(saved.faith.selected == 2);
+    CHECK(saved.faith.canRecallCargo());
     CHECK(saved.offlineMinutes() == 90);
 }
 
-TEST_CASE("Return protection during absence needs the equipped branch but the time bonus does not")
+TEST_CASE("Legacy return selection migrates to a learned combat branch and preserves the expedition")
 {
-    for (int selected : {0,3})
+    Progress p;
+    p.restore(R"({"v":1,"player":781,"offered":14,"selected":3,"tree":[0,3,7,15],"faith":36,"order":1,"level":"one","start":200,"transit":41})");
+    CHECK(p.faith.hasCombatMiracle());
+    CHECK(p.faith.selected == 1);
+    CHECK(p.faith.tree[Faith::ReturnBranch] == 15);
+    CHECK(p.faith.points == 36);
+    CHECK(p.trip.transit == 41);
+    CHECK(p.trip.active());
+    Progress reloaded;
+    reloaded.restore(p.encode());
+    CHECK(reloaded.faith.selected == 1);
+    CHECK(reloaded.faith.tree == p.faith.tree);
+    CHECK(reloaded.trip.transit == 41);
+
+    p.restore(R"({"v":1,"player":781,"offered":8,"selected":3,"tree":[0,0,0,15]})");
+    CHECK(p.faith.selected == 0);
+    CHECK_FALSE(p.faith.hasCombatMiracle());
+    CHECK(p.faith.canRecallCargo());
+    Miracles m;
+    for (int invalid : {0, Faith::ReturnBranch, -1, BRANCHES})
     {
+        p.faith.selected = invalid;
+        CHECK_FALSE(p.faith.hasCombatMiracle());
+        CHECK(m.invoke(p.faith,1,100,100) == Miracles::Effect::None);
+        CHECK_FALSE(m.used());
+    }
+    p.faith.selected = 0;
+    p.faith.tree[0] = 15;
+    REQUIRE(m.invoke(p.faith,1,100,100) == Miracles::Effect::Slow);
+    p.faith.selected = Faith::ReturnBranch;
+    CHECK(m.invoke(p.faith,1,100,100) == Miracles::Effect::None);
+    CHECK(m.followUp());
+}
+
+TEST_CASE("Learned return protection applies offline with any combat selection or none")
+{
+    for (int selected : {-1,0,1,2})
+    for (int nodes : {0,1,3,5,7,15})
+    {
+        CAPTURE(selected);
+        CAPTURE(nodes);
         auto p = installed(2);
-        p.rules.returnNodeMinutes = 15;
-        p.faith.tree[3] = 7;
-        p.faith.selected = selected;
-        CHECK(p.offlineMinutes() == 75);
+        p.rules.tuning.raidChance = 100;
+        p.faith.tree[Faith::ReturnBranch] = nodes;
+        if (selected >= 0)
+        {
+            p.faith.tree[selected] = 1;
+            p.faith.selected = selected;
+        }
         auto levels = campaign();
         CampaignProgressionState state;
-        EconomyModel bank;
+        EconomyModel bank(650);
         REQUIRE(p.start(Order::Advance,levels,1,state,100));
         p.beginReturn(5000);
         Outcome out;
         out.gross = 100;
         SettlementSummary loss{true,false,false};
         p.settle(bank,loss,1,out,levels,1,state);
-        CHECK(p.report.lost == (selected == 3 ? 13 : 32));
+        const int lost = (nodes & 2) ? 13 : (nodes & 1) ? 21 : 32;
+        const int raided = (nodes & 4) ? 10 : 70;
+        CHECK(p.report.lost == lost);
+        CHECK(p.report.raided == raided);
+        CHECK(bank.totalCoins() == 650 - raided + 65 - lost);
     }
+}
+
+TEST_CASE("Cargo recall deposits only previous winnings, keeps dispatch and cannot pay twice")
+{
+    auto p = installed(1);
+    EconomyModel bank(150);
+    REQUIRE(p.start(Order::Advance,campaign(),1,{},100));
+    bank.startRun();
+    REQUIRE(bank.recordKill(7));
+    p.faith.tree[Faith::ReturnBranch] = 15;
+    p.trip.transit = 41;
+    p.trip.trips = 2;
+    p.report.delivered = 23;
+    REQUIRE(p.canRecallCargo());
+    CHECK(p.recallCargo(bank) == 41);
+    CHECK_FALSE(p.canRecallCargo());
+    CHECK(p.recallCargo(bank) == -1);
+    CHECK(p.report.delivered == 64);
+    CHECK(p.trip.active());
+    CHECK(p.trip.level == "one");
+    CHECK(p.trip.startMs == 100);
+    CHECK(p.trip.transit == 0);
+    CHECK(p.trip.trips == 0);
+    CHECK(bank.totalCoins() == 191);
+    CHECK(bank.runActive());
+    CHECK(bank.runCoins() == 7);
+    CHECK_FALSE(p.faith.hasCombatMiracle());
+}
+
+TEST_CASE("Cargo recall requires its capstone and a live dispatch with no pending offline return")
+{
+    auto p = installed(1);
+    EconomyModel bank(10);
+    REQUIRE(p.start(Order::Advance,campaign(),1,{},100));
+    p.faith.tree[Faith::ReturnBranch] = 15;
+    p.trip.transit = 7;
+    SUBCASE("unlearned") { p.faith.tree[Faith::ReturnBranch] = 7; }
+    SUBCASE("disabled") { p.rules.autonomy = false; }
+    SUBCASE("not dispatched") { p.trip.order = Order::Rest; }
+    SUBCASE("player has taken over") { p.trip.startMs = 0; }
+    SUBCASE("processing offline battles") { p.beginReturn(1300); }
+    SUBCASE("unread report")
+    {
+        p.beginReturn(1300);
+        p.journal.record({0,Stop::None,1,1});
+        p.finishReturn(bank,1);
+        REQUIRE(p.journal.pending());
+    }
+    CHECK_FALSE(p.canRecallCargo());
+    CHECK(p.recallCargo(bank) == -1);
+    CHECK(p.trip.transit == 7);
+    CHECK(p.report.delivered == 0);
+    CHECK(bank.totalCoins() == 10);
 }
 
 TEST_CASE("A short absence resumes at full rate and exact deadline on a partial run produces no win")
@@ -597,25 +754,20 @@ TEST_CASE("Oath faith economies differ, active miracles have a separate per-batt
     Miracles m;
     using Effect = Miracles::Effect;
     f.tree.fill(15);
-    CHECK(m.invoke(f,0,100,100,false) == Effect::Slow);
+    CHECK(m.invoke(f,0,100,100) == Effect::Slow);
     CHECK(m.timeScale() < .4f);
-    CHECK(m.invoke(f,0,100,100,false) == Effect::Pierce);
-    CHECK(m.invoke(f,0,100,100,false) == Effect::None);
+    CHECK(m.invoke(f,0,100,100) == Effect::Pierce);
+    CHECK(m.invoke(f,0,100,100) == Effect::None);
     m = {}; f.selected = 1;
-    CHECK(m.invoke(f,0,10,100,false) == Effect::Shield);
+    CHECK(m.invoke(f,0,10,100) == Effect::Shield);
     CHECK(m.absorb(200,10) == 0);
     CHECK(m.absorb(200,10) == 9);
     CHECK(m.absorb(200,1) == 200);
     m = {}; f.selected = 2;
-    CHECK(m.invoke(f,3,10,100,false) == Effect::Mark);
+    CHECK(m.invoke(f,3,10,100) == Effect::Mark);
     m.killed(3,4);
     CHECK(m.breaksShield(4));
-    CHECK(m.invoke(f,4,10,100,false) == Effect::Volley);
-    m = {}; f.selected = 3;
-    CHECK(m.invoke(f,0,100,100,false) == Effect::None);
-    CHECK(m.invoke(f,0,100,100,true) == Effect::Escort);
-    CHECK(m.protection() == 7);
-    CHECK(m.invoke(f,0,100,100,true) == Effect::Recall);
+    CHECK(m.invoke(f,4,10,100) == Effect::Volley);
 }
 
 TEST_CASE("Oath repeat selection rejects locked stages, carries pending rewards and respects configured gates")

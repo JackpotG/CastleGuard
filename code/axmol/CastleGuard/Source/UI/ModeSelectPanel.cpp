@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/ModeSelectPanel.h"
 
 #include "UI/KingdomPanel.h"
@@ -55,6 +56,7 @@ bool ModeSelectPanel::init()
         view.title->setTextColor(KingdomPanel::ivory);
         view.button->setTitleColor(Color3B(KingdomPanel::ivory));
         view.button->addClickEventListener([this, i](Object*) {
+            sound::interfaceCue(sound::touch);
             if (_choiceCallback) _choiceCallback(i == 1);
         });
         addChild(view.background, 2);

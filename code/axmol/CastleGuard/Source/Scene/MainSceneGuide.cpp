@@ -65,7 +65,7 @@ void MainScene::updateGuide(float dt)
 {
     const Rect viewport(_director->getVisibleOrigin(), _director->getVisibleSize());
     const auto& data = GameData::getInstance();
-    if (_campaignTransitioning || _oathView.modal() || _oathView.monitoring() || data.tower().trip.startMs)
+    if (_campaignTransitioning || _oathView.modal() || _guardingFromCity || data.tower().trip.startMs)
         return _guide.hide();
     if (_guide.awaitingBattle())
     {

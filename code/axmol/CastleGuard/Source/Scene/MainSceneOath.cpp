@@ -30,6 +30,7 @@ void MainScene::resetOath(bool continueControl)
     }
     const auto& data = GameData::getInstance();
     const auto& p = data.tower();
+    if (!p.trip.active()) _expeditionClock = {};
     const auto reason = data.attendanceAt(int(_levelIndex) + 1);
     _oath.begin(p, continueControl, _archer.heading());
     _oathBow.setControl(_oath.automatic);
@@ -92,8 +93,9 @@ void MainScene::advanceOath(float dt)
     auto* m = livingMonster(aim.id);
     if (!m || !_skillResources.spend(spell, multiplier)) return;
     const auto pos = m->node->getPosition() + Vec2(0, m->bodyR);
-    _researchCasts.schedule(_battleSpells[spell], _battleSpellStats[spell], {pos.x, pos.y}, CombatSource::Machine);
-    if (researchSpellElement(_battleSpells[spell]) == SpellElement::Fire) _fireballs.launch(_archer.position(), pos);
+    if (_researchCasts.schedule(_battleSpells[spell], _battleSpellStats[spell], {pos.x, pos.y}, CombatSource::Machine)
+        && _battleSpellStats[spell].castDelay > 0)
+        _audio.battle(sound::cast);
     AXLOGI("[OathTower] mortal cast slot={}, sacrifice={}", spell, _oath.rite.sacrificed());
 }
 
@@ -114,7 +116,8 @@ void MainScene::takeCommand()
     const bool crisis = GameData::getInstance().tower().rules.tuning.crisis(_wallHP, _wallMaxHP);
     if (!_oath.takeOver(crisis)) return;
     _oathBow.setControl(false, crisis);
-    GameData::getInstance().takeCommand(false);
+    _audio.play(crisis ? sound::alarm : sound::ascend);
+    GameData::getInstance().takeCommand();
     AXLOGI("[OathTower] takeover crisis={}, reload={}", crisis, _archer.reloadRemaining());
 }
 
@@ -133,15 +136,16 @@ void MainScene::invokeMiracle()
     const Vec2 origin = _archer.position();
     const Vec2 center = target ? target->node->getPosition() + Vec2(0, target->bodyR) : origin;
     const auto& t = p.rules.tuning;
-    const auto effect = powers.invoke(p.faith, target ? target->instanceId : 0, _wallHP, _wallMaxHP, p.trip.active(), t);
+    const auto effect = powers.invoke(p.faith, target ? target->instanceId : 0, _wallHP, _wallMaxHP, t);
     using Effect = oath::Miracles::Effect;
-    if (effect == Effect::None) return;
-    takeCommand();
-    if (effect == Effect::Recall)
+    if (effect == Effect::None)
     {
-        data.takeCommand(true);
-        refreshEconomyHUD();
+        _audio.play(sound::denied);
+        return;
     }
+    takeCommand();
+    if (auto cue = sound::miracle(effect)) _audio.battle(*cue);
+    _miracleView.play(effect, origin, center, _archer.heading(), t, powers);
     if (effect == Effect::Pierce || effect == Effect::Volley)
     {
         const Vec2 line(std::cos(_archer.heading()), std::sin(_archer.heading()));
@@ -152,12 +156,19 @@ void MainScene::invokeMiracle()
             const Vec2 d = pos - origin;
             if (effect == Effect::Pierce ? d.dot(line) <= 0 || std::abs(d.cross(line)) > m.bodyR + t.pierceMargin :
                                           (pos - center).lengthSquared() > t.volleyRadius * t.volleyRadius) continue;
-            _effects.spawn(3, pos, 48, .45f);
-            damageMonster(m, t.finisherDamage(data.arrowDamage()), DamageKind::Magic, CombatSource::Miracle);
+            if (damageMonster(m, t.finisherDamage(data.arrowDamage()), DamageKind::Magic, CombatSource::Miracle))
+                _miracleView.hit(pos);
         }
     }
-    _effects.spawn(3, effect == Effect::Mark || effect == Effect::Volley ? center : origin, 110, .65f);
     AXLOGI("[OathTower] miracle={}", int(effect));
+}
+
+void MainScene::updateMiracleView(float delta)
+{
+    const auto& powers = _oath.miracles;
+    const auto* target = powers.markedId() ? livingMonster(powers.markedId()) : nullptr;
+    const auto center = target ? target->node->getPosition() + Vec2(0, target->bodyR) : Vec2::ZERO;
+    _miracleView.advance(delta, powers, center, target ? target->bodyR : 0);
 }
 
 void MainScene::restoreExpedition()
@@ -240,13 +251,19 @@ void MainScene::launchExpedition()
     }
     _levelIndex = stage - 1;
     _mode = &profileFor(GameMode::Campaign);
+    if (_guardingFromCity)
+    {
+        _campaignMenuPanel->city()->setStage(stage);
+        refreshWallPlaque();
+        refreshEconomyHUD();
+    }
     if (_expeditionClock.regrouping())
     {
         // 等待期没有战场实体，不开局、不开怪、不消耗城防物资。
         clearField();
         _oathBow.setControl(true);
         _gameState = GameState::update;
-        enterOathMonitor();
+        if (!_guardingFromCity || background) enterOathMonitor();
         AXLOGI("[OathTower] regroup before stage={} seconds={}", stage, p.trip.regroupSeconds);
         return;
     }
@@ -262,15 +279,38 @@ void MainScene::startExpeditionBattle(bool monitor)
     if (monitor) enterOathMonitor();
 }
 
-void MainScene::enterOathMonitor()
+bool MainScene::canReturnToCity() const
 {
+    return _mode->mode == GameMode::Campaign && _gameState == GameState::update &&
+           !_guardingFromCity && !_expeditionEnded && _oath.canReturnToCity(currentLevel().presence);
+}
+
+// 两个视角共用城墙和真实发射物。离线补算和整队期间不补播攻击。
+bool MainScene::wallCombatVisible() const
+{
+    if (!_guardingFromCity) return _battleRoot->isVisible();
+    return _gameState == GameState::update && !_expeditionClock.regrouping() &&
+           !GameData::getInstance().tower().journal.catchingUp();
+}
+
+void MainScene::showGuardCity(bool animate)
+{
+    // 在线回城不改派遣时钟，不销毁战场，也不启动离线补算。
+    stopContinuousFire();
+    _audio.interruptBattle();
+    _guardingFromCity = true;
     _campaignMenuPanel->open(_expeditionClock.regrouping() || _oath.automatic);
-    const float pan = ModeHomePanel::cityPanDistance(_director->getVisibleSize());
-    _campaignMenuPanel->setPosition(0,-pan);
-    _worldRoot->setPosition(0,pan);
-    _battleRoot->setVisible(false);
+    _campaignMenuPanel->city()->setStage(int(_levelIndex) + 1);
     setCombatControlsVisible(false);
     _briefing.hide();
+    positionCampaignCity(animate);
+}
+
+void MainScene::enterOathMonitor()
+{
+    if (!_guardingFromCity || _campaignTransitioning || _campaignMenuPanel->city()->reading())
+        showGuardCity(false);
+    _upgradePanel->setVisible(false);
     showOathMonitor();
 }
 
@@ -294,7 +334,8 @@ void MainScene::updateExpedition()
     if (_oathView.modal() || _expeditionClock.suspended()) return;
     const auto& journal = GameData::getInstance().tower().journal;
     const auto target = journal.catchingUp() ? journal.until() : nowMs();
-    if (_expeditionClock.finishRegroup(target)) startExpeditionBattle(true);
+    // 整队结束只开启下一战，留在王城的玩家无需再次关闭钟楼。
+    if (_expeditionClock.finishRegroup(target)) startExpeditionBattle(_oathView.monitoring());
     const int steps = _expeditionClock.steps(target);
     for (int i = 0; i < steps && !_expeditionEnded; ++i)
     {
@@ -306,7 +347,7 @@ void MainScene::updateExpedition()
 bool MainScene::canRescueExpedition() const
 {
     const auto& p = GameData::getInstance().tower();
-    return p.trip.startMs > 0 && !p.journal.catchingUp() && !_expeditionClock.regrouping() &&
+    return (_guardingFromCity || p.trip.startMs > 0) && !p.journal.catchingUp() && !_expeditionClock.regrouping() &&
            !_expeditionEnded && _gameState == GameState::update && _oath.automatic && _wallHP > 0 &&
            p.rules.tuning.crisis(_wallHP, _wallMaxHP);
 }
@@ -327,7 +368,7 @@ void MainScene::showOathMonitor()
 
 void MainScene::refreshBattleHint()
 {
-    if (_guide.visible() || _gameState != GameState::update || _oathView.opened() || _campaignTransitioning || _briefingHold > 0)
+    if (_guardingFromCity || _guide.visible() || _gameState != GameState::update || _oathView.opened() || _campaignTransitioning || _briefingHold > 0)
         return _tutorialView.show();
     if (!_skillHud.hint().empty()) return _tutorialView.show(_skillHud.hint().c_str());
     if (_mode->mode != GameMode::Campaign || _skillAim.active()) return _tutorialView.show();
@@ -342,14 +383,15 @@ void MainScene::updateOathView(float dt)
     const auto& p = GameData::getInstance().tower();
     const bool playing = _mode->mode == GameMode::Campaign && _gameState == GameState::update;
     if (_oathView.monitoring() && playing) showOathMonitor();
-    _oathView.hud(playing && !_oathView.opened(), p, _oath, p.rules.tuning.crisis(_wallHP, _wallMaxHP));
+    const bool watching = playing && !_guardingFromCity;
+    _oathView.hud(watching && !_oathView.opened(), p, _oath, p.rules.tuning.crisis(_wallHP, _wallMaxHP),
+                  canReturnToCity());
     if (_battleSettings.isVisible()) return; // Keep the last bow pose and animation time while paused.
     const bool city = isCampaignCityMenuOpen();
     const int tier = city ? _campaignMenuPanel->city()->bowPose().tier : p.machine.tier;
-    _castleWall->setColor(city || _oathView.monitoring() ? _campaignMenuPanel->city()->wallTint() : Color3B::WHITE);
-    const bool watching = playing && !_oathView.monitoring();
+    _castleWall->setColor(city ? _campaignMenuPanel->city()->wallTint() : Color3B::WHITE);
     const auto reload = _archer.reloadPose();
-    _archer.present(_oathBow.update(dt, watching, tier, _archer.heading(),
+    _archer.present(_oathBow.update(dt, tier, _archer.heading(),
                                    reload, _archer.departingNock()));
     _oathBow.showCaption(dt, watching && _battleRoot->isVisible() && !_guide.visible() && !_oathView.opened()
                          && !_campaignTransitioning && _briefingHold <= 0 && !_skillAim.active() && _skillHud.hint().empty());
@@ -367,25 +409,33 @@ void MainScene::handleOathInput(OathView::Input input)
     switch (input.command)
     {
     case Command::None: return;
-    case Command::Decline: _oathView.close(); return;
-    case Command::Close:
+    case Command::Decline:
+        _audio.play(sound::close);
         _oathView.close();
-        if (isCampaignCityMenuOpen()) _campaignMenuPanel->city()->leaveTower(p.machine.tier, p.orders.autoBow);
+        return;
+    case Command::Close:
+        _audio.play(sound::close);
+        _oathView.close();
+        if (isCampaignCityMenuOpen() && !_guardingFromCity) _campaignMenuPanel->city()->leaveTower(p.machine.tier, p.orders.autoBow);
         return;
     case Command::Answer:
     case Command::Summon:
+        _audio.play(sound::gate);
         _oathView.close();
         beginCampaignBattle(input.command == Command::Answer);
         return;
     case Command::Review:
+        _audio.play(sound::page);
         _oathView.review(p.history, input.item);
         return;
     case Command::History:
+        _audio.play(sound::page);
         if (p.trip.active() && !_pausedAt) pauseExpedition();
         _oathView.receipt(p.journal, input.item, false);
         return;
     case Command::DismissReceipt:
     {
+        _audio.play(sound::close);
         const bool arriving = p.journal.pending();
         data.acknowledgeOfflineReturn();
         _oathView.close();
@@ -400,10 +450,17 @@ void MainScene::handleOathInput(OathView::Input input)
     }
     case Command::Edit:
         success = data.towerAction(input.action, input.item);
-        if (!success) message = "资源不足或尚未满足条件";
+        if (!success)
+        {
+            _audio.play(sound::denied);
+            message = "资源不足或尚未满足条件";
+        }
         else
         {
-            message = OathView::feedback(input.action);
+            const bool upgraded = input.action == oath::Action::Grow || input.action == oath::Action::Promote ||
+                                  input.action == oath::Action::Improve || input.action == oath::Action::Learn;
+            _audio.play(upgraded ? sound::upgrade : sound::equip);
+            message = OathView::feedback(input.action, input.item);
             if (input.action == oath::Action::Pray || input.action == oath::Action::Offer)
                 _campaignMenuPanel->city()->queue(CityStory::Prayer);
             if (input.action == oath::Action::Auto || input.action == oath::Action::Promote)
@@ -417,14 +474,17 @@ void MainScene::handleOathInput(OathView::Input input)
         {
             _expeditionClock = {};
             _oathView.close();
+            _audio.play(sound::gate);
             _campaignMenuPanel->departAfterBell([this] { launchExpedition(); });
             return;
         }
+        _audio.play(sound::denied);
         message = data.pendingCampaignRewardStage() ? "请先领取首通奖励" : "此关无法派遣守军，请亲自出战";
         break;
     case Command::Rescue:
     case Command::Watch:
-        if (!p.trip.startMs || _expeditionClock.regrouping() || _expeditionEnded) return;
+        if (!_guardingFromCity || _expeditionClock.regrouping() || _expeditionEnded ||
+            _gameState != GameState::update) return;
         if (input.command == Command::Rescue)
         {
             if (!canRescueExpedition()) return;
@@ -436,18 +496,33 @@ void MainScene::handleOathInput(OathView::Input input)
                    _wallHP, _oath.result.stats.machine.shots, _archer.reloadRemaining());
             takeCommand();
         }
+        else _audio.play(sound::gate);
         _oathView.close();
         hideCampaignMenu();
         setCombatControlsVisible(true);
         return;
-    case Command::Monitor:
-        if (!p.trip.startMs || _skillAim.active()) return;
-        stopContinuousFire();
-        enterOathMonitor();
+    case Command::ReturnCity:
+        if (!canReturnToCity() || _skillAim.active() || _oathView.opened()) return;
+        _audio.play(sound::gate);
+        showGuardCity(true);
+        AXLOGI("[OathTower] online city stage={} wave={} dispatched={} runCoins={}",
+               _levelIndex + 1, _waveDirector.index() + 1, p.trip.active(), data.economy().runCoins());
         return;
+    case Command::RecallCargo:
+    {
+        if (!_oathView.monitoring() || _oathView.modal() || _expeditionEnded) return;
+        const int delivered = data.recallCargo();
+        if (delivered < 0) return;
+        _audio.play(delivered > 0 ? sound::reward : sound::touch);
+        refreshEconomyHUD();
+        showOathMonitor();
+        _oathView.cargoDelivered(delivered);
+        return;
+    }
     case Command::Stop:
     {
         const int delivered = data.recall(oath::Stop::Manual);
+        _audio.play(delivered > 0 ? sound::reward : sound::close);
         message = StringUtils::format("已召回车队  ·  入库 +%d 金币", delivered);
         success = true;
         showCampaignMenu();
@@ -459,13 +534,14 @@ void MainScene::handleOathInput(OathView::Input input)
         {
             stopContinuousFire();
             _oath.engage(_archer.heading());
+            _audio.battle(sound::mount);
             _oathBow.setControl(_oath.automatic);
         }
         return;
     case Command::Invoke:
         invokeMiracle();
         return;
-    default: break;
+    default: _audio.play(sound::touch); break;
     }
     _oathView.show(p, data.economy(), data.nextStage(), message, false, success);
 }

@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/ModeHomePanel.h"
 
 #include "UI/KingdomPanel.h"
@@ -80,6 +81,7 @@ bool ModeHomePanel::initWithKind(ModeHomeKind kind)
     _startButtonBg = PanelArt::create();
     KingdomPanel::button(_startButtonBg, Rect(Vec2::ZERO, _startButton->getContentSize()));
     _startButton->addClickEventListener([this](Object*) {
+        sound::interfaceCue(sound::touch);
         if (_startCallback) _startCallback();
     });
     addChild(_startButtonBg, 2);
@@ -95,6 +97,7 @@ bool ModeHomePanel::initWithKind(ModeHomeKind kind)
     KingdomPanel::button(_workshopButtonBg, Rect(Vec2::ZERO, _workshopButton->getContentSize()),
                          KingdomPanel::Button::Secondary);
     _workshopButton->addClickEventListener([this](Object*) {
+        sound::interfaceCue(sound::touch);
         if (_workshopCallback) _workshopCallback();
     });
     _workshopButton->setVisible(false);
@@ -166,7 +169,10 @@ bool ModeHomePanel::handleCityTouch(const Vec2& point)
 {
     if (!_city || !isVisible()) return false;
     if (_queuedDeparture) return true;
-    switch (_city->touch(point))
+    const auto action = _city->touch(point);
+    if (action != KingdomCity::Action::None)
+        sound::interfaceCue(action == KingdomCity::Action::EnterBattle ? sound::gate : sound::touch);
+    switch (action)
     {
     case KingdomCity::Action::EnterBattle: departAfterBell(_startCallback); break;
     case KingdomCity::Action::Tower: if (_oathCallback) _oathCallback(); break;

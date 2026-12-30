@@ -16,7 +16,7 @@ public:
     void hide();
     bool isVisible() const { return _visible; }
     void setButtonVisible(bool visible);
-    void setHomeName(const char* name);  // “返回××”按钮的去处，由当前玩法档案决定
+    void setHomeName(const char* name, bool endBattle);  // “返回××”按钮的去处，由当前玩法档案决定
     ax::Rect pauseRect() const { return _buttonRect; }
     ax::Rect resumeRect() const { return _continueRect; }
     bool buttonContains(const ax::Vec2& point) const { return _buttonRect.containsPoint(point); }

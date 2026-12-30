@@ -8,10 +8,16 @@
 
 | 命令 | 用途 |
 |---|---|
-| `npm run check` | 在内存中重绘并与现有 PNG、图层索引、王城布局和三份射击音频逐字节比较，不写入游戏目录 |
-| `npm run build` | 生成 `code/axmol/CastleGuard/Content/kingdom` 下的 17 个图页、`layers.json`、`district.json` 和 `Content/audio` 下的三份射击音频 |
+| `npm run check` | 在内存中重绘并与现有 PNG、图层索引、王城布局和 57 份合成音效逐字节比较，不写入游戏目录 |
+| `npm run build` | 生成 `code/axmol/CastleGuard/Content/kingdom` 下的 19 个图页、`layers.json`、`district.json` 和 `Content/audio` 下的 57 份合成音效 |
 
-`court-art.cjs` 复用王城画笔，绘制书阁、关卡匾、金色光球、指引与弹窗。图页 `court.png` 与 `light.png` 将大小悬殊的图层穿插排列。`guide-hand.cjs` 绘制教学手套，指尖与游戏点击点重合。`welcome-art.cjs` 绘制居民、护卫、工具、圣弓翼徽和题记饰边。门前与街上的人复用部件。提篮、灯笼的锚点在握柄，灯芯位于提柄下方 10 个设计单位，随手腕带动街区灯光。`city-light.cjs` 在黎明和黄昏调用 `city-sunlight.cjs`。斜照随时段换向，三座建筑按原画轮廓和瓦面、石柱的位置计算迎光面、檐下阴影和边缘反光，烘焙进原有晨昏图。夜间先按建筑原画减薄遮光，再按 `courts` 中的屋徽、屋脊、檐角与花坛位置布光。屋面保留蓝色，立柱受暖光，草地上的反光向外减弱。摊棚和住宅门灯取自街区门轴。钟楼和书阁的值夜侧窗常亮，住宅窗格亮起留给祈愿。河岸灯在水面映出短光纹。出图分别检查晨昏屋面的光照方向、夜间远离灯芯的瓦面和墙面遮光量，以及门灯、檐灯与花坛灯。三幅天色图和归来原稿同在 `welcome.png` 中。17 个图页共 441 层。
+`court-art.cjs` 复用王城画笔，绘制书阁、关卡匾、金色光球、指引与弹窗。图页 `court.png` 与 `light.png` 将大小悬殊的图层穿插排列。`guide-hand.cjs` 绘制教学手套，指尖与游戏点击点重合。`welcome-art.cjs` 绘制居民、护卫、工具、圣弓翼徽和题记饰边。门前与街上的人复用部件。提篮、灯笼的锚点在握柄，灯芯位于提柄下方 10 个设计单位，随手腕带动街区灯光。`city-light.cjs` 在黎明和黄昏调用 `city-sunlight.cjs`。斜照随时段换向，三座建筑按原画轮廓和瓦面、石柱的位置计算迎光面、檐下阴影和边缘反光，烘焙进原有晨昏图。夜间先按建筑原画减薄遮光，再按 `courts` 中的屋徽、屋脊、檐角与花坛位置布光。屋面保留蓝色，立柱受暖光，草地上的反光向外减弱。摊棚和住宅门灯取自街区门轴。钟楼和书阁的值夜侧窗常亮，住宅窗格亮起留给祈愿。河岸灯在水面映出短光纹。出图分别检查晨昏屋面的光照方向、夜间远离灯芯的瓦面和墙面遮光量，以及门灯、檐灯与花坛灯。三幅天色图和归来原稿同在 `welcome.png` 中。19 个图页共 480 层。
+
+## 法术与神迹
+
+`spell-art.cjs` 绘制 26 层法术原稿，火球与彗尾、陨石与裂纹、冰棱与碎晶、分叉雷光与地面电弧分开出图。终阶三招增加天幕、单翼、星冠、裁决印、光束、火柱和电链。单翼绕根部展开，电链从左端连到右端，按两处真实特效落点定长。`miracle-art.cjs` 绘制 13 层神迹原稿，钟盘、齿轮、指针、护板、印记、光箭和引路灯可独立组合。两页分别输出到 `spells.png` 和 `miracles.png`，锚点和比例由 `layers.json` 提供。
+
+在本目录运行 `node export.cjs` 后用 `node export.cjs --check` 复核。游戏侧由 `UI/SpellMotion` 和 `UI/MiracleMotion` 跟随战斗时间更新。改落点、尺寸或锚点时对照[法术与神迹动画](../../docs/29-法术与神迹动画.md)复拍。
 
 ## 只改圣弓
 
@@ -21,7 +27,9 @@
 
 - `gate-foot.cjs` 绘制城内墙脚、门槛、车道、灌木和投影。原点在城墙内沿，向上压住立面，向下接王城道路。活动闸门和车队画在其上。
 - `shot-art.cjs` 复用圣弓原画，拆分三对光羽、三帧空弦回振，绘制弦光、离弦光弧、箭尾和命中碎光。整翼 `wings` 原稿与九张拉弦帧均保留。城内墙脚与射击演出合用新增的 `light.png`。
-- `divine-shot.cjs` 用单次拨弦和逐次衰减的弦振动生成 `divine-shot.wav` 与 `divine-salvo.wav`。单发 165 毫秒，连射 95 毫秒。两份共用起音，均为 32000 Hz 单声道 16 位 PCM。在本目录运行 `node --test test-divine-shot.cjs` 检查游戏资源、格式、起音和尾音衰减。保留 `shot-sound.cjs` 及其生成的早期弦响 `bow-release.wav`，供单独调用。
+- `divine-shot.cjs` 生成神明单发与连射各三种、机架快慢两种。离弦采用 32000 Hz 单声道 16 位 PCM。单发 240 毫秒，快射 95 毫秒。松弦用 3 毫秒渐起，气爆和低频冲击很轻，三层风声由亮转沉，不加泛音。`shot-sound.cjs` 保留早期试音源码。现用的 `bow-release.wav` 由机架版本生成。
+- `sound-design.cjs` 提供冲击、扫频噪声、碎片和反射。`node game-sounds.cjs` 单独生成弓声和其余音效。传令钟沿用现有 `oath-bell.wav`。执行 `node --test test-divine-shot.cjs` 核对资源字节、弓声起落、播放清单和循环缓存大小。
+- `python3 score.py` 单独生成四首原创循环，需要 NumPy 和提供 libvorbis 编码的 FFmpeg。默认从 PATH 读取 ffmpeg，可用环境变量 `FFMPEG` 指向可执行文件。固定种子合成各声部，音符和混响在小节末绕回，单声道 16000 Hz，解码后每首控制在 1 MiB 内。FFmpeg 或 NumPy 版本不同可能影响输出字节。正常构建直接读已导出的 Ogg，无需安装合成工具。
 - `city-architecture.cjs` 画屋顶、进深、背光面和窗灯，`city-grove.cjs` 画树干、树冠与灌木。`district-art.cjs` 沿用中轴、河渠与广场，生成 `town-ground`、`district`、`town-vigil` 和布局。老版 `town`、`night` 与独立建筑仍可创建。
 - `scenery-art.cjs` 与街区共用 `district.png`。河道底色、岸石和石桥保留在 `town-ground`。睡莲由原稿同一组随机数确定落点，桥下遮住的部分不导出，`district.json` 的 `floating` 逐项记录图层名、横坐标与纵坐标。灯光图只留光源和水面上的暖色，游戏负责生成断续的倒影。树木沿用脚底锚点，旗布单独从旗杆顶端挂下。
 - `artwork.cjs` 保留完整的 `field` 菜单背景。实战在两侧各 120 单位的林缘铺回枝叶下的地面，叠放十处原画树梢。树梢用同一画笔种子取轮廓，再按原坐标采样有雾色和斜照的林道。四面路旗只替换旗布所在的小块底色，城中和城外共用旗布。

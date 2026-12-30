@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/KingdomCity.h"
 
 #include "Scene/KingdomLayout.h"
@@ -61,8 +62,13 @@ void KingdomCity::open(int stage, int tier, bool autoBow)
     queue(CityStory::None);
     _elapsed = 0;
     if (_book) _book->setVisible(false);
-    KingdomArt::fit(_stage, "第 " + std::to_string(stage) + " 关", 142);
+    setStage(stage);
     advance(0);
+}
+
+void KingdomCity::setStage(int stage)
+{
+    KingdomArt::fit(_stage, "第 " + std::to_string(stage) + " 关", 142);
 }
 
 void KingdomCity::requestBow(int tier, bool autoBow)
@@ -101,6 +107,7 @@ KingdomCity::Action KingdomCity::touch(Vec2 point)
             _book = MonsterBook::create();
             addChild(_book, 20);
         }
+        sound::interfaceCue(sound::page);
         _book->open(_guardHits);
     }
     else if (p.y >= -kingdom_layout::depth) return Action::EnterBattle;

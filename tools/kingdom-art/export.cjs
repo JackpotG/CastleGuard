@@ -88,7 +88,7 @@ function compactPage(name, plates) {
 
 function pack(group, plates) {
   const queue=plates.map(trim).sort((a,b)=>b.h-a.h || b.w-a.w);
-  if((group==="court" || group==="light" || group==="district") && compactPage(group,queue))return;
+  if(["court","light","district","spells","miracles"].includes(group) && compactPage(group,queue))return;
   for(let page=0;queue.length;page++){
     const name=group+(page || "");
     const rows=[];
@@ -133,6 +133,10 @@ async function main(){
     require("./check-streets.cjs")(streets,layout.pieces);
     district=layout;
   });
+  if (!bowOnly) {
+    groups.set("spells", require("./spell-art.cjs")());
+    groups.set("miracles", require("./miracle-art.cjs")());
+  }
   groups.set("oath-bow", require("./bow-art.cjs")());
   for(const [group,plates] of groups)pack(group,plates);
   // 撤下场景入口只改变界面。保护资源库中的已有帧，尤其是仍可供其他界面复用的图标。
@@ -157,10 +161,7 @@ async function main(){
   emit("district.json",Buffer.from('{\n  "pieces":\n'+rowList(district.pieces)+',\n  "windows":\n'+rowList(district.windows)+',\n  "doors":\n'+rowList(district.doors)+',\n  "floating":\n'+rowList(district.floating)+'\n}\n'));
   const audio=path.join(content,"audio");
   if(!verify)fs.mkdirSync(audio,{recursive:true});
-  emit("bow-release.wav",require("./shot-sound.cjs")(),audio);
-  const divineShot=require("./divine-shot.cjs");
-  emit("divine-shot.wav",divineShot(),audio);
-  emit("divine-salvo.wav",divineShot(true),audio);
+  require("./game-sounds.cjs")((name,bytes)=>emit(name,bytes,audio));
   console.log(Object.keys(manifest).length, "layers", verify?"verified":"exported");
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

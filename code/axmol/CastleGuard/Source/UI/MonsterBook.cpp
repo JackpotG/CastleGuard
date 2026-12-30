@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/MonsterBook.h"
 #include "UI/Epigraph.h"
 
@@ -209,6 +210,7 @@ void MonsterBook::tryGuard(DamageKind damage)
     else
     {
         const auto hit = _guard.intercept(damage, false);
+        sound::interfaceCue(sound::guard(hit.broken, hit.kind == MonsterGuard::Kind::Wood));
         _impact.play(hit, hit.kind == MonsterGuard::Kind::Wood ? Vec2(401, -286) : Vec2(360, -285), 2.1f);
         if (hit.kind == MonsterGuard::Kind::Wood)
             _observation = hit.broken ? "木盾碎裂。下一箭就能伤到本体。" : "木盾裂开了。继续射击！";
@@ -275,9 +277,16 @@ GuideSpot MonsterBook::spot(GuideTarget target)
 
 CityStory MonsterBook::touch(const Vec2& p)
 {
-    if (inside(p, {634,-66}, 90, 96)) setVisible(false);
+    if (inside(p, {634,-66}, 90, 96))
+    {
+        sound::interfaceCue(sound::close);
+        setVisible(false);
+    }
     else if (inside(p, {360,TAB_Y}, 640, 73))
+    {
+        sound::interfaceCue(sound::page);
         showSection(std::clamp(static_cast<int>((p.x - 42.f) / 212), 0, 2));
+    }
     else if (_section == STORIES)
     {
         for (size_t i = 0; i < CITY_STORIES.size(); ++i)
@@ -292,6 +301,7 @@ CityStory MonsterBook::touch(const Vec2& p)
         if (p.x < 175 && _page) --_page;
         else if (p.x > 545 && _page + 1 < _catalog->pageCount(_section == 1)) ++_page;
         else return CityStory::None;
+        sound::interfaceCue(sound::page);
         _cell = 0;
         showSection(_section);
     }
@@ -300,6 +310,7 @@ CityStory MonsterBook::touch(const Vec2& p)
         for (size_t i = 0; i < MonsterCatalog::pageSize; ++i)
             if (inside(p, slotCenter(i) - Vec2(0, 7), 152, 134) && entryAt(i))
             {
+                sound::interfaceCue(sound::touch);
                 _cell = i;
                 showSection(_section);
                 break;

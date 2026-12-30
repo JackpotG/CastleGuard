@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Battle/CastleDefenseModel.h"
+#include "UI/EffectLayers.h"
 #include "axmol.h"
 
 #include <functional>
@@ -22,7 +23,7 @@ public:
     void previewLava(float width);
     // 回到游戏本来的状态：熔岩跟随城防成长，魔法塔按成长数量重新放回塔台（盖掉塔台上手摆的设施）。
     void showGameFacilities();
-    void drawProjectiles(const std::vector<MagicBolt>& bolts);
+    void drawProjectiles(const CastleDefenseModel& model);
     void clearProjectiles();
     SpellPoint towerMuzzle(int index) const;
     // 熔岩带在战场坐标里的矩形（没有熔岩时是空矩形）。战场背景据此为熔岩河留出河道、画河岸。
@@ -31,6 +32,7 @@ public:
     void setBandListener(std::function<void(const ax::Rect&)> listener) { _bandListener = std::move(listener); }
 
 private:
+    void drawTowerFlashes(const CastleDefenseModel& model);
     void placeDressing();
     void placeTowers();
     void placeLava();
@@ -38,6 +40,7 @@ private:
     WallFacilityView* _facilities = nullptr;
     LavaView* _lava = nullptr;  // 岩浆带：动画由它自己驱动，这里只管摆在哪、多宽
     // 魔法弹：图集精灵池，每帧只更新位置和朝向，用不到的隐藏。
+    EffectLayers _flashes;
     ax::Node* _bolts = nullptr;
     std::vector<IconView*> _boltPool;
     ax::Rect _field;

@@ -1,3 +1,4 @@
+#include "Audio/SoundCue.h"
 #include "UI/DevelopmentMenuPanel.h"
 
 #include "UI/KingdomPanel.h"
@@ -71,6 +72,7 @@ bool DevelopmentMenuPanel::init()
         view.title->setTextColor(KingdomPanel::ivory);
         view.button->setTitleColor(Color3B(KingdomPanel::ivory));
         view.button->addClickEventListener([this, i](Object*) {
+            sound::interfaceCue(sound::touch);
             if (!_choiceCallback) return;
             const DevelopmentMenuEntry entries[3] = {
                 DevelopmentMenuEntry::Core,

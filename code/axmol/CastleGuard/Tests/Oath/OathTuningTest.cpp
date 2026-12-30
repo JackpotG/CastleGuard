@@ -142,7 +142,7 @@ TEST_CASE("Oath workbench changes real drive, sacrifice, miracles, faith and off
     CHECK(t.markedDamage(std::numeric_limits<int>::max()) == std::numeric_limits<int>::max());
     Miracles miracle;
     p.faith.tree[0] = 7;
-    CHECK(miracle.invoke(p.faith,0,50,100,false,t) == Miracles::Effect::Slow);
+    CHECK(miracle.invoke(p.faith,0,50,100,t) == Miracles::Effect::Slow);
     CHECK(miracle.timeScale() == doctest::Approx(.17));
     CHECK(p.faith.reward(p.rules.world,true,false,false,true,t) == 12);
     EconomyModel bank(400);

@@ -14,7 +14,7 @@ void MainScene::layoutResearchBattle(const Vec2& origin, const Size& size)
 
 void MainScene::refreshCampaignFacilities()
 {
-    if (!isCampaignCityMenuOpen()) return;
+    if (!isCampaignCityMenuOpen() || _guardingFromCity) return;
     const auto& data = GameData::getInstance();
     const auto stats = data.usesResearchTree() ? data.castleDefenseStats() : CastleDefenseStats{};
     _castleDefenseView.setFacilities(stats.towers, stats.lavaWidth, data.tower().machine.tier > 0);
@@ -25,6 +25,7 @@ void MainScene::configureResearchBattle()
     const auto& data = GameData::getInstance();
     _researchBattle = _mode->usesResearchTree && data.usesResearchTree();
     _researchCasts.clear();
+    _spellView.clear();
     std::vector<std::string> icons;
     if (_researchBattle)
     {
@@ -73,44 +74,53 @@ std::string MainScene::equippedSpellName(int slot) const
 void MainScene::resolveResearchBurst(const SpellBurst& burst)
 {
     const auto element = researchSpellElement(burst.id);
-    const Vec2 point(burst.position.x, burst.position.y);
+    const bool visible = _battleRoot->isVisible() && !_oathView.monitoring();
+    if (visible) _spellView.impact(burst);
+    _audio.battle(sound::burst(burst.id, burst.pulse));
     const int damage = burst.directDamage();
     for (auto& monster : _monsterPool)
     {
         if (!monster.active || monster.state == MonsterState::Dead) continue;
         const Vec2 center = monster.node->getPosition() + Vec2(0, monster.bodyR);
         if (!burst.covers({center.x, center.y})) continue;
-        if (!damageMonster(monster, damage, DamageKind::Magic, burst.source, researchSpellKey(burst.id)) ||
-            monster.state == MonsterState::Dead) continue;
+        if (!damageMonster(monster, damage, DamageKind::Magic, burst.source, researchSpellKey(burst.id))) continue;
+        if (visible) _spellView.contact(element, center, monster.bodyR);
+        if (monster.state == MonsterState::Dead) continue;
         if (element == SpellElement::Ice) monster.researchStatus.freeze(burst.stats.duration);
         else if (element == SpellElement::Lightning) monster.researchStatus.lightning(burst.stats.duration);
         else monster.researchStatus.burn(burst.stats.secondaryDamage, burst.stats.duration);
     }
-    const float visualRadius = std::min(burst.stats.radius, _director->getVisibleSize().width * .7f);
-    _effects.spawn(element == SpellElement::Fire ? 0 : element == SpellElement::Ice ? 1 : 3,
-        point, visualRadius, element == SpellElement::Ice ? .8f : .4f);
 }
 
 void MainScene::updateResearchBattle(float delta)
 {
     for (const auto& burst : _researchCasts.advance(delta)) resolveResearchBurst(burst);
+    const bool visible = _battleRoot->isVisible() && !_oathView.monitoring() && _gameState == GameState::update;
     std::vector<DefenseTarget> targets;
     for (const auto& monster : _monsterPool)
     {
         if (!monster.active || monster.state == MonsterState::Dead) continue;
         const Vec2 p = monster.node->getPosition() + Vec2(0, monster.bodyR);
+        if (visible) _spellView.status(monster.researchStatus, p, monster.bodyR, monster.breathPhase);
         targets.push_back({monster.instanceId, {p.x, p.y},
             (monster.targetPos - monster.node->getPosition()).length(),
             monster.type != MonsterType::Flyer && !isBossMonster(monster.type)});
     }
+    // 火球出墙与塔弹共享世界层，镜头移回王城时保留飞行段。
+    if (wallCombatVisible() && _gameState == GameState::update)
+        _spellView.advance(delta, _researchCasts, _archer.position());
+    else _spellView.clear();
     if (_oath.coordinates(GameData::getInstance().tower()))
         for (auto& target : targets)
             if (auto* m = livingMonster(target.id))
                 target.priority = m->guard.needsMagic() ? 2 : (target.id == _oath.commanded ? 0 : 1);
     for (const auto& hit : _castleDefense.advance(delta, targets, _oath.rite.busyTower() ? 1 : 0))
     {
-        if (auto* monster = livingMonster(hit.id))
-            damageMonster(*monster, hit.damage, hit.kind, CombatSource::Tower);
+        auto* monster = livingMonster(hit.id);
+        if (monster && damageMonster(*monster, hit.damage, hit.kind, CombatSource::Tower))
+            _audio.battle(hit.kind == DamageKind::Lava ? sound::embers : sound::spark);
     }
-    _castleDefenseView.drawProjectiles(_castleDefense.bolts());
+    if (delta > 0 && (_castleDefense.towerShotAge(0) == 0.f || _castleDefense.towerShotAge(1) == 0.f))
+        _audio.battle(sound::tower);
+    _castleDefenseView.drawProjectiles(_castleDefense);
 }

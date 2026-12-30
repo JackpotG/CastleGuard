@@ -1,6 +1,7 @@
 #include "UI/CastleDefenseView.h"
 
 #include "Scene/MoatArt.h"
+#include "Scene/KingdomLayout.h"
 #include "Scene/WallFacilityArt.h"
 #include "UI/WallFacilityView.h"
 #include "UI/HudFrames.h"
@@ -41,6 +42,7 @@ void CastleDefenseView::init(Node* battleRoot, Node* projectiles, WallFacilityVi
     battleRoot->addChild(_lava, 1);
     _bolts = Node::create();
     projectiles->addChild(_bolts, 1);
+    _flashes.init(projectiles, 2);
     placeDressing();
 }
 
@@ -137,12 +139,34 @@ void CastleDefenseView::placeLava()
 
 void CastleDefenseView::clearProjectiles()
 {
+    _flashes.clear();
     for (auto* bolt : _boltPool)
         bolt->setVisible(false);
 }
 
-void CastleDefenseView::drawProjectiles(const std::vector<MagicBolt>& bolts)
+void CastleDefenseView::drawTowerFlashes(const CastleDefenseModel& model)
 {
+    // 王城视角下晶核距屏顶很近。弹离开画面后，发射点仍短暂留光。
+    const float scale = kingdom_layout::wallScale(_field.size);
+    for (int i = 0; i < _towerCount; ++i)
+    {
+        const auto age = model.towerShotAge(i);
+        if (!age || *age >= .23f) continue;
+        const auto muzzle = towerMuzzle(i);
+        const Vec2 center(muzzle.x, muzzle.y);
+        const float life = 1 - *age / .23f;
+        const float halo = scale * (1.2f + .85f * (1 - life));
+        _flashes.draw("oath-glow-ice", center, halo, halo, 0, life * life);
+        _flashes.draw("shot-star", center, scale * (1.15f - .35f * life), scale * life,
+                      .55f * (1 - life), life, 0xc3fcff);
+    }
+    _flashes.finish();
+}
+
+void CastleDefenseView::drawProjectiles(const CastleDefenseModel& model)
+{
+    drawTowerFlashes(model);
+    const auto& bolts = model.bolts();
     while (_boltPool.size() < bolts.size())
     {
         auto* view = IconView::create();
