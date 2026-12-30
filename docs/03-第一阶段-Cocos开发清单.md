@@ -136,6 +136,11 @@
 - Windows 游戏与测试目标构建通过，C++ 180 项通过。变更的四页共 28 帧通过同机逐像素复烘比对。存量游戏页及战场装饰页在 Windows 的跨平台全量比对有像素差异，保留仓库版本。图集及桌面验证范围见 `docs/17`。
 - 2026-12-17 复查游戏运行时绘制。移除图标及血条的程序回退，将带描边的四种数字样式迁入图集。Windows C++ 188 项、45 帧复烘比对及完整／缺失资源启动检查通过，验证范围见 `docs/17`。
 
+### 2026-12-30 项目规则同步到其他 AI 工具
+
+- 指定维护。新增 `tools/sync_rules.py`，由 `AGENTS.md` 生成 Claude Code、Gemini CLI、Cursor 和 Copilot 的规则文件。提交钩子自动更新，GitHub 检查一致性，手工改过的文件不会被覆盖。用法见[项目启动指南](configuration/项目启动指南.md#把-agentsmd-同步到其他-ai-工具)。
+- 验证：`python3 -m unittest discover -s tools -p test_sync_rules.py` 通过 6 项，含真实 Git 提交。四种工具没有逐一打开核对，Windows 未实测。主线任务 `CG-M2-CONTENT-05` 不变。
+
 ### 2026-12-30 素材统一放进 generated/
 
 - 指定维护。全部素材原件移到仓库根目录的 `generated/`。原来的 `docs/references/`、`素材/` 和 `个人素材库/` 整体迁入，游戏现用的图页、图集和声音在 `generated/game/` 逐个登记原件。`Content/` 只留发布副本，游戏读取的文件逐字节不变。规则写入 `AGENTS.md` 的[强制条款](../AGENTS.md#生成素材统一入口generated强制)和两份项目 skill，目录分工见 [generated/README.md](../generated/README.md)。

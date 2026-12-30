@@ -11,6 +11,8 @@
 - 已经确认的 UI 组件必须保留为可独立创建、布局和显示的代码组件；调整主城摆放或合并入口时，只移除场景实例，不删除旧样式。建筑组件入口见 `Source/UI/CityBuildingView`（游戏工程内），复用说明见 `docs/11-代码职责划分.md`。
 - For a comprehensive structural refactor, inventory responsibilities, complete the named boundaries, verify them, and explicitly report anything unfinished.
 
+- 项目规则只改本文件。`CLAUDE.md`、`GEMINI.md`、`.cursor/rules/castleguard.mdc` 和 `.github/copilot-instructions.md` 由 `python3 tools/sync_rules.py` 生成，不要手改。提交时钩子会自动更新它们。
+
 # 生成素材统一入口：generated/（强制）
 
 适用于本仓库所有工具和 AI 生成的图片、图集、声音、动画、视频及其源文件，废稿和落选方案同样适用。

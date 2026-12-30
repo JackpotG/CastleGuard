@@ -6,6 +6,7 @@ python=python
 if command -v python3 >/dev/null 2>&1; then
     python=python3
 fi
+"$python" tools/sync_rules.py --staged
 "$python" tools/asset-library/publish.py --staged
 game=code/axmol/CastleGuard
 if git diff --cached --quiet -- "$game/Source" "$game/Content/config" "$game/Content/atlas" \
