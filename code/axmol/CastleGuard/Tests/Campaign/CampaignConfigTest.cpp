@@ -32,7 +32,7 @@ TEST_SUITE("CampaignConfig")
             CHECK_EQ(level.id, i % 10 < 5 ? originalId : "stretch-" + originalId);
             CHECK_EQ(level.chapterId, i < 50 ? "c1" : "c2");
             CHECK(level.locked);
-            CHECK(level.presence == (stage <= 5 ? Attendance::Tutorial : Attendance::Free));
+            CHECK(level.presence == (stage <= 5 ? Attendance::Tutorial : stage % 25 == 0 ? Attendance::Boss : Attendance::Free));
             if (stage >= 2 && stage <= 5)
                 CHECK_EQ(balance.parametersForLevel(MonsterType::Normal, &level, 1).coinDrop, 2);
             if (stage <= 5)

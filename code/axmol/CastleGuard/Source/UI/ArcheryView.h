@@ -36,15 +36,14 @@ private:
 class TutorialView
 {
 public:
-    enum class Placement { Gate, Field };
     void init(ax::Node* hud, ax::Node* battle);
     void layout(const ax::Rect& viewport);
-    void show(const char* message, Placement placement = Placement::Gate);
+    // 场内战术提示和城门警报各在自己的图层更新，互不清除。
+    void show(const char* field = "", const char* gate = "");
 
 private:
-    Placement _placement = Placement::Gate;
     ax::Node *_back = nullptr, *_guidance = nullptr;
     ax::Label* _lesson = nullptr;
     ax::Label *_lead = nullptr, *_line = nullptr;
-    std::string _shown;
+    std::string _fieldText, _gateText;
 };

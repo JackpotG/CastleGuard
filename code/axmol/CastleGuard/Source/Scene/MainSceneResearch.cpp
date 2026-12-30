@@ -74,13 +74,14 @@ void MainScene::resolveResearchBurst(const SpellBurst& burst)
 {
     const auto element = researchSpellElement(burst.id);
     const Vec2 point(burst.position.x, burst.position.y);
-    const float radius2 = burst.stats.radius * burst.stats.radius;
+    const int damage = burst.directDamage();
     for (auto& monster : _monsterPool)
     {
         if (!monster.active || monster.state == MonsterState::Dead) continue;
         const Vec2 center = monster.node->getPosition() + Vec2(0, monster.bodyR);
-        if ((center - point).lengthSquared() > radius2) continue;
-        if (!damageMonster(monster, static_cast<int>(std::ceil(burst.stats.damage)), DamageKind::Magic) || monster.state == MonsterState::Dead) continue;
+        if (!burst.covers({center.x, center.y})) continue;
+        if (!damageMonster(monster, damage, DamageKind::Magic, burst.source, researchSpellKey(burst.id)) ||
+            monster.state == MonsterState::Dead) continue;
         if (element == SpellElement::Ice) monster.researchStatus.freeze(burst.stats.duration);
         else if (element == SpellElement::Lightning) monster.researchStatus.lightning(burst.stats.duration);
         else monster.researchStatus.burn(burst.stats.secondaryDamage, burst.stats.duration);
@@ -93,7 +94,6 @@ void MainScene::resolveResearchBurst(const SpellBurst& burst)
 void MainScene::updateResearchBattle(float delta)
 {
     for (const auto& burst : _researchCasts.advance(delta)) resolveResearchBurst(burst);
-    if (_oath.needsFirstShot()) return;
     std::vector<DefenseTarget> targets;
     for (const auto& monster : _monsterPool)
     {
@@ -110,7 +110,7 @@ void MainScene::updateResearchBattle(float delta)
     for (const auto& hit : _castleDefense.advance(delta, targets, _oath.rite.busyTower() ? 1 : 0))
     {
         if (auto* monster = livingMonster(hit.id))
-            damageMonster(*monster, hit.damage, hit.kind);
+            damageMonster(*monster, hit.damage, hit.kind, CombatSource::Tower);
     }
     _castleDefenseView.drawProjectiles(_castleDefense.bolts());
 }

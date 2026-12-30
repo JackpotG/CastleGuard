@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Battle/CombatDamage.h"
 #include "rapidjson/document.h"
 
 #include <array>
@@ -54,17 +55,27 @@ private:
 };
 
 struct SpellPoint { float x = 0, y = 0; };
-struct SpellBurst { ResearchSpellId id; SpellLevel stats; SpellPoint position; };
+struct SpellBurst
+{
+    ResearchSpellId id;
+    SpellLevel stats;
+    SpellPoint position;
+    CombatSource source = CombatSource::Player;
+
+    bool covers(SpellPoint center) const;
+    int directDamage() const;
+};
 
 // Owns delayed fire impacts and repeated storm pulses. Presentation cannot deal damage.
 class ResearchSpellCasts
 {
 public:
     void clear() { _casts.clear(); }
-    bool schedule(ResearchSpellId id, const SpellLevel& stats, SpellPoint position);
+    bool schedule(ResearchSpellId id, const SpellLevel& stats, SpellPoint position,
+                  CombatSource source = CombatSource::Player);
     std::vector<SpellBurst> advance(float delta);
 private:
-    struct Cast { ResearchSpellId id; SpellLevel stats; SpellPoint position; float remaining; int pulses; };
+    struct Cast { SpellBurst burst; float remaining; int pulses; };
     std::vector<Cast> _casts;
 };
 

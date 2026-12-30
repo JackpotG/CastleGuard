@@ -38,7 +38,7 @@ bool WatchIllustration::initWithTier(int tier)
     _rotor = Node::create();
     assembly->addChild(_rotor, 4);
     _bow.init(_rotor);
-    _bow.update(bow_motion::Pose::sample(0, 0, BowPose{}));
+    _bow.update(_display);
     update(0);
     scheduleUpdate();
     return true;
@@ -49,5 +49,5 @@ void WatchIllustration::update(float dt)
     _time = std::fmod(_time + dt, 24.f);
     const float turn = .115f * std::sin(_time * bow_motion::pi * .5f);
     _rotor->setRotation(AX_RADIANS_TO_DEGREES(turn));
-    _mount.pose(1, _tier, turn, _time * 45);
+    _mount.pose(1, _tier, turn, _time * 45, _display);
 }

@@ -7,6 +7,7 @@
 #include "UI/IconFrames.h"
 #include "Battle/MonsterCatalog.h"
 #include <ctime>
+#include <cinttypes>
 
 using namespace ax;
 using namespace oath;
@@ -16,12 +17,13 @@ const char* oathStopText(Stop reason)
 {
     switch (reason)
     {
-    case Stop::Boss: return "初遇首领 · 等候神明";
+    case Stop::Boss: return "首领来袭 · 等候神明";
     case Stop::Story: return "剧情 · 等候神明";
     case Stop::Tutorial: return "教学 · 等候神明";
     case Stop::Complete: return "已全部通关";
     case Stop::Breach: return "城破停机";
     case Stop::Manual: return "主动召回";
+    case Stop::Takeover: return "接管后收队";
     case Stop::Disabled: return "权限关闭";
     case Stop::Reward: return "待领首通奖励";
     case Stop::Vigil: return "已到离线时限 · 守军回城坚守";
@@ -61,10 +63,10 @@ void OathView::summons(Attendance reason,int stage)
     else KingdomPanel::crest(_frame,{0,154},1.35f);
     label(boss?monsterEntry(MonsterType::Boss).name:"王城在等您",0,12,34,KingdomPanel::gold);
     label(boss?"雾谷沉入黑暗，雾中升起一顶王冠。":"城门前的灯火，正一盏盏亮起。",0,-57,23);
-    label(boss?"守钟人敲响第三声钟，城头的弓手齐齐抬头。":"守军已在城墙上列队，等您执弓。",0,-98,22);
-    label(boss?"「请您带我们射出第一箭。」":"「请您亲临，见证这一刻。」",0,-148,24,KingdomPanel::gold);
-    label(boss?"此战获胜后，守军可自行迎战雾冠领主":"这一关由神明亲自操弓",0,-215,19,KingdomPanel::pale);
-    button("稍后再战",-134,-302,230,{Command::Close});
+    label(boss?"守钟人敲响第三声钟，城头的弓手齐齐抬头。":"守军已在城墙上列队，等您到来。",0,-98,22);
+    label(boss?"「请您与我们一起守到天明。」":"「请您亲临，见证这一刻。」",0,-148,24,KingdomPanel::gold);
+    label("请亲临战场守到胜利，可全程由自动机执弓",0,-215,19,KingdomPanel::pale);
+    button("稍后再战",-134,-302,230,{Command::Decline});
     button("降临守城",126,-302,255,{Command::Answer},oath_art::FAITH);
 }
 
@@ -84,8 +86,10 @@ void OathView::receipt(const OfflineJournal& journal,int index,bool arriving,con
     KingdomPanel::divider(_frame,{0,287},515);
     KingdomArt::place(_pageRoot,"aura",-144,193,1)->setScale(.59f);
     KingdomArt::place(_pageRoot,"cart",-144,180,2)->setScale(.78f);
-    label(StringUtils::format("入库金币    %+d",r.delivered-r.raided),88,218,27,KingdomPanel::gold);
-    label(StringUtils::format("守住 %d 场   ·   在途 %d 金币",r.wins,r.transit),88,165,20,KingdomPanel::pale);
+    label(StringUtils::format("入库净额    %+" PRId64,r.netCoins()),88,218,27,
+          r.netCoins()<0?V::WARNING:KingdomPanel::gold);
+    label(StringUtils::format("守住 %d 场   ·   %s %" PRId64 " 金币",r.wins,arriving?"在途":"当时在途",r.transit),
+          88,165,20,KingdomPanel::pale);
     KingdomPanel::inset(_frame,{-270,-84,540,190});
     const auto stat=[&](int col,const std::string& frame,const char* title,int amount) {
         const float x=(col-1)*170.f;
@@ -99,11 +103,11 @@ void OathView::receipt(const OfflineJournal& journal,int index,bool arriving,con
     stat(0,V::currencyFrame(Currency::Crystals,10),"水晶",r.crystals);
     stat(1,oath_art::FAITH,"信仰",r.faith);
     stat(2,IconFrames::RESULT_TARGET,"经验",r.experience);
-    label(StringUtils::format("运回 %d    搜集损耗 %d    途损 %d    洗劫 %d",r.delivered,r.costs,r.lost,r.raided),
+    label(StringUtils::format("运回 %" PRId64 "    搜集损耗 %" PRId64 "    途损 %" PRId64 "    洗劫 %d",r.delivered,r.costs,r.lost,r.raided),
           0,-128,19,KingdomPanel::pale);
     const bool rescue = watch && watch->crisis;
     std::string status = StringUtils::format("第 %d 关   ·   %s",r.stage,
-        r.stop==Stop::None?"派遣继续":oathStopText(r.stop));
+        r.stop==Stop::None?(arriving?"派遣继续":"当时仍在派遣"):oathStopText(r.stop));
     if (watch)
     {
         if (watch->regroup)

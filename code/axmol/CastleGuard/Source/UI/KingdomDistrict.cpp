@@ -23,12 +23,30 @@ bool KingdomDistrict::init()
         _windows.emplace_back(point[0].GetFloat(), -point[1].GetFloat());
     }
 
+    if (!layout.HasMember("doors") || !layout["doors"].IsArray()) return false;
+    for (const auto& entry : layout["doors"].GetArray())
+    {
+        if (!entry.IsArray() || entry.Size() != 3 || !entry[0].IsNumber() ||
+            !entry[1].IsNumber() || !entry[2].IsString()) return false;
+        const std::string_view kind = entry[2].GetString();
+        const auto place = kind == "workshop-court" ? Place::Workshop :
+                           kind == "clocktower-court" ? Place::Tower :
+                           kind == "archive-court" ? Place::Archive :
+                           kind == "stall" ? Place::Stall : Place::Home;
+        _doors.push_back({{entry[0].GetFloat(), -entry[1].GetFloat()}, place});
+    }
+
     KingdomArt::place(this, "town-ground", 0, -kingdom_layout::depth);
     auto* props = Node::create();
     auto* streetSigns = Node::create();
     addChild(props, 1);
+    // 地面光照在建筑之上、名牌之下。窗灯与泉光只属于祈愿。
+    // 各时段光图以城内原点为锚，图集已记录裁掉的城墙高度。
+    _moon = KingdomArt::place(this, "home-moonlight", 0, 0, 2);
+    _horizon = KingdomArt::place(this, "home-horizon", 0, 0, 2);
     _night = KingdomArt::place(this, "town-vigil", 0, -kingdom_layout::depth, 2);
-    setNight(0);
+    _night->setOpacity(0);
+    setPeriod(CityTime::Day);
     addChild(streetSigns, 3);
     using Kind = CityBuildingView::Kind;
     // 每行使用和夜景遮挡图相同的 [帧名, 落脚横坐标, 落脚纵坐标, 比例]。
@@ -58,4 +76,38 @@ bool KingdomDistrict::init()
         }
     }
     return _workshop && _tower && _archive;
+}
+
+void KingdomDistrict::setPeriod(CityTime period)
+{
+    const bool dawn = period == CityTime::Dawn;
+    _moon->setVisible(period == CityTime::Night);
+    if (dawn || period == CityTime::Dusk)
+        KingdomArt::frame(_horizon, dawn ? "home-dawn" : "home-horizon");
+    _horizon->setVisible(dawn || period == CityTime::Dusk);
+    _horizon->setColor(dawn ? Color3B(242,212,255) : Color3B::WHITE);
+    _sunlight = dawn ? 167 : 216;
+    setNight(night());
+    switch (period)
+    {
+    case CityTime::Day:   _stone = Color3B::WHITE; break;
+    case CityTime::Dawn:  _stone = Color3B(255,218,213); break;
+    case CityTime::Dusk:  _stone = Color3B(255,194,144); break;
+    case CityTime::Night: _stone = Color3B(125,151,203); break;
+    }
+}
+
+void KingdomDistrict::setNight(uint8_t value)
+{
+    _night->setOpacity(value);
+    _moon->setOpacity(255 - value);
+    _horizon->setOpacity(_sunlight * (255 - value) / 255);
+}
+
+Color3B KingdomDistrict::wallTint() const
+{
+    const auto mix = [v = night()](int base, int prayer) {
+        return uint8_t(base + (prayer - base) * v / 255);
+    };
+    return {mix(_stone.r,139), mix(_stone.g,153), mix(_stone.b,191)};
 }

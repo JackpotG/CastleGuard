@@ -292,6 +292,7 @@ bool PlayerArcher::fire(const ArrowVolley& plan, const PlayerCombatStats& stats,
         arrow.node->setPosition(path.origin);
         const bool critical = static_cast<float>(rand()) / static_cast<float>(RAND_MAX) < stats.criticalChance;
         arrow.active = true;
+        arrow.source = divine ? CombatSource::Player : CombatSource::Machine;
         arrow.relicShot = _sacred;
         arrow.loaded = false;
         decorate(arrow);
@@ -336,7 +337,8 @@ void PlayerArcher::updateProjectiles(float delta, const Rect& bounds,
                              pos.x > bounds.getMaxX() + OUT_OF_BOUNDS_MARGIN ||
                              pos.y < bounds.getMinY() - OUT_OF_BOUNDS_MARGIN ||
                              pos.y > bounds.getMaxY() + OUT_OF_BOUNDS_MARGIN;
-        if (hitTest({previous, pos, arrow.damage, arrow.knockbackDistance, arrow.poisonSlow, arrow.poisonDuration}) || outside)
+        if (hitTest({previous, pos, arrow.damage, arrow.knockbackDistance, arrow.poisonSlow,
+                     arrow.poisonDuration, arrow.source}) || outside)
         {
             arrow.active = false;
             arrow.visual.hide();

@@ -9,7 +9,9 @@
 #include "UI/OathArt.h"
 #include "UI/GrowthLore.h"
 #include "UI/WatchIllustration.h"
+#include "UI/WatchReview.h"
 #include "Progression/GameData.h"
+#include <cinttypes>
 
 using namespace ax;
 using namespace oath;
@@ -18,13 +20,11 @@ using A=oath::Action;
 using C=OathView::Command;
 namespace
 {
-constexpr const char* TIERS[] = {"未装配", "木制", "青铜", "精钢", "精密", "魔导", "圣铸"};
 constexpr const char* PARTS[] = {"旋转齿盘","动力机构","制动器","拉弦绞盘","观测镜","追踪机构",
                                  "测距仪","机械计算器","稳定机构","指挥中枢","魔导核心"};
 constexpr const char* PURPOSE[] = {"提高转速，驱动绞盘","加快起转","缩短反向制动时间","缩短自动装填间隔",
     "提高测速频率，辅助预瞄","延长目标锁定","延长预瞄距离","提高提前量精度","转向时更快稳定放箭",
     "魔法塔分配目标，优先破盾","缩短凡人施法准备时间"};
-constexpr const char* PRIORITIES[] = {"临墙","高速","远程","治疗","残血","爆破","避盾","密集"};
 constexpr const char* WORLDS[] = {"共生","独立","分支"};
 constexpr const char* PATHS[] = {"均衡","机械","神恩"};
 constexpr const char* BRANCH[] = {"降临","庇护","神罚","归途"};
@@ -55,7 +55,7 @@ std::string nodeName(const TowerTree& tree,int i)
 }
 std::string tierName(int tier)
 {
-    return std::string(TIERS[tier])+(tier?"自动机":"");
+    return std::string(watch_review::material(tier))+(tier?"自动机":"");
 }
 DetailContent promotion(const Machine& m)
 {
@@ -74,8 +74,8 @@ DetailContent promotion(const Machine& m)
         else if (!m.levels[oath::Command] && upgraded.levels[oath::Command]) detail.description="与魔法塔协同分配目标";
         else if (!m.levels[Core] && upgraded.levels[Core]) detail.description="装配魔导核心";
         else detail.description="强化全套机件";
-        detail.next=StringUtils::format("%s · 上限 %d 级\n机件至少 %d 级",TIERS[upgraded.tier],upgraded.cap(),upgraded.floorLevel());
-        detail.current=m.tier?StringUtils::format("%s · 上限 %d 级",TIERS[m.tier],m.cap()):"神明亲征";
+        detail.next=StringUtils::format("%s · 上限 %d 级\n机件至少 %d 级",watch_review::material(upgraded.tier),upgraded.cap(),upgraded.floorLevel());
+        detail.current=m.tier?StringUtils::format("%s · 上限 %d 级",watch_review::material(m.tier),m.cap()):"神明亲征";
     }
     return detail;
 }
@@ -157,7 +157,7 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
             const float x=(i-1)*182.f;
             card({x,-30},names[i],tower_icons::frame(p.rules.tree,parts[i]),{C::Page,A::Auto,1},false,
                  i?State::Locked:State::Available,true);
-            label(TIERS[i==2 ? std::max(m.requiredTier(Computer),m.requiredTier(Range)) : m.requiredTier(parts[i])],x,-119,19,V::MUTED);
+            label(watch_review::material(i==2 ? std::max(m.requiredTier(Computer),m.requiredTier(Range)) : m.requiredTier(parts[i])),x,-119,19,V::MUTED);
             if(i) link({x-182,-30},{x,-30},false);
         }
         auto detail=promotion(m);
@@ -170,9 +170,9 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
     label(tierName(m.tier),0,141,25,KingdomPanel::gold);
     KingdomPanel::divider(_frame,{0,110},560);
     const bool magic=r.casting && m.tier>=std::max(m.requiredTier(Core),m.requiredTier(oath::Command));
-    button(o.autoBow?"普通关 · 自动":"普通关 · 亲征",-150,56,282,{C::Edit,A::Auto},
+    button(o.autoBow?"自动机执弓":"神明执弓",-150,56,282,{C::Edit,A::Auto},
            o.autoBow?oath_art::part(Ring):oath_art::FAITH);
-    button(std::string("优先 · ")+PRIORITIES[int(o.priority)],150,56,282,
+    button(std::string("优先 · ")+watch_review::priority(o.priority),150,56,282,
            {C::Edit,A::Priority},IconFrames::RESULT_TARGET);
     if(magic)
         button(_tactics?"收起施法指令":"施法指令",0,-20,270,{C::Tactics},IconFrames::progression("magic_tower"));
@@ -188,7 +188,7 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
     }
     if(!r.autonomy)
     {
-        label("在普通关触碰战场，随时取回圣弓",0,-151,21,V::MUTED);
+        label("触碰战场，随时取回圣弓",0,-151,21,V::MUTED);
         button("查看机件",0,-266,265,{C::Page,A::Auto,1},oath_art::part(Ring));
         return;
     }
@@ -211,13 +211,14 @@ void OathView::orders(const Progress& p,const EconomyModel& wallet,int next)
         button("下一关",184,y,133,{C::Stage,A::Auto,_repeat+1},"",_repeat<next);
     }
     label(StringUtils::format(_repeatMode?"第 %d 关":"从第 %d 关出发",stage),0,y,24);
-    const char* gate=reason==Attendance::Boss?"须亲自战胜这位首领，守军才能接防":
-                     reason==Attendance::Story?"关键剧情，需要神明亲临":"新手教学，需要亲自操弓";
-    label(blocked?gate:StringUtils::format("在线全额  ·  离线 %d%%  ·  每 %d 胜运回  ·  %d 分钟",
-          _repeatMode?r.repeatPercent:r.advancePercent,r.deliveryInterval,p.offlineMinutes()),0,-254,19,
+    const char* gate=reason==Attendance::Boss?"首领来袭，需要神明亲临":
+                     reason==Attendance::Story?"关键剧情，需要神明亲临":"新手教学，需要神明亲临";
+    label(blocked?gate:StringUtils::format("在线全额   ·   离线首通 %d%%，其余 %d%%",
+          r.advancePercent,r.repeatPercent),0,-254,19,
           blocked?KingdomPanel::gold:KingdomPanel::pale);
-    label(blocked?"自动机在关前等候，等待期间没有战损":
-          StringUtils::format("每胜整队 %d 秒   ·   离线到时，守军回城坚守",r.regroupSeconds),0,-301,17,V::MUTED);
+    label(blocked?"亲临战场守到胜利，可全程由自动机执弓":
+          StringUtils::format("每胜整队 %d 秒  ·  离线每 %d 胜运回  ·  %d 分钟后坚守",
+                              r.regroupSeconds,r.deliveryInterval,p.offlineMinutes()),0,-301,17,V::MUTED);
     if(blocked)
         button(stage==next?"响应求援":"此关须亲征",0,-407,384,{C::Summon},oath_art::BELL,stage==next);
     else if(!_repeatMode && !data.hasUnclearedStages())
@@ -252,7 +253,7 @@ void OathView::machine(const Progress& p,const EconomyModel& wallet)
     }
     for(int row=0;row<board.rows;++row)
         if(tiers[row]>0 && (!row || tiers[row]!=tiers[row-1]))
-            label(TIERS[tiers[row]],(oath::layout::machineMargin-oath::layout::width)/2.f,
+            label(watch_review::material(tiers[row]),(oath::layout::machineMargin-oath::layout::width)/2.f,
                   oath::layout::rowY(false,board.rows,row),18,tiers[row]<=m.tier?KingdomPanel::gold:V::MUTED);
     if(_growth>=0) return growthDetail(p,wallet);
     if(_part==PartCount) return purchase(p,wallet,promotion(m),A::Promote,0);
@@ -364,20 +365,37 @@ void OathView::miracles(const Progress& p,const EconomyModel& wallet)
 void OathView::report(const Progress& p)
 {
     const auto& a=p.report;
-    if(!p.journal.entries().empty()) button("离线记录",0,-342,276,{C::History},oath_art::CART);
+    const auto& battles=p.history.entries();
+    const bool offline=!p.journal.entries().empty();
+    if(!battles.empty())
+        button("战斗回顾",offline?-148:0,-342,276,{C::Review},IconFrames::RESULT_TARGET);
+    if(offline)
+        button("离线记录",battles.empty()?0:148,-342,276,{C::History},oath_art::CART);
     if(!a.stage && a.stop==Stop::None)
     {
-        auto* cart=IconView::create();
-        cart->show(oath_art::CART,60);
-        _pageRoot->addChild(cart);
-        cart->setPosition(0,105);
-        label("暂无守城战报",0,-15,23,V::MUTED);
+        if(battles.empty())
+        {
+            auto* cart=IconView::create();
+            cart->show(oath_art::CART,60);
+            _pageRoot->addChild(cart);
+            cart->setPosition(0,105);
+            label("暂无守城战报",0,-15,23,V::MUTED);
+        }
+        else
+        {
+            const auto& last=battles.front();
+            KingdomPanel::crest(_frame,{0,173},1.3f);
+            label(StringUtils::format("第 %d 关 · %s",last.stage,last.victory?"守城成功":"城墙失守"),0,55,30);
+            label(watch_review::summary(last),0,0,22,KingdomPanel::gold);
+            label("委托守军后，可在这里查看出征收支",0,-69,20,V::MUTED);
+        }
         button("前往守城",0,-160,256,{C::Page});
         return;
     }
-    const auto title=a.stage?StringUtils::format("第 %d 关 · 第 %d 波    %s",a.stage,a.wave,oathStopText(a.stop)):
-        std::string(oathStopText(a.stop));
-    label(title,0,286,25);
+    std::string title;
+    if(a.stage) title=StringUtils::format("守军战报 · 第 %d 关",a.stage);
+    if(a.stage && a.wave) title+=StringUtils::format("第 %d 波",a.wave);
+    label(title+"   "+oathStopText(a.stop),0,286,25);
     auto stat=[&](int ix,const std::string& frame,const std::string& name,const std::string& value) {
         const float x=(ix%3-1)*194.f, y=169.f-(ix/3)*142;
         auto* icon=IconView::create();
@@ -391,12 +409,13 @@ void OathView::report(const Progress& p)
     stat(1,IconFrames::progression("city_wall"),"城墙",std::to_string(a.wall)+"%");
     stat(2,IconFrames::RESULT_TARGET,"自动机命中",StringUtils::format("%d / %d",a.hits,a.shots));
     stat(3,IconFrames::CHOICE_SUPPLIES,"搜集损耗",std::to_string(-a.costs));
-    stat(4,IconFrames::CHOICE_COINS,"实收",std::to_string(a.gathered));
+    stat(4,IconFrames::CHOICE_COINS,"搜集所得",std::to_string(a.gathered));
     stat(5,oath_art::CART,"运回",std::to_string(a.delivered));
     stat(6,IconFrames::progression("burn"),"途损",std::to_string(-a.lost));
     stat(7,IconFrames::progression("fatal_blow"),"洗劫",std::to_string(-a.raided));
     stat(8,oath_art::FAITH,"信仰","+"+std::to_string(a.faith));
-    label(StringUtils::format("入库净额  %+d 金币",a.delivered-a.raided),0,-260,24,V::GREEN);
+    label(StringUtils::format("入库净额  %+" PRId64 " 金币",a.netCoins()),0,-260,24,
+          a.netCoins()<0?V::WARNING:a.netCoins()>0?V::GREEN:KingdomPanel::pale);
     for(int i=0;i<PartCount;++i)
         if(p.machine.damage[i])
         {

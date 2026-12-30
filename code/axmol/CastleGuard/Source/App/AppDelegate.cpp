@@ -28,6 +28,7 @@
 #include "App/AtlasBakeExperiment.h"
 #include "App/IconSheetCheck.h"
 #include "App/IconSheetExporter.h"
+#include "App/WebRenderView.h"
 #include "Scene/MainScene.h"
 
 #define USE_AUDIO_ENGINE 1
@@ -67,7 +68,9 @@ bool AppDelegate::applicationDidFinishLaunching()
     auto renderView   = director->getRenderView();
     if (!renderView)
     {
-#if (AX_TARGET_PLATFORM != AX_PLATFORM_ANDROID) && (AX_TARGET_PLATFORM != AX_PLATFORM_IOS)
+#if defined(__EMSCRIPTEN__)
+        renderView = utils::createInstance<WebRenderView>(&WebRenderView::init, ax::Rect(Vec2::ZERO, designResolutionSize));
+#elif (AX_TARGET_PLATFORM != AX_PLATFORM_ANDROID) && (AX_TARGET_PLATFORM != AX_PLATFORM_IOS)
         renderView = RenderViewImpl::createWithRect(
             "CastleGuard", ax::Rect(0, 0, designResolutionSize.width, designResolutionSize.height));
 #else

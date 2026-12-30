@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/BowCaption.h"
+#include "UI/BowAwakening.h"
 #include "UI/BowLimbs.h"
 #include "UI/BowOrbit.h"
 #include "UI/BowRelease.h"
@@ -20,6 +21,9 @@ public:
     void release(float heading, float interval, bool divine) { _release.launch(heading, interval, _time, divine); }
     void setControl(bool automatic, bool crisis = false);
     bool automatic() const { return _handoff.automatic(); }
+    void prepareReturn(bool mounted);
+    void welcome();
+    void endWelcome() { _awakening.clear(); }
     void silence();
     void bless();
     bool crisis() const { return _handoff.crisis(); }
@@ -34,6 +38,7 @@ private:
     BowOrbit _orbit;
     BowRelease _release;
     BowCaption _caption;
+    BowAwakening _awakening;
     bow_motion::Pose _pose{};
     bow_motion::Handoff _handoff;
     float _time = 0, _blessing = 0;

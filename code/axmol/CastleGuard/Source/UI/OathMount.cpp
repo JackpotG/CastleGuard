@@ -22,7 +22,7 @@ void OathMount::init(Node* parent)
     }
 }
 
-void OathMount::pose(float deployment, int tier, float turn, float spin)
+void OathMount::pose(float deployment, int tier, float turn, float spin, const bow_motion::Pose& bow)
 {
     const int index = std::clamp(static_cast<int>(std::round(deployment * 28)), 0, 28);
     if (index != _frame)
@@ -36,13 +36,15 @@ void OathMount::pose(float deployment, int tier, float turn, float spin)
     const float t = std::clamp((deployment - .73f) / .24f, 0.f, 1.f);
     const float lock = t * t * (3 - 2 * t);
     _gear->setRotation(spin);
+    // 夹爪在整臂悬起前已收回，只需把内臂挂点换算到弓座坐标。
+    const Vec2 socket(bow.clampX * bow.sx, bow.height - bow.clampY * bow.sy);
     for (int i = 0; i < 2; ++i)
     {
         const float side = i == 0 ? -1.f : 1.f;
         auto& link = _links[i];
         const Vec2 hinge(side * (42 + 15 * lock) * .64f, (-35 + 17 * lock) * .64f);
         const Vec2 folded(side * 29 * .64f, -40 * .64f);
-        const Vec2 latch = Vec2(side * 23.84f, -1.38f).rotateByAngle(Vec2::ZERO, -turn);
+        const Vec2 latch = Vec2(side * socket.x, socket.y).rotateByAngle(Vec2::ZERO, -turn);
         const Vec2 destination = folded + (latch - folded) * lock;
         const Vec2 offset = destination - hinge;
         link.strut->setPosition(hinge);

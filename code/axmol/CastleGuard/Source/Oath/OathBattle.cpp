@@ -1,4 +1,5 @@
 #include "Oath/OathBattle.h"
+#include "Battle/MonsterGuard.h"
 #include <cmath>
 #include <algorithm>
 using ax::Vec2;
@@ -140,18 +141,56 @@ void Battle::coordinate(float delta, const Machine& m, MonsterInstanceId target)
     commandDelay = 1.f / (m.tuning.commandBase + m.tuning.commandGain * m.power(Command));
 }
 
-void Battle::begin(Attendance reason, const Progress& progress, bool continueControl, float heading)
+void Battle::begin(const Progress& progress, bool continueControl, float heading)
 {
-    // 重试和直接进入下一普通关沿用上场操弓者。强制亲征不覆盖钟楼的普通关指令。
-    const bool mounted = continueControl && canDelegate() ? automatic : progress.orders.autoBow;
+    // 亲征约束出征入口。入场后，重试与下一关都沿用上一场的执弓者。
+    const bool mounted = continueControl ? automatic : progress.orders.autoBow;
     *this = {};
-    require(reason);
     if (progress.machine.tier && (mounted || progress.trip.active())) engage(heading);
+}
+
+void Battle::recordShot(int count)
+{
+    (automatic ? result.stats.machine : result.stats.player).shots += count;
+}
+
+void Battle::recordTarget(MonsterInstanceId target, const std::vector<Contact>& contacts)
+{
+    // 离弦时才算一轮。转向、待装填、同轮多重箭都不额外计数。
+    if (!automatic || !target || contacts.size() < 2) return;
+    bool fast = false, other = false;
+    const Contact* chosen = nullptr;
+    for (const auto& c : contacts)
+    {
+        if (c.id == target) chosen = &c;
+        if (c.type == MonsterType::Fast) fast = true;
+        else other = true;
+    }
+    if (!fast || !other || !chosen) return;
+    ++result.stats.mixedVolleys;
+    if (chosen->type == MonsterType::Fast) ++result.stats.atRunners;
+}
+
+void Battle::recordHit(CombatSource source)
+{
+    if (source == CombatSource::Player) ++result.stats.player.hits;
+    if (source == CombatSource::Machine) ++result.stats.machine.hits;
+}
+
+void Battle::spawned(MonsterType type)
+{
+    if (type == MonsterType::Fast) ++result.stats.runners;
+    if (MonsterGuard::kindOf(type) == MonsterGuard::Kind::Seal) ++result.stats.seals;
+}
+
+void Battle::reachedWall(MonsterType type, MonsterInstanceId id)
+{
+    // 击退后重新进入近战距离仍算同一只。复用怪物池的下一只会拿到新的出生 ID。
+    if (type == MonsterType::Fast && _reached.insert(id).second) ++result.stats.reached;
 }
 
 void Battle::engage(float heading)
 {
-    if (!canDelegate()) return;
     drive.engage(heading);
     automatic = result.delegated = true;
 }
@@ -161,6 +200,9 @@ bool Battle::takeOver(bool crisis)
     automatic = false;
     commanded = 0;
     commandDelay = 0;
+    // 战报保留本场的危城降临。救援奖励还要求守军执弓时跌过警戒线。
+    if (crisis) result.takeover = Takeover::Crisis;
+    else if (result.takeover == Takeover::None) result.takeover = Takeover::Ordinary;
     result.rescued |= crisis && alarm;
     rite.cancel();
     return true;

@@ -21,9 +21,9 @@ const courts = [
   {floor:'M611 359L692 348L700 416L695 474Q658 491 636 483L643 432L611 418Z',
    homes:[[661,354,.44,1,1],[672,464,.48,0,-1]]},
   // 书阁旁和小祠后的邻里共用一片晒场。
-  {floor:'M179 610L278 602L274 636L255 658L199 659L182 646Z',
+  {floor:'M179 610L278 602L274 636Q268 659 244 659H207Q183 658 182 640Z',
    homes:[[198,611,.39,0,1],[253,604,.37,0,-1]]},
-  {floor:'M439 613L521 595L546 613L526 646L481 654L445 639Z',
+  {floor:'M439 613L521 595Q550 601 538 628Q531 654 485 654Q444 653 440 636Z',
    homes:[[460,616,.38,1,-1],[514,603,.41,0,1]]},
   // 河埠街沿街开门。街屋前沿直接接入横街，不再从屋前伸出成排的短路。
   {floor:'M22 834L90 829L170 839L243 824L269 843L252 864H47Q21 860 22 834Z',
@@ -31,9 +31,9 @@ const courts = [
   {floor:'M454 824L501 831L583 838L680 818L697 849L671 864H467Z',
    homes:[[483,831,.41,0,1],[547,842,.465,1,-1],[619,835,.49,0,-1],[677,820,.37,0,1]]},
   // 桥南相邻的两家共用菜园边的土院。
-  {floor:'M24 1085L99 1074L118 1097L108 1126L65 1137L36 1117Z',
+  {floor:'M24 1085L99 1074Q134 1109 103 1126Q63 1144 36 1117Z',
    homes:[[45,1091,.43,0,-1],[102,1078,.385,0,1]]},
-  {floor:'M609 1085L662 1073L693 1091L675 1124L624 1134L600 1111Z',
+  {floor:'M609 1085L662 1073L693 1091Q690 1129 631 1132Q587 1127 609 1085Z',
    homes:[[618,1088,.435,1,-1],[677,1082,.40,0,1]]}
 ];
 
@@ -65,36 +65,72 @@ function plan(city,architecture) {
   return {avenue,courts,dwellings,landmarks,lanes,laneWidth:16,entries};
 }
 
-function pave(p,streets) {
-  const {path,dashed,masked,line,oval}=p;
-  // 反向外框扣除石板街。小径压进路缘石，在内沿齐平收口，路口没有圆头或截断的深边。
-  masked('M-34 1300H760V151H-34Z'+streets.avenue.outline,()=>{
-    for(const [colour,width] of [['#3a482d62',19],['#96774e',streets.laneWidth],['#f2d398',14.5],['#d9b982',11.5]])
-      for(const lane of streets.lanes)path(lane,null,colour,width);
-    for(const lane of streets.lanes) {
-      dashed(lane,'#fff3be53',10.2,[7.4,18,10,9.6]);
-      dashed(lane,'#97664486',11.6,[.89,7.5,.89,8.75,.89,6.9]);
+// 先铺院墙外的压草与石沿，再铺院心。过巷处共用同一层砂浆，石沿不会横穿入口。
+function courtyards(p,streets) {
+  const {path,dashed,masked,line,box,down,poly}=p;
+  const mortar='#b79968';
+  const outside='M-34 1300H760V151H-34Z';
+  const {courts,lanes,avenue,laneWidth}=streets;
+  const stone=['#d4b481','#d9bd8b','#d6b57d','#dfbe8d','#cfaf7f'];
+  masked(outside+avenue.outline,()=>{
+    for(const {floor} of courts) {
+      path(floor,'#807844','#3c542d65',14);
+      path(floor,null,'#5d6739',8);
+      dashed(floor,'#97a249',7,[5,3,10,1,9,2]);
+      path(floor,mortar,'#816c47',5);
+      dashed(floor,'#e5c489',3.5,[10,1.3,13,1.4,8,1.2]);
+    }
+    for(const lane of lanes){
+      path(lane,null,'#394f3270',laneWidth+7);
+      path(lane,null,'#866f4d',laneWidth+3);
+      path(lane,null,'#e9ca92',laneWidth+1);
+      path(lane,null,mortar,laneWidth-3);
+      dashed(lane,'#dcbf8c',laneWidth-4,[7,.8,8,.9,6,.85]);
+      dashed(lane,'#ffebb48a',laneWidth-5,[1,6.8,1,7.9,1,5.85]);
+    }
+    for(const {floor,homes} of courts) {
+      const xs=homes.map(h=>h[0]),ys=homes.map(h=>h[1]);
+      const left=Math.min(...xs)-58,right=Math.max(...xs)+58;
+      const top=Math.min(...ys)-14,bottom=Math.max(...ys)+76;
+      masked(floor,()=>{
+        path(floor,mortar);
+        // 比主路小一号的错缝石，临门处在屋檐的投影里。
+        for(let j=0;top+9*j<bottom;j++){
+          const y=top+9*j;
+          for(let x=left+j%2*8;x<right;x+=17){
+            const k=(x*7+y*9)%23;
+            box(x,y,16.1,8.3,1.7,stone[k%5]);
+            line(x+2,y+1.1,x+14,y+1.1,'#fff0bf85',.93);
+            if(k===9||k===2)line(x+6,y+5,x+10,y+5,'#92674445',1);
+          }
+        }
+        path(floor,down(top,bottom-top,'#56372999','#8f663416','#fff2b018'));
+      });
     }
   });
-  // 夯土上零散铺石。边沿留草、院心偏亮，铺装没有巷道的镶边。
-  for(const {floor,homes} of streets.courts){
-    path(floor,'#b6965a','#71673452',5);
-    path(floor,'#c5a66a','#cfb372',1.6);
-    masked(floor,()=>{
-      const xs=homes.map(h=>h[0]),ys=homes.map(h=>h[1]);
-      const left=Math.min(...xs)-72,right=Math.max(...xs)+72;
-      const top=Math.min(...ys)-15,bottom=Math.max(...ys)+72;
-      for(let y=top;y<bottom;y+=7){
-        const shift=(y%5)*4;
-        for(let x=left+shift;x<right;x+=19){
-          const k=(x*71+y*17)%23;
-          if(k<11)continue;
-          oval(x,y,k%6+3,2.5,k<17?'#76573534':'#ffde9747');
-          if(k>18)line(x-3,y-2,x+2,y-2,'#fff5cc88',1);
-        }
-      }
-    });
+  // 巷口的扇形过门石跨过主街路缘，方向朝向各自接入的街面。
+  const mouths=[[99,496,0],[613,496,0],[192,696,0],[511,697,0],
+    [291,1059,-1],[429,1059,1],[289,1178,-1],[431,1178,1]];
+  for(const [x,y,side] of mouths)p.around(x,y,side*Math.PI/2,()=>{
+    for(let i=-1;i<=1;i++){
+      const a=5.4*i,b=9*i;
+      poly([a-2.7,-9,a+2.7,-9,b+4.5,1,b-4.5,1],stone[2+i],'#a9895f',.85);
+      line(a-2,-8,a+2,-8,'#ffe6ad',1);
+    }
+  });
+  // 河埠铺面共用一道浅台阶，与主街等高收口。
+  for(const [l,r] of [[45,251],[468,670]]){
+    for(let i=0;i<12;i++){
+      const x=l+(r-l)*i/12;
+      box(x,857,(r-l)/12-.55,5.7,.85,'#e6c38e','#9c8055',.65);
+      line(x+1,858,x+(r-l)/12-2,858,'#ffedb7',1.3);
+    }
   }
+}
+
+function pave(p,streets) {
+  courtyards(p,streets);
+  const {line,path,oval}=p;
   // 两两相邻的门之间留柴垛、木桶与晾晒的布，石阶与出入口保持畅通。
   const {place,rect,across,poly}=p;
   function stores(x,y,z) {

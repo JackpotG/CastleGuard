@@ -1,5 +1,6 @@
 #pragma once
 
+#include "UI/BowMotion.h"
 #include "axmol.h"
 #include <array>
 
@@ -8,7 +9,7 @@ class OathMount
 {
 public:
     void init(ax::Node* parent);
-    void pose(float deployment, int tier, float turn, float spin);
+    void pose(float deployment, int tier, float turn, float spin, const bow_motion::Pose& bow);
 
 private:
     struct Link

@@ -4,13 +4,12 @@
 #include <string>
 #include <vector>
 
-enum class MonsterType;
-
 struct CampaignProgressionState
 {
     std::set<std::string> cleared;
     std::set<std::string> rewarded;
     std::string currentLevelId;
+    // 仅保留旧档历史，亲征要求只读关卡配置。
     std::set<std::string> personalBossWins;
 };
 
@@ -30,7 +29,6 @@ public:
     int nextStage() const;
     bool hasUnclearedStages() const;
     bool completeStage(int stage, bool offerFirstClearLoot = true);
-    void recordBossVictory(MonsterType type);
     bool claimRewardStage(int stage);
     void setHighestClearedStage(int stage);
     void setHighestRewardedStage(int stage);

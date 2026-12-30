@@ -58,10 +58,12 @@
 #include "Battle/RunBuff.h"
 #include "UI/IconView.h"
 #include "UI/SettlementView.h"
+#include "Battle/SkillAimGesture.h"
 #include "Battle/SkillResources.h"
 #include "UI/SkillHud.h"
 #include "UI/CastleDefenseView.h"
 #include "UI/FacilityShowcasePanel.h"
+#include "Scene/SandboxSaves.h"
 #include "Battle/WaveDirector.h"
 #include "axmol.h"
 
@@ -142,6 +144,7 @@ private:
     oath::ExpeditionClock _expeditionClock;
     std::vector<oath::Contact> _contacts;
     bool _expeditionEnded = false;
+    bool _welcomePending = false;
     void advanceBattle(float dt);
     void advanceOath(float dt);
     void takeCommand();
@@ -210,6 +213,7 @@ private:
     int _monsterTuningType       = 0;
     int _monsterTuningDirtyType  = -1;
     DebugPlayerData _sandboxDraft;
+    SandboxSaves _sandboxSaves;
 #endif
     void clearField();  // 全部对象池回收（重开与调试跳波共用）
     ContinuousFireGesture _continuousFire;
@@ -403,12 +407,14 @@ private:
     static_assert(SKILL_COUNT == SkillResources::COUNT);
 
     void tryAimSkill(int index);                               // 点按钮：进入/切换/取消瞄准
+    void clearSkillAim();
     bool isSkillAvailable(SkillId id) const;                   // 核心验证恢复基线技能，不改存档
     void castSkill(const ax::Vec2& pos);                       // 瞄准模式下点战场：释放
     void updateSkills(float delta);                            // 每帧：回蓝/冷却/弹道/特效
     void refreshSkillHUD();                                    // 从规则状态刷新技能表现
     void killMonster(Monster& m);                              // 击杀统一入口（进 Dead 态）
-    bool damageMonster(Monster& m, int dmg, DamageKind kind = DamageKind::Attack);
+    bool damageMonster(Monster& m, int dmg, DamageKind kind = DamageKind::Attack,
+                       CombatSource source = CombatSource::Player, const char* directSpell = nullptr);
 
     void configureResearchBattle();
     void layoutResearchBattle(const ax::Vec2& origin, const ax::Size& size);
@@ -423,8 +429,7 @@ private:
     CastleDefenseModel _castleDefense;
     CastleDefenseView _castleDefenseView;
     SkillResources _skillResources;
-    int _aimingSkill = -1;                      // 瞄准中的技能序号；-1 = 未瞄准
-    bool _aimDragging = false;                  // 按住按钮拖动中（抬起=释放）
+    SkillAimGesture _skillAim;
     void updateAimIndicator(const ax::Vec2& pos);  // 重画指示圈并移到指定位置
     SkillHud _skillHud;
 

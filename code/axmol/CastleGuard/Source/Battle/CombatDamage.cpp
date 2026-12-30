@@ -1,4 +1,6 @@
 #include "Battle/CombatDamage.h"
+#include "Battle/BattleModeProfile.h"
+#include "Campaign/CampaignConfig.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,6 +9,13 @@
 int damageAfterArmor(int damage, int armor)
 {
     return damage > 0 ? std::max(1, damage - std::max(0, armor)) : 0;
+}
+
+int legacyAreaSpellDamage(float health, GameMode mode, MonsterType type)
+{
+    if (!std::isfinite(health) || health <= 0) return 0;
+    if (mode == GameMode::Campaign && isBossMonster(type)) return LEGACY_SPELL_DIRECT_DAMAGE;
+    return static_cast<int>(std::min<double>(std::ceil(health), std::numeric_limits<int>::max()));
 }
 
 DamageResult resolveCombatDamage(float health, int damage, int armor, DamageReflection reflection,

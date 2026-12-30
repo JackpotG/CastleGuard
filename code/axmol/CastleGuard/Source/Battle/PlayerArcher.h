@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Battle/CombatDamage.h"
 #include "Battle/RunBuff.h"
 #include "Battle/ArrowAim.h"
 #include "UI/OathArrow.h"
@@ -29,6 +30,7 @@ public:
         int damage;
         float knockbackDistance;
         float poisonSlow = 0, poisonDuration = 0;
+        CombatSource source = CombatSource::Player;
     };
 
     void init(ax::Node* projectiles);
@@ -68,6 +70,7 @@ private:
         int damage = 1;
         float knockbackDistance = 0.0f;
         float poisonSlow = 0, poisonDuration = 0;
+        CombatSource source = CombatSource::Player;
         int loadedShotIndex = -1;
         bool loaded = false;
         bool active = false;

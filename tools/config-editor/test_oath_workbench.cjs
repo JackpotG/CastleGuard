@@ -43,6 +43,19 @@ test("planner routes expose the tower and track only the tower draft on its card
   assert.match(tower.inspector(production,"orders",[{}, {presence:"boss"}]), /data-index="1">第 2 关 · 首领演出/);
 });
 
+test("offline recovery distinguishes first clears from every other result", () => {
+  const labels = {};
+  const data = {...production, advancePercent:99, repeatPercent:60};
+  tower.render(data,schema,"rules",(scope,key,label,value)=>{
+    if (scope === "oath") labels[key] = [label,value];
+    return "";
+  },()=>"");
+  assert.deepEqual(labels.advancePercent,["首通回收率 %",99]);
+  assert.deepEqual(labels.repeatPercent,["非首通回收率 %",60]);
+  assert.equal(tower.validate(data,schema),"");
+  assert.equal(tower.validate({...data,advancePercent:59},schema),"非首通回收率不能高于首通回收率");
+});
+
 test("the actual forms cover every editable production leaf exactly once", () => {
   assert.equal(tower.validate(production,schema),"");
   const seen = [];

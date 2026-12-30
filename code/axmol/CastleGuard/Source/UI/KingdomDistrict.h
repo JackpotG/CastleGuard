@@ -1,6 +1,7 @@
 #pragma once
 
 #include "axmol.h"
+#include "UI/CityTime.h"
 
 #include <vector>
 
@@ -15,12 +16,20 @@ public:
     CityBuildingView* tower() const { return _tower; }
     CityBuildingView* archive() const { return _archive; }
     const std::vector<ax::Vec2>& windows() const { return _windows; }
+    enum class Place { Home, Stall, Workshop, Tower, Archive };
+    struct Door { ax::Vec2 threshold; Place place; };
+    const std::vector<Door>& doors() const { return _doors; }
+    void setPeriod(CityTime period);
+    ax::Color3B wallTint() const;
     uint8_t night() const { return _night->getOpacity(); }
-    void setNight(uint8_t value) { _night->setOpacity(value); }
+    void setNight(uint8_t value);
 
 private:
     bool init() override;
     std::vector<ax::Vec2> _windows;
-    ax::Sprite* _night = nullptr;
+    std::vector<Door> _doors;
+    ax::Sprite *_night = nullptr, *_moon = nullptr, *_horizon = nullptr;
+    uint8_t _sunlight = 255;
+    ax::Color3B _stone = ax::Color3B::WHITE;
     CityBuildingView *_workshop = nullptr, *_tower = nullptr, *_archive = nullptr;
 };

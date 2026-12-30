@@ -1,7 +1,17 @@
-#include "Progression/GameData.h"
+#include "Progression/EconomyModel.h"
 #include "Progression/SaturatingInt.h"
 
 #include <algorithm>
+
+namespace
+{
+int credit(int& balance, int amount)
+{
+    const int before = balance;
+    balance = addClamped(balance, std::max(0, amount));
+    return balance - before;
+}
+}
 
 EconomyModel::EconomyModel(int totalCoins, int totalCrystals)
     : _totalCoins(std::max(0, totalCoins)), _totalCrystals(std::max(0, totalCrystals))
@@ -58,10 +68,8 @@ SettlementSummary EconomyModel::settle(bool victory, int clearCrystalReward)
 
     result.committed       = true;
     result.kills           = _runKills;
-    result.coinsEarned     = _runCoins;
-    result.crystalsEarned  = victory ? std::max(0, clearCrystalReward) : 0;
-    _totalCoins            = addClamped(_totalCoins, result.coinsEarned);
-    _totalCrystals         = addClamped(_totalCrystals, result.crystalsEarned);
+    result.coinsEarned     = grantCoins(_runCoins);
+    result.crystalsEarned  = victory ? grantCrystals(clearCrystalReward) : 0;
     result.totalCoins      = _totalCoins;
     result.totalCrystals   = _totalCrystals;
     _runActive             = false;
@@ -109,14 +117,14 @@ bool EconomyModel::spendCrystals(int amount)
     return true;
 }
 
-void EconomyModel::grantCoins(int amount)
+int EconomyModel::grantCoins(int amount)
 {
-    _totalCoins = addClamped(_totalCoins, std::max(0, amount));
+    return credit(_totalCoins, amount);
 }
 
-void EconomyModel::grantCrystals(int amount)
+int EconomyModel::grantCrystals(int amount)
 {
-    _totalCrystals = addClamped(_totalCrystals, std::max(0, amount));
+    return credit(_totalCrystals, amount);
 }
 
 #if CG_DEBUG_TOOLS

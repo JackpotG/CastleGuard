@@ -1,7 +1,45 @@
 #include "Battle/CombatDamage.h"
+#include "Battle/BattleModeProfile.h"
+#include "Campaign/CampaignConfig.h"
 #include "doctest/doctest.h"
 
 #include <limits>
+
+TEST_SUITE("LegacyAreaSpellDamage")
+{
+    TEST_CASE("only campaign bosses take the legacy lightning hit instead of their remaining health")
+    {
+        for (auto mode : {GameMode::Core, GameMode::Campaign, GameMode::Endless})
+        {
+            CHECK_EQ(legacyAreaSpellDamage(120.5f, mode, MonsterType::Normal), 121);
+            CHECK_EQ(legacyAreaSpellDamage(441, mode, MonsterType::Boss), mode == GameMode::Campaign ? 99 : 441);
+        }
+        const int hit = legacyAreaSpellDamage(441, GameMode::Campaign, MonsterType::Boss);
+        CHECK_EQ(resolveCombatDamage(441, hit, 0, {}, DamageKind::Magic).remainingHealth, 342);
+    }
+
+    TEST_CASE("a finishing hit still separates actual loss from incoming damage for reflection")
+    {
+        const int hit = legacyAreaSpellDamage(5.25f, GameMode::Campaign, MonsterType::Boss);
+        CHECK_EQ(hit, LEGACY_SPELL_DIRECT_DAMAGE);
+        const auto result = resolveCombatDamage(5.25f, hit, 0, {0, 1, 0}, DamageKind::Magic);
+        CHECK_EQ(result.remainingHealth, 0);
+        CHECK_EQ(result.applied, doctest::Approx(5.25f));
+        CHECK_EQ(result.reflected, 6);
+        CHECK_EQ(resolveCombatDamage(5.25f, hit, 0, {0, 0, 1}, DamageKind::Magic).reflected, 99);
+    }
+
+    TEST_CASE("invalid health cannot trigger a hit and extremely large health fits the damage type")
+    {
+        for (float health : {0.f, -1.f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
+        {
+            CHECK_EQ(legacyAreaSpellDamage(health, GameMode::Campaign, MonsterType::Boss), 0);
+            CHECK_EQ(legacyAreaSpellDamage(health, GameMode::Campaign, MonsterType::Normal), 0);
+        }
+        CHECK_EQ(legacyAreaSpellDamage(std::numeric_limits<float>::max(), GameMode::Core, MonsterType::Normal),
+                 std::numeric_limits<int>::max());
+    }
+}
 
 TEST_SUITE("DamageReflection")
 {

@@ -29,9 +29,8 @@ void Progress::finishReturn(EconomyModel& wallet, int stage)
     {
         // 截止时刻的半场没有结算资格。只有之前各场已搜集的在途物资进城。
         wallet.discardRun(false);
-        const int before = wallet.totalCoins();
-        stop(Stop::Vigil, wallet);
-        journal.record({0, Stop::Vigil, stage, 0, wallet.totalCoins() - before});
+        const int delivered = stop(Stop::Vigil, wallet, stage);
+        journal.record({0, Stop::Vigil, stage, 0, delivered});
     }
     else if (trip.active()) trip.absentSince = journal.until();
     journal.finish();
@@ -60,6 +59,15 @@ void OfflineJournal::record(const OfflineReceipt& stage)
     r.crystals = addClamped(r.crystals, stage.crystals);
     r.experience = addClamped(r.experience, stage.experience);
     r.faith = addClamped(r.faith, stage.faith);
+}
+
+bool OfflineJournal::correctPendingStage(Stop reason, int previous, int waiting)
+{
+    if (!pending()) return false;
+    auto& receipt = _entries.front();
+    if (receipt.stop != reason || receipt.stage != previous) return false;
+    receipt.stage = waiting;
+    return true;
 }
 
 void OfflineJournal::restore(std::vector<OfflineReceipt> entries, bool pending)

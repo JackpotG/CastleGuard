@@ -14,9 +14,9 @@ struct DetailContent;
 class OathView
 {
 public:
-    enum class Command { None, Close, Edit, Advance, Repeat, Watch, Rescue, Stop, Toggle, Invoke, Monitor,
+    enum class Command { None, Close, Decline, Edit, Advance, Repeat, Watch, Rescue, Stop, Toggle, Invoke, Monitor,
                          Page, Part, Branch, Miracle, Stage, Prayer, Route, Tactics,
-                         Answer, History, DismissReceipt, Summon, Growth };
+                         Answer, History, DismissReceipt, Summon, Review, Growth };
     struct Input
     {
         Command command;
@@ -38,6 +38,7 @@ public:
     void monitor(const oath::Progress& p, const WatchStatus& status);
     void summons(Attendance reason, int stage);
     void receipt(const oath::OfflineJournal& journal, int index, bool arriving, const WatchStatus* watch = nullptr);
+    void review(const oath::WatchHistory& history, int index);
     bool modal() const { return _modal; }
     bool monitoring() const { return _monitor; }
     bool opened() const { return _panel->isVisible(); }

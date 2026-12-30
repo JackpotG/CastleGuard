@@ -78,7 +78,7 @@ const OathWorkbench = (() => {
       if ([].concat(values[a]).some((n,i) => n > [].concat(values[b])[i])) return message;
     for (const [key,[low,high]] of Object.entries(schema.limits))
       if (!Number.isInteger(data[key]) || data[key] < low || data[key] > high) return `${key} 须为 ${low} 至 ${high} 的整数`;
-    if (data.repeatPercent > data.advancePercent) return "重守回收率不能高于推进回收率";
+    if (data.repeatPercent > data.advancePercent) return "非首通回收率不能高于首通回收率";
     return editor.validate(data.costs) || editor.validateLore(data) || growth.validate(data.tree,schema);
   }
 
@@ -107,7 +107,7 @@ const OathWorkbench = (() => {
   function renderRules(data, field) {
     const number = (key,label) => field("oath",key,label,data[key],"number");
     return section("在线与离线派遣",number("regroupSeconds","每胜整队搜集（秒）")) +
-      section("离线出征与运输",number("advancePercent","推进回收率 %")+number("repeatPercent","重守回收率 %")+
+      section("离线出征与运输",number("advancePercent","首通回收率 %")+number("repeatPercent","非首通回收率 %")+
         number("deliveryInterval","每几胜运回")+number("offlineMinutes","基础时长（分钟）")+
         number("returnNodeMinutes","归途每节点延长（分钟）")+number("protectedCoins","城仓保全金币")+number("raidCap","单次洗劫上限"));
   }

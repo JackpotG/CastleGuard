@@ -77,11 +77,6 @@ bool CampaignProgressionModel::completeStage(int stage, bool offerFirstClearLoot
     return true;
 }
 
-void CampaignProgressionModel::recordBossVictory(MonsterType type)
-{
-    if (isBossMonster(type)) _state.personalBossWins.emplace(monsterTypeId(type));
-}
-
 bool CampaignProgressionModel::claimRewardStage(int stage)
 {
     if (stage < 1 || stage != pendingRewardStage()) return false;

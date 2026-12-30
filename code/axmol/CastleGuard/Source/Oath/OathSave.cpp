@@ -7,6 +7,106 @@
 
 namespace oath
 {
+namespace
+{
+std::optional<BossRecord> readBoss(const rapidjson::Value& row)
+{
+    if (!row.HasMember("boss") || !row["boss"].IsObject()) return std::nullopt;
+    const auto& boss = row["boss"];
+    for (const char* key : {"durationMs", "firstVolleyMs", "volleys", "spellHits"})
+        if (!boss.HasMember(key) || !boss[key].IsInt()) return std::nullopt;
+    for (const char* key : {"defeated", "lethalSpellAtFullHealth"})
+        if (!boss.HasMember(key) || !boss[key].IsBool()) return std::nullopt;
+    BossRecord result{boss["durationMs"].GetInt(), boss["firstVolleyMs"].GetInt(),
+                      boss["volleys"].GetInt(), boss["spellHits"].GetInt(),
+                      boss["defeated"].GetBool(), boss["lethalSpellAtFullHealth"].GetBool()};
+    if (!result.valid()) return std::nullopt;
+    return result;
+}
+
+void writeHistory(rapidjson::Writer<rapidjson::StringBuffer>& w, const WatchHistory& history)
+{
+    auto field = [&](const char* key, int v) { w.Key(key); w.Int(v); };
+    w.Key("battles"); w.StartArray();
+    for (const auto& row : history.entries())
+    {
+        w.StartObject();
+        w.Key("level"); w.String(row.level.c_str());
+        field("stage", row.stage); field("wave", row.wave); field("wall", row.wall);
+        field("won", row.victory); field("control", int(row.control)); field("route", int(row.route));
+        field("tier", row.tier); field("priority", int(row.policy));
+        if (row.setup)
+        {
+            field("towers", row.setup->towers);
+            field("winch", row.setup->winchEfficiency);
+        }
+        const auto& s = row.stats;
+        field("arrows", s.player.shots); field("hits", s.player.hits);
+        field("autoArrows", s.machine.shots); field("autoHits", s.machine.hits);
+        field("runners", s.runners); field("reached", s.reached);
+        field("mixed", s.mixedVolleys); field("atRunners", s.atRunners);
+        field("seals", s.seals); field("blocked", s.blockedArrows);
+        field("spell", s.playerSpells); field("order", s.machineSpells);
+        field("tower", s.tower); field("miracle", s.miracle);
+        if (s.boss)
+        {
+            const auto& boss = *s.boss;
+            w.Key("boss"); w.StartObject();
+            field("durationMs", boss.durationMs); field("firstVolleyMs", boss.firstVolleyMs);
+            field("volleys", boss.volleys); field("spellHits", boss.spellHits);
+            w.Key("defeated"); w.Bool(boss.defeated);
+            w.Key("lethalSpellAtFullHealth"); w.Bool(boss.lethalSpellAtFullHealth);
+            w.EndObject();
+        }
+        w.EndObject();
+    }
+    w.EndArray();
+}
+
+void readHistory(const rapidjson::Value& doc, WatchHistory& history)
+{
+    if (!doc.HasMember("battles") || !doc["battles"].IsArray()) return;
+    const auto& rows = doc["battles"];
+    // 存档最新在前，倒序放回。丢弃损坏的一场，保留其余战果和出征账目。
+    for (size_t i = std::min<size_t>(rows.Size(), WatchHistory::capacity); i > 0; --i)
+    {
+        const auto& row = rows[static_cast<rapidjson::SizeType>(i-1)];
+        if (!row.IsObject() || !row.HasMember("level") || !row["level"].IsString()) continue;
+        WatchEntry e;
+        e.level.assign(row["level"].GetString(), row["level"].GetStringLength());
+        if (!validCampaignId(e.level)) continue;
+        bool valid = true;
+        auto read = [&](const char* k, int max = std::numeric_limits<int>::max()) {
+            if (row.HasMember(k) && row[k].IsInt() && row[k].GetInt() >= 0 && row[k].GetInt() <= max)
+                return row[k].GetInt();
+            valid = false;
+            return 0;
+        };
+        e.stage = read("stage"); e.wave = read("wave"); e.wall = read("wall", 100);
+        e.victory = read("won", 1); e.control = Control(read("control", int(Control::Rescue)));
+        e.route = Order(read("route", int(Order::Repeat)));
+        e.tier = read("tier", 6); e.policy = Policy(read("priority", int(Policy::Count)-1));
+        if (row.HasMember("towers") || row.HasMember("winch"))
+            e.setup = WatchSetup{read("towers", 2), read("winch", 100)};
+        auto& s = e.stats;
+        s.boss = readBoss(row);
+        s.player.shots = read("arrows"); s.player.hits = read("hits", s.player.shots);
+        s.machine.shots = read("autoArrows"); s.machine.hits = read("autoHits", s.machine.shots);
+        s.runners = read("runners"); s.reached = read("reached", s.runners);
+        if (row.HasMember("mixed") || row.HasMember("atRunners"))
+        {
+            s.mixedVolleys = read("mixed", s.machine.shots);
+            s.atRunners = read("atRunners", s.mixedVolleys);
+        }
+        s.seals = read("seals"); s.blockedArrows = read("blocked");
+        s.playerSpells = read("spell"); s.machineSpells = read("order");
+        s.tower = read("tower"); s.miracle = read("miracle");
+        if (!valid || !e.stage || !e.wave || int64_t(s.playerSpells) + s.machineSpells + s.tower + s.miracle > s.seals) continue;
+        history.record(std::move(e));
+    }
+}
+}
+
 std::string Progress::encode() const
 {
     rapidjson::StringBuffer buf;
@@ -46,6 +146,7 @@ std::string Progress::encode() const
     field("hits", report.hits); field("gathered", report.gathered); field("costs", report.costs);
     field("delivered", report.delivered); field("lost", report.lost); field("raided", report.raided);
     field("earned", report.faith);
+    writeHistory(w, history);
     field("unread", journal.pending());
     w.Key("returns"); w.StartArray();
     for (const auto& r : journal.entries())
@@ -94,6 +195,10 @@ bool Progress::readSave(const std::string& text)
         return doc.HasMember(k) && doc[k].IsUint() && doc[k].GetUint() <= unsigned(hi) ? doc[k].GetInt() : fallback;
     };
     if (number("v") != 1 || !doc.HasMember("player") || !doc["player"].IsUint()) return false;
+    // 多场汇总和未交付的车队可超过单个钱包上限。兼容原有 32 位数值。
+    const auto coins = [](const rapidjson::Value& obj, const char* key) -> int64_t {
+        return obj.HasMember(key) && obj[key].IsInt64() ? std::max<int64_t>(0, obj[key].GetInt64()) : 0;
+    };
     player = doc["player"].GetUint();
     if(doc.HasMember("growth") && doc["growth"].IsObject())
         for(const auto& member:doc["growth"].GetObject())
@@ -124,17 +229,18 @@ bool Progress::readSave(const std::string& text)
     {
         trip.order = Order(number("order", 2)); trip.level = doc["level"].GetString();
         trip.startMs = doc["start"].GetInt64(); trip.trips = number("trips", 50);
-        trip.transit = number("transit");
+        trip.transit = coins(doc,"transit");
         trip.regroupSeconds = number("regroup", 3600);
         if (doc.HasMember("absentSince") && doc["absentSince"].IsInt64() && doc["absentSince"].GetInt64() > 0)
             trip.absentSince = doc["absentSince"].GetInt64();
         if (!trip.active()) trip = {};
     }
-    report.stop = Stop(number("stop", int(Stop::Vigil))); report.stage = number("stage");
+    report.stop = Stop(number("stop", int(Stop::Takeover))); report.stage = number("stage");
     report.wave = number("wave"); report.wins = number("wins"); report.wall = number("wall", 100);
-    report.shots = number("shots"); report.hits = number("hits"); report.gathered = number("gathered");
-    report.costs = number("costs"); report.delivered = number("delivered"); report.lost = number("lost");
+    report.shots = number("shots"); report.hits = number("hits"); report.gathered = coins(doc,"gathered");
+    report.costs = coins(doc,"costs"); report.delivered = coins(doc,"delivered"); report.lost = coins(doc,"lost");
     report.raided = number("raided"); report.faith = number("earned");
+    readHistory(doc, history);
     if (doc.HasMember("returns") && doc["returns"].IsArray())
     {
         std::vector<OfflineReceipt> entries;
@@ -146,9 +252,9 @@ bool Progress::readSave(const std::string& text)
             auto read = [&](const char* key) {
                 return row.HasMember(key) && row[key].IsInt() ? std::max(0, row[key].GetInt()) : 0;
             };
-            if (!read("stage") || read("stop") > int(Stop::Vigil)) continue;
+            if (!read("stage") || read("stop") > int(Stop::Takeover)) continue;
             entries.push_back({row["at"].GetInt64(), Stop(read("stop")), read("stage"), read("wins"),
-                read("delivered"), read("raided"), read("transit"), read("costs"), read("lost"),
+                coins(row,"delivered"), read("raided"), coins(row,"transit"), coins(row,"costs"), coins(row,"lost"),
                 read("crystals"), read("xp"), read("faith")});
         }
         journal.restore(std::move(entries), number("unread", 1));

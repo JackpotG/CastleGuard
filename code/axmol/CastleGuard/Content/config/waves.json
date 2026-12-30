@@ -1956,6 +1956,7 @@
       "chapter": "c1",
       "locked": true,
       "name": "第 25 关 · 雾谷首领",
+      "presence": "boss",
       "clearCrystals": 4,
       "waves": [
         {
@@ -3851,6 +3852,7 @@
       "chapter": "c1",
       "locked": true,
       "name": "第 50 关 · 云崖首领·再战",
+      "presence": "boss",
       "clearCrystals": 4,
       "waves": [
         {
@@ -5707,6 +5709,7 @@
       "chapter": "c2",
       "locked": true,
       "name": "第 75 关 · 暮影首领",
+      "presence": "boss",
       "clearCrystals": 5,
       "waves": [
         {
@@ -7593,6 +7596,7 @@
       "chapter": "c2",
       "locked": true,
       "name": "第 100 关 · 终境首领·再战",
+      "presence": "boss",
       "clearCrystals": 5,
       "waves": [
         {

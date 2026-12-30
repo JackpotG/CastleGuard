@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 
 TEST_SUITE("EconomyModel")
 {
@@ -69,6 +70,31 @@ TEST_SUITE("EconomyModel")
         CHECK_EQ(result.totalCrystals, 2);
     }
 
+    TEST_CASE("settlement reports the actual wallet change near the coin and crystal limits")
+    {
+        constexpr int limit = std::numeric_limits<int>::max();
+        EconomyModel economy(limit - 3, limit - 1);
+        economy.startRun();
+        REQUIRE(economy.recordKill(10));
+        const auto first = economy.settle(true, 5);
+        REQUIRE(first.committed);
+        CHECK_EQ(first.coinsEarned, 3);
+        CHECK_EQ(first.crystalsEarned, 1);
+        CHECK_EQ(first.totalCoins, limit);
+        CHECK_EQ(first.totalCrystals, limit);
+        CHECK_EQ(economy.runCoins(), 10);
+
+        economy.startRun();
+        REQUIRE(economy.recordKill(10));
+        const auto full = economy.settle(true, 5);
+        REQUIRE(full.committed);
+        CHECK_EQ(full.kills, 1);
+        CHECK_EQ(full.coinsEarned, 0);
+        CHECK_EQ(full.crystalsEarned, 0);
+        CHECK_EQ(economy.totalCoins(), limit);
+        CHECK_EQ(economy.totalCrystals(), limit);
+    }
+
     TEST_CASE("settlement is idempotent and kills outside a run are ignored")
     {
         EconomyModel economy(3, 4);
@@ -122,10 +148,10 @@ TEST_SUITE("EconomyModel")
     TEST_CASE("permanent grants are clamped to non-negative amounts")
     {
         EconomyModel economy(3, 2);
-        economy.grantCoins(7);
-        economy.grantCrystals(4);
-        economy.grantCoins(-100);
-        economy.grantCrystals(-100);
+        CHECK_EQ(economy.grantCoins(7), 7);
+        CHECK_EQ(economy.grantCrystals(4), 4);
+        CHECK_EQ(economy.grantCoins(-100), 0);
+        CHECK_EQ(economy.grantCrystals(-100), 0);
 
         CHECK_EQ(economy.totalCoins(), 10);
         CHECK_EQ(economy.totalCrystals(), 6);

@@ -2,9 +2,10 @@
 
 #include <limits>
 
-inline int addClamped(int value, int amount)
+template <typename T>
+inline T addClamped(T value, T amount)
 {
-    if (amount > 0 && value > std::numeric_limits<int>::max() - amount)
-        return std::numeric_limits<int>::max();
+    if (amount > 0 && value > std::numeric_limits<T>::max() - amount)
+        return std::numeric_limits<T>::max();
     return value + amount;
 }

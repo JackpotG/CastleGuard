@@ -2026,7 +2026,8 @@ module.exports = function artwork(exportLayer, exportDistrict = () => {}) {
       dashed:(route,color,w,dash)=>group(()=>{c.lineCap='butt';c.setLineDash(dash);path(route,null,color,w)}),
       plots, smithX, towerX, groundY, civic,
       project:(a,b,d,e,x,y,draw)=>group(()=>{c.transform(a,b,d,e,x,y);draw()}),
-      paintLayer:({canvas,density,ax,ay})=>c.drawImage(canvas,-ax/density,-ay/density,
-        canvas.width/density,canvas.height/density)
+      paintLayer:({canvas,density,ax,ay},x=0,y=0,z=1)=>c.drawImage(canvas,x-ax*z/density,y-ay*z/density,
+        canvas.width*z/density,canvas.height*z/density)
     });
+    require('./welcome-art.cjs')({plate, rect, arc, path, line, poly, oval, dot, place, around, halo, down, across, grad, shine});
 };

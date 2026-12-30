@@ -15,9 +15,9 @@ TEST_SUITE("Sacred bow")
             float time, control, age, head, nock, height, gap, tipX, tipY;
         };
         const Reference samples[] = {
-            {1.62f, 1, 1, 42.25f, 61.75f, 5.15f, 15, 85.08929f, 22.76505f},
-            {.2f, .52f, .315f, 58.19647f, 45.80353f, 6.57451f, 5.00998f, 69.09900f, 12.73343f},
-            {2.59f, 1, .17f, 61, 43, 12.88649f, 15, 86.26818f, 11.40868f},
+            {1.62f, 1, 1, 42.25f, 61.75f, 5.15f, 15, 82.36836f, 37.33136f},
+            {.2f, .52f, .315f, 58.19647f, 45.80353f, 6.57451f, 5.00998f, 72.29661f, 26.04850f},
+            {2.59f, 1, .17f, 61, 43, 12.88649f, 15, 84.12405f, 28.84557f},
             {5.4f, 0, 1, 48, 56, 0, 0, 65.22079f, 27.31735f}
         };
         for (const auto& s : samples)
@@ -58,6 +58,23 @@ TEST_SUITE("Sacred bow")
         }
     }
 
+    TEST_CASE("return starts at the saved pose and matching orders leave the bow settled")
+    {
+        Handoff bow;
+        for (const bool mounted : {true, false})
+        {
+            bow.prepare(mounted);
+            CHECK_EQ(bow.automatic(), mounted);
+            CHECK_EQ(bow.position(), mounted ? 0.f : 1.f);
+            CHECK_EQ(bow.phase(), 1.f);
+            CHECK_EQ(bow.request(false), mounted);
+            bow.advance(2.f);
+            CHECK_EQ(bow.position(), 1.f);
+            CHECK_FALSE(bow.request(false));
+            CHECK_EQ(bow.request(mounted), mounted);
+        }
+    }
+
     TEST_CASE("a divine announcement waits for the briefing, fades once and leaves the field clear")
     {
         CaptionTime title;
@@ -76,6 +93,150 @@ TEST_SUITE("Sacred bow")
         CHECK(title.advance(.016f, true, true) == 1.f);
     }
 
+    TEST_CASE("an empty string settles across both pins before the next arrow is nocked")
+    {
+        for (float control : {0.f, .25f, .5f, .75f, 1.f})
+            for (float interval : {.18f, .79f, 1.f, 2.f})
+            {
+                const auto pose = [=](float progress) {
+                    return Pose::sample(1.62f, control, BowPose::sample(interval * (1 - progress), interval));
+                };
+                const auto displacement = [](const Pose& v) { return (v.string.depth(0) - v.tipY) * v.sy; };
+                CAPTURE(control);
+                CAPTURE(interval);
+                const auto first = pose(.104f), echo = pose(.141f);
+                CHECK(displacement(first) == doctest::Approx(-2.6f));
+                CHECK(displacement(echo) == doctest::Approx(.85f));
+                CHECK(first.string.slope(0) == 0);
+                CHECK(echo.string.slope(0) == 0);
+                for (float t : {.16f, .19f, .22f, BowPose::nockStart})
+                {
+                    const auto v = pose(t);
+                    CHECK(v.load == 0);
+                    for (float u : {0.f, .25f, .5f, .75f, 1.f})
+                        CHECK(v.string.depth(u) == doctest::Approx(v.tipY));
+                }
+            }
+    }
+
+    TEST_CASE("the reference recurve survives release, nocking, full draw and changes of control")
+    {
+        // 先消去整臂随拉弦的转角。中央金臂接近水平，蓝晶以外的弓梢有独立的下弯和反挑。
+        for (float control : {0.f, .4f, .5f, .6f, .7f, 1.f})
+        {
+            float maxHingeDepth = 0, minDrop = 100;
+            for (int frame = 0; frame <= 100; ++frame)
+            {
+                const auto v = Pose::sample(frame * .02f, control, BowPose::sample(1.f - frame * .01f, 1));
+                maxHingeDepth = std::max(maxHingeDepth, std::abs(v.hingeY * v.sy));
+                const float drop = (39 * std::sin(v.tilt) + v.tip * std::cos(v.tilt)) * v.sy;
+                minDrop = std::min(minDrop, drop);
+            }
+            CAPTURE(control);
+            CHECK(maxHingeDepth < 2.f);
+            CHECK(minDrop > 16.f);
+        }
+        // 以红框中的满弦造型为准，记录机架上蓝晶和弦钉相对弓心的位置。
+        const auto reference = Pose::sample(0, 0, {});
+        CHECK(reference.hingeY * reference.sy == doctest::Approx(1.18f).epsilon(.01));
+        CHECK(reference.tipX * reference.sx == doctest::Approx(62.19f).epsilon(.001));
+        CHECK(reference.tipY * reference.sy == doctest::Approx(18.79f).epsilon(.001));
+    }
+
+    TEST_CASE("the released chord clears the grip and both crystals throughout handoff")
+    {
+        // 统一换算成弓座上的设计单位。中心宝石的下缘离弓心约 12，空弦还应留出一段透空。
+        for (int step = 0; step <= 20; ++step)
+        {
+            const float control = step / 20.f;
+            float grip = 100, joint = 100;
+            for (float time : {.62f, 1.12f, 1.62f, 2.12f})
+                for (float p : {.16f, .18f, .20f, .22f, BowPose::nockStart})
+                {
+                    const auto v = Pose::sample(time, control, BowPose::sample(1 - p, 1));
+                    const float socket = v.hingeX * v.sx * std::sin(v.swing) + v.hingeY * v.sy * std::cos(v.swing);
+                    grip = std::min(grip, v.string.depth(0) * v.sy);
+                    joint = std::min(joint, v.tipY * v.sy - socket);
+                }
+            CAPTURE(control);
+            CHECK(grip >= 17.f);
+            CHECK(joint >= 12.f);
+            if (control == 1) CHECK(grip >= 21.f);
+        }
+    }
+
+    TEST_CASE("the clock tower displays a braced empty bow while the battle opens at full draw")
+    {
+        const auto empty = Pose::sample(0, 0, BowPose::unloaded());
+        CHECK(empty.load == 0);
+        CHECK(empty.draw == 0);
+        CHECK(empty.string.depth(0) == empty.tipY);
+        CHECK(empty.string.slope(0) == 0);
+        CHECK(empty.tipY * empty.sy > 17.f);
+        const auto ready = Pose::sample(0, 0, {});
+        CHECK(ready.load == 1);
+        CHECK(ready.draw == 1);
+        CHECK(ready.string.depth(0) == doctest::Approx(ready.tail));
+        CHECK(ready.tipY > empty.tipY);
+    }
+
+    TEST_CASE("the departing nock drives the string until it crosses the tips")
+    {
+        for (float control : {0.f, .5f, 1.f})
+            for (float speed : {900.f, 2000.f})
+            {
+                const auto ready = Pose::sample(.52f, control, {});
+                bool detached = false;
+                for (int ms = 0; ms <= 82; ++ms)
+                {
+                    const float t = ms * .001f;
+                    const float tail = ready.bolt.tailAt(speed * t);
+                    const auto v = Pose::sample(.52f + t, control, BowPose::sample(1 - t, 1), tail);
+                    const float pin = v.tipY * v.sy - v.height;
+                    detached |= tail <= pin;
+                    CHECK(v.string.depth(0) * v.sy - v.height == doctest::Approx(std::max(pin, tail)).epsilon(.0001));
+                    if (detached) CHECK(v.string.slope(0) == 0);
+                }
+            }
+    }
+
+    TEST_CASE("an early hit drops the pulling force and the next arrow seats before taking tension")
+    {
+        for (float control : {0.f, .5f, 1.f})
+        {
+            const auto bolt = Pose::sample(1.62f, control, {}).bolt;
+            const auto hit = Pose::sample(1.64f, control, BowPose::sample(.98f, 1), bolt.tailAt(40));
+            CHECK(hit.string.depth(0) >= hit.tipY);
+            for (int ms = 21; ms <= 400; ++ms)
+            {
+                const float t = ms * .001f;
+                const auto v = Pose::sample(1.62f + t, control, BowPose::sample(1 - t, 1));
+                if (v.load == 0) CHECK(v.string.slope(0) == 0);
+                if (t < BowPose::nockStart)
+                    CHECK(std::abs(v.string.depth(0) - v.tipY) * v.sy <= 2.601f);
+                if (v.load > 0)
+                    CHECK(v.string.depth(0) * v.sy - v.height == doctest::Approx(v.bolt.nock));
+            }
+        }
+    }
+
+    TEST_CASE("a slowing arrow cannot pull a loose string back into a corner")
+    {
+        for (float control : {0.f, .5f, 1.f})
+            for (float interval : {.18f, .79f, 2.f})
+            {
+                const auto bolt = Pose::sample(.3f, control, {}).bolt;
+                for (float progress : {.16f, .2f, .23f})
+                {
+                    const float age = progress * interval;
+                    const auto v = Pose::sample(.3f + age, control, BowPose::sample(interval - age, interval),
+                                               bolt.tailAt(270 * age, bolt.criticalScale(age, 270 * age)));
+                    CHECK(v.string.depth(0) == doctest::Approx(v.tipY));
+                    CHECK(v.string.slope(0) == doctest::Approx(0));
+                }
+            }
+    }
+
     TEST_CASE("the loaded tip and the nock translate together during drawing, hovering and handoff")
     {
         for (float mode : {0.f, .5f, 1.f})
@@ -90,6 +251,8 @@ TEST_SUITE("Sacred bow")
                 const auto pose = Pose::sample(1.62f, mode, BowPose::sample(1.f - i * .01f, 1));
                 CHECK(pose.bolt.head() <= last + .001f);
                 CHECK(pose.tail * pose.sy - pose.height == doctest::Approx(pose.bolt.tailAt(0)));
+                if (pose.load > 0)
+                    CHECK(pose.string.depth(0) * pose.sy - pose.height == doctest::Approx(pose.bolt.tailAt(0)));
                 last = pose.bolt.head();
             }
         }
@@ -98,7 +261,9 @@ TEST_SUITE("Sacred bow")
     TEST_CASE("the divine bow draws from the grip, with the crystals and tips following the same stroke")
     {
         // 取相同悬浮相位，把弓心、蓝晶和弦钉都换算到弓座坐标，排除悬浮造成的假动作。
-        const auto crystal = [](const Pose& v) { return v.hingeX * v.sx * std::sin(v.swing) - v.height; };
+        const auto crystal = [](const Pose& v) {
+            return v.hingeX * v.sx * std::sin(v.swing) + v.hingeY * v.sy * std::cos(v.swing) - v.height;
+        };
         const auto tip = [](const Pose& v) { return v.tipY * v.sy - v.height; };
         for (float time : {.62f, 1.12f, 1.62f, 2.12f})
         {
@@ -122,15 +287,16 @@ TEST_SUITE("Sacred bow")
         const auto v = Pose::sample(1.62f, 1, {});
         // 去掉整臂共用的转角，只看接缝两边。金臂先沿内臂接出，中段才逐渐弯向弦钉。
         const float c = std::cos(v.tilt), s = std::sin(v.tilt);
+        const float inner = degrees * std::atan2(v.hingeY * v.sy, v.hingeX * v.sx);
         const auto slope = [&](float u, float end) {
             const float dx = 39 * (end - u), dy = v.gildedDepth(end) - v.gildedDepth(u);
-            return degrees * std::atan2(v.sy * (dx * s + dy * c), v.sx * v.lever * (dx * c - dy * s));
+            return degrees * std::atan2(v.sy * (dx * s + dy * c), v.sx * v.lever * (dx * c - dy * s)) - inner;
         };
-        CHECK(std::abs(std::atan2(v.sy * v.drift, v.sx * v.gap)) * degrees < 5);
+        CHECK(std::abs(std::atan2(v.sy * v.drift, v.sx * v.gap) * degrees - inner) < 1);
         CHECK(std::abs(slope(0, .01f)) < 1);
         CHECK(std::abs(slope(.99f, 1)) < 1);
-        CHECK(slope(.45f, .55f) > 10);
-        CHECK(slope(.45f, .55f) < 22);
+        CHECK(slope(.45f, .55f) > 34);
+        CHECK(slope(.45f, .55f) < 44);
         CHECK(v.gildedDepth(0) == 0);
         CHECK(v.gildedDepth(1) == doctest::Approx(v.tip));
         CHECK(std::hypot(v.tipX * v.sx, v.tipY * v.sy) == doctest::Approx(91.72937f));
@@ -149,7 +315,7 @@ TEST_SUITE("Sacred bow")
             CHECK(v.drift == ready.drift);
             CHECK(v.lever == ready.lever);
             CHECK(v.tip == ready.tip);
-            CHECK(v.shoulder == 0);
+            CHECK(v.shoulder == ready.shoulder);
             CHECK(length(v) == doctest::Approx(length(ready)));
             CHECK(v.halfChord == ready.halfChord);
             for (int rank = 0; rank < 3; ++rank)
@@ -159,7 +325,8 @@ TEST_SUITE("Sacred bow")
                 const float c = std::cos(v.swing), s = std::sin(v.swing);
                 // 逆转整臂后，羽根须回到相同的安装点。
                 CHECK(feather.x * c + (feather.y + v.height) * s == doctest::Approx(17.3f));
-                CHECK(-feather.x * s + (feather.y + v.height) * c == doctest::Approx(-10.f));
+                const float armDepth = 17.3f * v.hingeY * v.sy / (v.hingeX * v.sx);
+                CHECK(-feather.x * s + (feather.y + v.height) * c == doctest::Approx(armDepth - 10.f));
                 CHECK(feather.angle - v.swing == doctest::Approx(resting.angle - ready.swing));
                 CHECK(feather.sx == resting.sx);
                 CHECK(feather.sy == resting.sy);
@@ -179,9 +346,9 @@ TEST_SUITE("Sacred bow")
                 const float hinge = (ready.hingeY - loose.hingeY) * ready.sy;
                 const float travel = (ready.tipY - loose.tipY) * ready.sy;
                 CHECK(hinge > 1.f);
-                CHECK(travel > 10.f);
-                CHECK(travel > 4 * hinge);
-                CHECK(ready.tipX < loose.tipX);
+                // 保持外臂的弯折，纵向与蓝晶一起运动，拉力主要表现为弓梢向内收。
+                CHECK(travel == doctest::Approx(hinge));
+                CHECK((loose.tipX - ready.tipX) * ready.sx > 4.f);
                 CHECK(ready.halfChord == loose.halfChord);
                 for (int rank = 0; rank < 3; ++rank)
                 {
@@ -191,6 +358,20 @@ TEST_SUITE("Sacred bow")
                     CHECK(b.y > a.y);
                 }
             }
+    }
+
+    TEST_CASE("the mounted recurve retains the same outline and the clamp follows the inner limb")
+    {
+        for (int i = 0; i <= 100; ++i)
+        {
+            const auto v = Pose::sample(0, 0, BowPose::sample(1.f - i * .01f, 1));
+            // 反向转回画稿坐标，夹爪始终扣在内臂的同一个孔位。
+            const float c = std::cos(v.shoulder), s = std::sin(v.shoulder);
+            CHECK(v.clampX * c + v.clampY * s == doctest::Approx(25.f));
+            CHECK(v.clampY * c - v.clampX * s == doctest::Approx(2.f));
+            const float offset = (v.tipY - v.hingeY) * v.sy;
+            CHECK(offset == doctest::Approx(17.614f).epsilon(.001));
+        }
     }
 
     TEST_CASE("mounted limbs spring past rest once, the feathers follow and rapid shots settle before reloading")
@@ -225,6 +406,8 @@ TEST_SUITE("Sacred bow")
                 const float x = armX * std::cos(v.swing) - armY * std::sin(v.swing);
                 const float y = armX * std::sin(v.swing) + armY * std::cos(v.swing);
                 const float length = std::hypot(v.tipX * v.sx, (v.tail - v.tipY) * v.sy);
+                CHECK(v.string.depth(1) == v.tipY);
+                if (v.load == 1) CHECK(v.string.wave == 0);
                 worstHinge = std::max(worstHinge, std::hypot(v.tipX * v.sx - x, v.tipY * v.sy - y));
                 worstChord = std::max(worstChord, std::abs(v.halfChord - length));
                 minLever = std::min(minLever, v.lever);

@@ -56,7 +56,7 @@ GuideSpot MainScene::battleGuideSpot(T step, const Rect& viewport)
     if (step == T::Resume)
         return !_battleSettings.isVisible() ? GuideSpot::done() : GuideSpot{_battleSettings.resumeRect()};
     if (step == T::SpellSlot)
-        return _aimingSkill >= 0 ? GuideSpot::done() : GuideSpot{_skillHud.buttonRect(readyGuideSpell())};
+        return _skillAim.active() ? GuideSpot::done() : GuideSpot{_skillHud.buttonRect(readyGuideSpell())};
     if (step == T::Auto || step == T::Miracle) return _oathView.spot(step);
     return {guideEnemy(viewport)};
 }
@@ -69,7 +69,7 @@ void MainScene::updateGuide(float dt)
         return _guide.hide();
     if (_guide.awaitingBattle())
     {
-        if (_gameState != GameState::update || _briefingHold > 0 || _aimingSkill >= 0 ||
+        if (_gameState != GameState::update || _briefingHold > 0 || _skillAim.active() ||
             (!_oath.automatic && guideEnemy(viewport).size.width == 0)) return _guide.hide();
         _guide.battle(data.highestClearedStage(), readyGuideSpell() >= 0,
                       _oathView.spot(T::Auto).area.size.width > 0, _oathView.spot(T::Miracle).area.size.width > 0,

@@ -49,7 +49,7 @@ module.exports = function bowArt() {
       const tip=10+i;
       part("arm-"+mode+"-"+i,-6,-15,60,52,2,(p,c)=>{
         c.translate(-37,0);
-        p.outerLimb(tip,mode,p.ease(16,23.8,tip));
+        p.outerLimb(tip,mode);
       });
     }
     part("string-"+mode,0,-9,105,18,1.8,(p,c)=>{

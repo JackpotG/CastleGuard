@@ -67,8 +67,8 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     const bool campaign = _mode == Mode::Campaign;
     const float panelW = std::min(campaign ? 600.0f : 560.0f,
                                   visibleSize.width * 0.90f);
-    const bool showLoot = campaign && !_totals->getString().empty();
-    const float panelH = std::min(campaign ? (showLoot ? 480.0f : 424.0f) : 520.0f,
+    const bool showSummary = campaign && !_totals->getString().empty();
+    const float panelH = std::min(campaign ? (showSummary ? 480.0f : 424.0f) : 520.0f,
                                   visibleSize.height * 0.76f);
     const Vec2 center(origin.x + visibleSize.width * 0.5f, origin.y + visibleSize.height * 0.5f);
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
@@ -166,7 +166,7 @@ void SettlementView::present(const Presentation& presentation)
         _values[1]->setString(StringUtils::format("+%d", presentation.result.coinsEarned));
         _values[2]->setString(StringUtils::format("+%d", presentation.result.crystalsEarned));
         _totals->setString(presentation.rewardName.empty()
-                                         ? "" : "已领取  " + presentation.rewardName);
+                                         ? presentation.watchSummary : "已领取  " + presentation.rewardName);
     }
     KingdomArt::fit(_restartLabel, restartText(), 88);
     const bool campaign = _mode == Mode::Campaign;

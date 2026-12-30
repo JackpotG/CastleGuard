@@ -94,7 +94,12 @@ module.exports = function district(p) {
     const [u,v]=houses.windowPoint(side);
     return [Math.round(x+u*z),Math.round(y+v*z)];
   });
-  exportDistrict({pieces,windows},layout);
+  // 入户门沿用石阶的上缘。真实出入口与行礼起点由同一张街区图导出。
+  const doors=layout.entries.map(({x,top},i)=>[x,top,
+    i<layout.landmarks.length ? layout.landmarks[i].key :
+    layout.dwellings[i-layout.landmarks.length].key.split('-')[0]]);
+  exportDistrict({pieces,windows,doors},layout);
+  require('./city-light.cjs')(p,pieces,frames,layout.dwellings.flatMap(houses.porchLights));
 
   function foundation(width,h) {
     const a=width*.5;

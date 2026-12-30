@@ -107,7 +107,7 @@ const $ = selector => document.querySelector(selector);
 const ctx = $('canvas').getContext('2d', {alpha:false});
 const {
   tau,sides,clamp,ease,group,path,line,gradient,light,star,paintGlow,glint,impulse,
-  innerLimb,outerLimb,bowHeart,haloHeart,haloBehind,jointLight,tipGleam,luminousString,
+  innerLimb,outerLimb,bowHeart,haloHeart,haloBehind,jointLight,tipGleam,luminousString,stringDepth,
   paintBolt,nockedBolt,radiance,crown,altar,arrowWake,arrowSpeed,sealAt,sealLife,windStrokes,sunSeal,relicLight,
   dialSector,constellation,splinter,burst,sparks
 }=oathBowPaint(ctx,sprite);
@@ -119,17 +119,18 @@ function sprite(key,x=0,y=0,sx=1,sy=sx,angle=0,opacity=1){
 }
 
 // 射击响应不等蓄力动画。松弦快，回弦慢，重新搭上箭后留一段满弦停顿。
+const nockStart=.23,pullStart=.275;
 function drawPose(age){
   const u=clamp(age/.79);
-  if(u<.23){
+  if(u<nockStart){
     const snap=1-ease(0,.061,u);
     const rebound=.49*Math.sin(Math.PI*clamp(u/.136));
     return {draw:snap-rebound,load:0};
   }
-  const load=ease(.23,.49,u);
-  const pull=ease(.275,.888,u);
+  const load=ease(nockStart,.49,u);
+  const pull=ease(pullStart,.888,u);
   const draw=.084*load+.916*(1-(1-pull)**1.23);
-  return {draw,load};
+  return {draw,load:load*ease(pullStart,.30,u)};
 }
 
 function shotMotion(age){
@@ -201,13 +202,12 @@ function bowRig(draw,lift,open,motion,age=1,departing=null){
   const sx=.9536*size, sy=.688*size;
   const bend=limbBend(draw,age);
   const mix=(a,b)=>a+motion.rigid*(b-a);
-  const shoulder=mix(.08*(bend-.42),0);
+  const shoulder=mix(-.01+.0564*bend,.05);
   const hingeX=37*Math.cos(shoulder),hingeY=37*Math.sin(shoulder);
-  const tip=mix(13.75+10.25*bend,18);
-  const tension=ease(16,23.8,tip);
+  const clampX=25*Math.cos(shoulder)-2*Math.sin(shoulder),clampY=25*Math.sin(shoulder)+2*Math.cos(shoulder);
+  const tip=24,tilt=.0416;
   const gap=mix(open*(14.85+1.06*follow-.8*(1-bend)+.7*settle+1.8*shot.flex),15);
-  const drift=mix(open*(-5.2+lag-1.2*shot.flex),1.646);
-  const tilt=mix(.065*(bend-.36)-open*(.188+.028*follow+.024*settle),-.18);
+  const drift=gap*hingeY/hingeX+(1-motion.rigid)*open*(lag-1.2*shot.flex);
   const arrow=arrowPose(draw,lift,motion);
   // 弦心与弓心一起随箭尾回弹，快箭越过空弦极限后不再牵动弓臂。
   let height=motion.height;
@@ -221,9 +221,9 @@ function bowRig(draw,lift,open,motion,age=1,departing=null){
   const tail=(arrow.nock+height)/sy;
   const x=39*Math.cos(tilt)-tip*Math.sin(tilt);
   const y=hingeY+drift+39*Math.sin(tilt)+tip*Math.cos(tilt);
-  const halfChord=sx*(76+21.1*open);
+  const halfChord=sx*(76+14*clamp(open));
   const pull=(tail-y)*sy;
-  const lever=mix((Math.sqrt(Math.max(0,halfChord**2-pull**2))/sx-hingeX-gap)/x,.82224);
+  const lever=mix((Math.sqrt(Math.max(0,halfChord**2-pull**2))/sx-hingeX-gap)/x,.850291);
   const armX=(hingeX+gap+x*lever)*sx,armY=y*sy;
   const span=tail*sy;
   const arm2=armX**2+armY**2;
@@ -231,12 +231,29 @@ function bowRig(draw,lift,open,motion,age=1,departing=null){
   const width=Math.sqrt(Math.max(0,arm2-depth**2));
   const swing=Math.atan2(depth,width)-Math.atan2(armY,armX);
   const tipX=width/sx,tipY=depth/sy;
-  return {sx,sy,shoulder,hingeX,hingeY,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,halfChord,pull,tension,swing,height};
+  return {sx,sy,shoulder,hingeX,hingeY,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,halfChord,pull,clampX,clampY,swing,height};
 }
 
-function bow(t,lift,open,flare,age,motion,rig){
+// 对齐游戏 Pose::releaseString。分镜只需处理正射，箭尾使用画面上这一支箭的实际位置。
+function stringPose(age,rig,departing){
+  const {tipY,tail,sy,height}=rig;
+  const p=clamp(age/.79),depth=tail-tipY;
+  if(p>=nockStart){
+    const reach=depth*ease(nockStart,pullStart,p);
+    const taut=ease(.06,.47,drawPose(age).load);
+    return {center:tipY+reach,bend:reach*(1-taut)};
+  }
+  const travel=departing?Math.max(0,(departing.nock+height)/sy-tipY):0;
+  const release=travel*(1-ease(.09,.15,p));
+  const pull=release*ease(0,.8*depth,release);
+  const ring=-2.6*impulse(p,.083,.104,.127)+.85*impulse(p,.127,.141,.158);
+  const bend=release-pull+ring*(1-ease(0,5,release*sy))/sy;
+  return {center:tipY+pull+bend,bend};
+}
+
+function bow(t,lift,open,flare,age,motion,rig,departing){
   const {draw,load}=drawPose(age);
-  const {height,sx,sy,shoulder,hingeX,hingeY,tip,gap,drift,tilt,tipX,tipY,lever,arrow,tail,tension,swing}=rig;
+  const {height,sx,sy,shoulder,hingeX,hingeY,tip,gap,drift,tilt,tipX,tipY,lever,arrow,swing}=rig;
   const joint=jointLight(t,gap,drift,open,age,draw);
   joint.spread-=.17*joint.shot*motion.rigid;
   const show=ease(.08,.92,open),loose=1-motion.rigid;
@@ -246,17 +263,18 @@ function bow(t,lift,open,flare,age,motion,rig){
   const jx=(hingeX-37+joint.x)*sx,jy=(hingeY+joint.y)*sy;
   const cx=(jx*Math.cos(swing)-jy*Math.sin(swing))/sx;
   const cy=(jx*Math.sin(swing)+jy*Math.cos(swing))/sy;
-  const available=tail+(tipY-tail)*cx/tipX-cy;
+  const {center,bend}=stringPose(age,rig,departing);
+  const available=stringDepth(cx/tipX,tipY,center,bend)-cy;
   joint.pendant=Math.min(joint.pendant,clamp((available-5.5)/(14.3*joint.spread*1.49/1.075)));
-  group(0,-height,sx,sy,0,1,()=>luminousString(t,tipX,tipY,tail,open,draw,load,age));
+  group(0,-height,sx,sy,0,1,()=>luminousString(t,tipX,tipY,center,open,draw,load,age,bend));
   for(const s of sides) group(0,-height,s*sx,sy,s*swing,1,()=>{
     if(open>0) group(hingeX-37,hingeY,1,1,0,1,()=>haloBehind(joint));
     group(hingeX+gap,hingeY+drift,lever,1,0,1,()=>{
       ctx.rotate(tilt);
       ctx.translate(-37,0);
-      outerLimb(tip,open,tension);
+      outerLimb(tip,open);
       tipGleam(tip,joint);
-      sprite('oath-tip',76,tip,1/lever,blade,.31*motion.rigid-.038*motion.follow*loose,show);
+      sprite('oath-tip',76,tip,1/lever,blade,.10*motion.rigid-.038*motion.follow*loose,show);
       star(76,tip,8,show*spark);
     });
     group(0,0,1,1,shoulder,1,()=>innerLimb(open));
@@ -267,7 +285,7 @@ function bow(t,lift,open,flare,age,motion,rig){
 }
 
 // 机架位置参照 OathMount::pose。退回时先接合，再由两侧支臂接住完整的弓。
-function mechanism(p,t){
+function mechanism(p,t,rig){
   const k=1-ease(.01,.61,p), lock=ease(.73,.97,k);
   sprite('hatch-'+Math.round(28*k));
   if(k<.67) return;
@@ -276,7 +294,8 @@ function mechanism(p,t){
     sprite('cog',0,33.9,.64,.64,spin);
     for(const side of sides){
       const x=side*(42+15*lock)*.64, y=(35-17*lock)*.64;
-      const dx=side*(18.56+5.28*lock), dy=25.6-24.22*lock;
+      const dx=side*(18.56+(rig.clampX*rig.sx-18.56)*lock);
+      const dy=25.6+(rig.clampY*rig.sy-rig.height-25.6)*lock;
       sprite('arm',x,y,Math.hypot(dx-x,dy-y)/40,.648,Math.atan2(dy-y,dx-x));
       sprite('joint',dx,dy,.705);
       sprite('cog',side*34.56,32,.578,.578,-side*spin);
@@ -297,7 +316,8 @@ function wings(t,lift,open,age,motion,rig){
     const sx=mix(base*(1-.135*flex),.937);
     const sy=mix((.74+.21*spread+.019*breath)*(1-.11*flex),.904);
     const x=mix((16+2*open)*base,17.3);
-    const y=mix(-11*lift-8*open-motion.wings+1.9*flex+motion.height,-10);
+    const root=17.3*rig.hingeY*rig.sy/(rig.hingeX*rig.sx)-10;
+    const y=mix(-11*lift-8*open-motion.wings+1.9*flex+motion.height,root);
     const angle=mix(.008*spread-.014*open*motion.follow+(.114+.038*i)*flex,-.027);
     for(const s of sides) group(0,-motion.height,s,1,s*rig.swing,1,()=>{
       sprite('pinion-'+i,x,y,sx,sy,angle);
@@ -542,14 +562,14 @@ function render(t,p,age,controlsGod=divine,since=t-changedAt,launch=null){
   constellation(array);
   orbit(array,false);
   radiance(t,lift,flare,motion);
-  mechanism(p,t);
+  mechanism(p,t,rig);
   altar(t,p,motion,age);
   wings(t,lift,open,age,motion,rig);
   burst(array);
   orbit(array,true);
   sparks(array);
   motes(t,lift,flare);
-  bow(t,lift,open,flare,age,motion,rig);
+  bow(t,lift,open,flare,age,motion,rig,departing);
   // 同一段接缝在脱开和扣合的瞬间各闪一次，两枚光点始终贴着榫口。
   const latchFlash=Math.sin(Math.PI*ease(.31,.53,p))**4;
   const lx=34*rig.sx*Math.cos(rig.shoulder), ly=34*rig.sy*Math.sin(rig.shoulder);
@@ -558,7 +578,7 @@ function render(t,p,age,controlsGod=divine,since=t-changedAt,launch=null){
     const y=-motion.height+lx*Math.sin(rig.swing)+ly*Math.cos(rig.swing);
     light(x,y,14,10,'#46f5ff',.81*latchFlash);
     star(x,y,7.8,latchFlash);
-    star(s*23.84,1.38,4.8,Math.sin(Math.PI*ease(.01,.235,p))**6);
+    star(s*rig.clampX*rig.sx,rig.clampY*rig.sy-rig.height,4.8,Math.sin(Math.PI*ease(.01,.235,p))**6);
   }
   const caption=controlsGod ? 1-ease(1.35,1.95,since) : 1;
   if(departing) release(age,motion,departing,launch?.divine??controlsGod,camera,caption);

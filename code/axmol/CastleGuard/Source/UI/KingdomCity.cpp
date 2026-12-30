@@ -55,6 +55,8 @@ void KingdomCity::setAmounts(long long coins, int crystals)
 void KingdomCity::open(int stage, int tier, bool autoBow)
 {
     _story.reset();
+    _clock.follow(std::nullopt);
+    syncLight();
     _order.reset(tier, autoBow);
     queue(CityStory::None);
     _elapsed = 0;
@@ -80,6 +82,7 @@ bool KingdomCity::reading() const { return _book && _book->isVisible(); }
 
 void KingdomCity::play(CityStory story, bool replay)
 {
+    if (isWelcome(story)) _order.welcome();
     _story.begin(story, replay, _order);
 }
 
@@ -107,9 +110,33 @@ KingdomCity::Action KingdomCity::touch(Vec2 point)
     return Action::None;
 }
 
+void KingdomCity::syncLight()
+{
+    if (!_clock.sample(std::time(nullptr))) return;
+    _district->setPeriod(_clock.period());
+    _gateFoot->setColor(_district->wallTint());
+    AXLOGI("[OathTower][City] period={}", int(_clock.period()));
+}
+
+#if CG_DEBUG_TOOLS
+void KingdomCity::previewGreeting(std::optional<CityTime> period)
+{
+    interruptWelcome();
+    _clock.follow(period);
+    syncLight();
+    if (period) queue(greetingFor(*period), true);
+}
+#endif
+
+void KingdomCity::interruptWelcome()
+{
+    if (isWelcome(_next)) queue(CityStory::None);
+    if (_story.welcoming()) _story.reset();
+}
+
 void KingdomCity::advance(float dt)
 {
-    if (reading()) { _book->advance(dt); return; }
+    if (reading()) { interruptWelcome(); _book->advance(dt); return; }
     _elapsed += dt;
     // 主场景只在所有面板关闭后推进城内时间。连续拨动只传达最后一条有效指令。
     if (dt > 0 && _order.pending())
@@ -118,20 +145,21 @@ void KingdomCity::advance(float dt)
         if (_order.deliver(_story.elapsed() + dt))
             AXLOGI("[KingdomUI] bell arrived tier={} mounted={}", _order.display().tier, _order.display().mounted);
     }
-    else if (dt > 0 && _next != CityStory::None && (!_story.sending() || _story.elapsed() >= 2.65f))
+    else if (dt > 0 && _next != CityStory::None && (!_story.sending() || _story.elapsed() >= 2.65f) &&
+             !(_story.welcoming() && _next == CityStory::Convoy && !_replayNext))
     {
         play(_next, _replayNext);
         queue(CityStory::None);
     }
     _story.advance(dt);
     const int opacity = _district->night();
-    const int speed = std::max(1, static_cast<int>(dt * 315));
-    const int goal = illuminated() ? 255 : 0;
+    const int speed = dt > 0 ? std::max(1, static_cast<int>(dt * 315)) : 255;
+    const int goal = _story.lanterns() ? 255 : 0;
     if (opacity != goal)
     {
         const int shade = opacity + std::clamp(goal - opacity, -speed, speed);
         _district->setNight(static_cast<uint8_t>(shade));
-        _gateFoot->setColor(Color3B(255 - 116 * shade / 255, 255 - 102 * shade / 255, 255 - 64 * shade / 255));
+        _gateFoot->setColor(_district->wallTint());
     }
     _glow->setScale(.83f + .09f * std::sin(_elapsed * 4.6f));
     _glow->setOpacity(static_cast<uint8_t>(139 + 38 * std::sin(_elapsed * 7.23f)));

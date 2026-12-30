@@ -12,6 +12,7 @@ private:
     void update(float dt) override;
     OathMount _mount;
     BowLimbs _bow;
+    const bow_motion::Pose _display = bow_motion::Pose::sample(0, 0, BowPose::unloaded());
     ax::Node* _rotor = nullptr;
     int _tier = 0;
     float _time = 0;

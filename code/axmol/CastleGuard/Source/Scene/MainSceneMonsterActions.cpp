@@ -61,6 +61,10 @@ void MainScene::releaseMonsterAction(Monster& m)
     switch (m.attack.action())
     {
     case MonsterAction::CrownVolley:
+        _oath.boss.volley(m.instanceId);
+        if (m.attack.cue().strikes == 1 && _mode->mode == GameMode::Campaign)
+            AXLOGI("[BossBattle] volley released stage={} id={} projectiles={}",
+                   _levelIndex + 1, m.instanceId, MonsterAttack::fanCount);
         for (int i = 0; i < MonsterAttack::fanCount; ++i)
             _enemyBolts.fire(center, {m.targetPos + Vec2(MonsterAttack::fanOffset(i), 0),
                                       attackPower(m), m.instanceId, m.attack.action()});

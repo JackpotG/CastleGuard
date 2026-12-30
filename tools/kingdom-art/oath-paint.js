@@ -81,14 +81,14 @@ function oathBowPaint(ctx, sprite = () => {}) {
     star(35,-4,1.6+.7*open,.86);
   }
 
-  function outerLimb(tip,open,tension){
+  function outerLimb(tip,open){
     // 与 BowLimbs 的机架臂和鎏金臂交叠时序一致，展开途中也不跳轮廓。
-    group(0,0,1,1,0,1-ease(.82,1,open),()=>mountedLimb(tip,tension));
+    group(0,0,1,1,0,1-ease(.82,1,open),()=>mountedLimb(tip));
     group(0,0,1,1,0,open,()=>gildedLimb(tip));
   }
 
-  function mountedLimb(tip,tension){
-    const mid=tip*.43-4.3*tension;
+  function mountedLimb(tip){
+    const mid=tip*.43-4.3*ease(16,23.8,tip);
     path([36,-5,50,mid-7,65,tip-6,74,tip-2,84,tip-13,81,tip+2,74,tip+6,62,tip+1,
       49,mid+3,36,7,39,1],gradient(0,-7,0,tip+7,'#fffbd7','#ffba44','#86381e','#e29429','#ffcf69'),'#582f25',2.3);
     path([38,-1,49,mid-4,65,tip-4,76,tip+2,65,tip-1,47,mid+.45,39,4],
@@ -101,7 +101,7 @@ function oathBowPaint(ctx, sprite = () => {}) {
   }
 
   // 与 Pose::gildedDepth 共用轮廓。满展时榫口处的切线与内臂平行。
-  const gildedProfile=u=>.39*u+.61*ease(0,1,u);
+  const gildedProfile=u=>ease(0,1,u);
 
   // 包金外臂。弓根和弦钉处平缓收尾，金边、白金亮面和晶蓝凹槽共用同一条弧线。
   function gildedLimb(tip){
@@ -237,21 +237,18 @@ function oathBowPaint(ctx, sprite = () => {}) {
     return ease(from,peak,age)*(1-ease(peak,end,age));
   }
 
-  // 主弦只取两端弓梢与箭尾三个点。金线、微光和传到弦上的余震都用同一条直线插值。
-  function luminousString(t,tx,ty,ny,open,draw,load,age){
-    // 弦心快速越过松弛位置时，后方留下一层逐渐变薄的弦影。
-    const recoil=impulse(age,.001,.04,.135);
-    if(recoil>0){
-      const lag=(78-ny)*recoil;
-      const ink=gradient(0,ny,0,ny+Math.max(.1,lag),'#bdffffa8','#56f2ff3f','#6fdcff00');
-      group(0,0,1,1,0,recoil*(.23+.77*open),()=>{
-        path([-tx,ty,0,ny,tx,ty,0,ny+lag],ink);
-        for(const f of [.42,.86]){
-          line([-tx,ty,0,ny+f*lag,tx,ty],f<.5?'#efffff98':'#9cffff72',1.2);
-        }
-      });
+  // 交互分镜和 BowMotion::StringProfile 共用从弦心到弦钉的横向比例。
+  function stringDepth(u,ty,ny,bend){
+    return ny+u*(ty-ny+bend*(1-u)**3);
+  }
+
+  function luminousString(t,tx,ty,ny,open,draw,load,age,bend=0){
+    const segments=bend?16:1;
+    const string=[];
+    for(let i=-segments;i<=segments;i++){
+      const u=i/segments;
+      string.push(tx*u,stringDepth(Math.abs(u),ty,ny,bend));
     }
-    const string=[-tx,ty,0,ny,tx,ty];
     line(string,'#4b2d28',2.5);
     line(string,'#fffad0',1.28);
     if(open<=0) return;
@@ -260,16 +257,23 @@ function oathBowPaint(ctx, sprite = () => {}) {
     for(const sign of sides) group(0,0,sign,1,0,open,()=>{
       const dy=ty-ny, span=Math.hypot(tx,dy);
       group(0,ny,1,1,Math.atan2(dy,tx),1,()=>{
-        const core=[0,0,span,0];
+        // 在原有直弦坐标中偏移每个采样点，金线和光点跟随相同的余振。
+        const point=u=>{
+          const shift=bend*u*(1-u)**3;
+          return [span*u+shift*dy/span,shift*tx/span];
+        };
+        const core=[];
+        for(let i=0;i<=segments;i++) core.push(...point(i/segments));
         line(core,'#55e8ff28',10+4*fire);
         line(core,'#62f4ff50',6);
         line(core,gradient(0,0,span,0,'#e29631','#29beee','#16cfee','#00b5df','#e9a942'),3.35);
         line(core,gradient(0,0,span,0,'#fff596','#ffffff','#ddffff','#ffffff','#fff5a7'),1.9);
         // 弓弦两端缠金，亮点在满弦时向箭尾汇聚，松弦时反向掠过。
         for(const f of [.10,.88]) for(let i=-1;i<=1;i++){
-          const x=span*f+i*2.65;
-          line([x-1.1,1.8,x+1.1,-1.8],'#9f551b',1.15);
-          line([x-.95,1.65,x+.9,-1.7],'#ffe78c',.83);
+          const [x,y]=point(f);
+          const cx=x+i*2.65;
+          line([cx-1.1,y+1.8,cx+1.1,y-1.8],'#9f551b',1.15);
+          line([cx-.95,y+1.65,cx+.9,y-1.7],'#ffe78c',.83);
         }
         group(0,0,1,1,0,taut*load,()=>{
           const u=(t*.5+.13)%1;
@@ -286,8 +290,9 @@ function oathBowPaint(ctx, sprite = () => {}) {
         });
         const u=clamp(age/.19);
         const wave=Math.sin(Math.PI*u);
-        light(span*u,0,17,6,'#e5ffff',wave);
-        star(span*u,0,4.4,wave);
+        const [x,y]=point(u);
+        light(x,y,17,6,'#e5ffff',wave);
+        star(x,y,4.4,wave);
       });
     });
     light(0,ny,15,9,'#ffdb58',open*(.3+.4*taut));
@@ -896,7 +901,7 @@ function oathBowPaint(ctx, sprite = () => {}) {
 
   return {
     tau,sides,clamp,ease,group,path,line,gradient,light,star,paintGlow,glint,impulse,
-    innerLimb,outerLimb,bowHeart,haloHeart,haloBehind,jointLight,tipGleam,sacredTip,luminousString,
+    innerLimb,outerLimb,bowHeart,haloHeart,haloBehind,jointLight,tipGleam,sacredTip,luminousString,stringDepth,
     paintBolt,nockedBolt,radiance,crown,altar,arrowWake,arrowSpeed,sealAt,sealLife,windStrokes,sunSeal,relicLight,
     dialSector,constellation,splinter,burst,sparks
   };

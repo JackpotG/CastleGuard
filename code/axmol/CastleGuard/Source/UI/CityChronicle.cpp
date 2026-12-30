@@ -52,8 +52,12 @@ void CityChronicle::init(Node* city, KingdomDistrict* district, Vec2 wallet)
     _caption = Node::create();
     _caption->setCascadeOpacityEnabled(true);
     _root->addChild(_caption, 5);
-    KingdomArt::place(_caption, "legend");
-    _line = KingdomArt::label(_caption, "", 0, 0, 23);
+    KingdomArt::place(_caption, "home-inscription");
+    _heading = KingdomArt::label(_caption, "", 0, 20, 18, Color4B(255,212,125,255));
+    _heading->setAdditionalKerning(3);
+    _line = KingdomArt::label(_caption, "", 0, -10, 24, Color4B(255,248,218,255));
+    _line->setAdditionalKerning(1);
+    _line->enableShadow(Color4B(9,11,22,200),Size(0,-2),0);
     // 闸门和车队从关卡匾下方经过。传令光球、飞入钱包的金币仍在前景。
     _gate = KingdomArt::place(city, "gate-0", 360, -kingdom_layout::depth, 3);
     _cart = KingdomArt::place(city, "cart", 360, -213, 3);
@@ -68,6 +72,7 @@ void CityChronicle::reset()
 {
     _gate->setVisible(false);
     _cart->setVisible(false);
+    _welcome.clear();
     _root->setVisible(false);
     for (auto* child : _root->getChildren()) child->setVisible(false);
     _story = CityStory::None;
@@ -80,10 +85,12 @@ void CityChronicle::begin(CityStory story, bool replay, const CityBowOrder& orde
 {
     reset();
     _story = story;
+    if (welcoming()) _welcome.begin(_root, *_district, story);
     _replay = replay;
     const auto cue = cityCue(story, replay, order);
     _cueTime = cue.start;
-    KingdomArt::fit(_line, cue.text, 530);
+    KingdomArt::fit(_heading, cue.heading, 112);
+    KingdomArt::fit(_line, cue.text, 496);
     _root->setVisible(active());
     if (_story == CityStory::Bell) AudioEngine::play2d("audio/oath-bell.wav", false, .46f);
     AXLOGI("[OathTower][City] story={} replay={}", int(story), replay);
@@ -93,13 +100,20 @@ void CityChronicle::advance(float dt)
 {
     if (!active()) return;
     _elapsed += dt;
-    if (_elapsed > DURATION) { reset(); return; }
+    if (_elapsed > (welcoming() ? CityWelcome::duration : DURATION)) { reset(); return; }
     showCaption();
     switch (_story)
     {
     case CityStory::Bell: signal(); break;
     case CityStory::Prayer: pray(); break;
     case CityStory::Convoy: convoy(); break;
+    case CityStory::Day:
+    case CityStory::Twilight:
+    case CityStory::Night:
+        openGate(step(0, .42f, _elapsed) - step(5.24f, CityWelcome::duration, _elapsed));
+        _district->tower()->swingBell(std::sin(_elapsed * 8) * std::exp(-_elapsed * 1.38f) * 24);
+        _welcome.sample(_elapsed);
+        break;
     case CityStory::None: break;
     }
 }
@@ -112,11 +126,11 @@ bool CityChronicle::previewMachine() const
 void CityChronicle::showCaption()
 {
     const float age = _elapsed - _cueTime;
-    const float until = std::min(2.65f - age, DURATION - _elapsed);
+    const float until = welcoming() ? 3.23f - age : std::min(2.65f - age, DURATION - _elapsed);
     _caption->setVisible(age > 0 && until > 0);
     if (!_caption->isVisible()) return;
     const float rise = step(0, .34f, age);
-    _caption->setPosition(360, -1144 + 14 * rise);
+    _caption->setPosition(360, -1148 + 8 * rise);
     _caption->setOpacity(static_cast<uint8_t>(255 * rise * step(0, .45f, until)));
 }
 
@@ -168,16 +182,21 @@ void CityChronicle::pray()
     else ripple(_wave, BOW, (_elapsed - 3.5f) / 1.25f, 1.4f, .65f);
 }
 
-void CityChronicle::convoy()
+void CityChronicle::openGate(float amount)
 {
-    const float gap = step(.05f, .65f, _elapsed) - step(1.45f, 1.98f, _elapsed);
-    const int frame = static_cast<int>(std::round(8 * gap));
+    const int frame = static_cast<int>(std::round(8 * amount));
     if (_gateFrame != frame)
     {
         _gateFrame = frame;
         KingdomArt::frame(_gate, "gate-" + std::to_string(frame));
         _gate->setVisible(frame > 0);
     }
+    _gate->setColor(_district->wallTint());
+}
+
+void CityChronicle::convoy()
+{
+    openGate(step(.05f, .65f, _elapsed) - step(1.45f, 1.98f, _elapsed));
     const float progress = step(.42f, 3.83f, _elapsed);
     const Vec2 cart(360 - 77 * step(.55f, .98f, progress), -212 - 268 * progress + std::sin(81 * progress));
     _cart->setVisible(progress > 0);

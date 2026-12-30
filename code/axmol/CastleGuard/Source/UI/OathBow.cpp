@@ -17,6 +17,7 @@ void OathBow::init(Node* world)
     _mount.init(_root);
     _orbit.init(_root);
     _limbs.init(_rotor);
+    _awakening.init(_rotor);
     _release.init(_root, _front);
     _blaze.init(_root, "rescue", -2);
     _wave.init(_root, "ripple", -1);
@@ -39,9 +40,24 @@ void OathBow::silence()
     _music = -1;
 }
 
+void OathBow::prepareReturn(bool mounted)
+{
+    _awakening.clear();
+    _handoff.prepare(mounted);
+    _caption.announce();
+}
+
+void OathBow::welcome()
+{
+    AXLOGI("[OathTower][City] bow welcome from={}", automatic() ? "machine" : "divine");
+    setControl(false);
+    _awakening.begin();
+}
+
 void OathBow::setControl(bool automatic, bool crisis)
 {
     if (!_handoff.request(automatic, crisis)) return;
+    _awakening.clear();
     _caption.announce();
     AXLOGI("[OathTower] mount={} crisis={}", automatic ? "rise" : "descend", crisis);
     if (crisis)
@@ -81,9 +97,10 @@ const Pose& OathBow::update(float dt, bool audible, int tier, float heading,
     const float turn = pi * .5f - heading;
     _rotor->setRotation(turn * degrees);
     const float deployment = 1 - ease(.01f, .61f, _handoff.position());
-    _mount.pose(deployment, tier, turn, (_pose.time * tau / 6 + deployment * 1.4f) * degrees);
+    _mount.pose(deployment, tier, turn, (_pose.time * tau / 6 + deployment * 1.4f) * degrees, _pose);
     _orbit.update(_pose);
     _limbs.update(_pose);
+    _awakening.update(dt, _pose);
 
     const float phase = _handoff.phase();
     float beat = 0;

@@ -149,6 +149,11 @@ module.exports = function architecture(p) {
     project(1,lean,0,1,0,-frontOf(side)*lean,draw);
   }
   function windowPoint(side) { return [frontOf(side)-4,-80-4*side*pitch]; }
+  function porchLights({key,side,entry,y,z}) {
+    const lamp=(u,v,size)=>[entry+u*z,y+(v+u*side*pitch)*z,size*z,y];
+    if(!key.startsWith('stall-'))return [lamp(16,-35,.78)];
+    return sides.map(s=>lamp(s*52,-27,.68));
+  }
   function home(side,market) {
     const front=frontOf(side);
     hall(front,-2,108,64,side*30,25,true,true);
@@ -310,5 +315,5 @@ module.exports = function architecture(p) {
     for(const s of sides){mullion(-9+s*41,-24,18,37,true);warmLight(-9+s*41,-41,19,32,.78)}
     warmLight(-8,-105,41,32,.74);
   }
-  return {home, homeLights, faceStreet, windowPoint, frontOf, doors, workshop, tower, archive, towerLights, workshopLights, archiveLights};
+  return {home, homeLights, faceStreet, windowPoint, porchLights, frontOf, doors, workshop, tower, archive, towerLights, workshopLights, archiveLights};
 };

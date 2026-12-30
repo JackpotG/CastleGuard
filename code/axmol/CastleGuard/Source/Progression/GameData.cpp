@@ -154,7 +154,7 @@ void GameData::save() const
         snapshot.upgradeLevels.push_back(_progression.upgradeLevel(definition.id));
     for (const auto& definition : _skills)
         snapshot.skillUnlocked[static_cast<size_t>(definition.id)] = _progression.isSkillUnlocked(definition.id);
-    PlayerSaveStore(platformPlayerSaveStorage()).save(snapshot, _upgrades, _skills);
+    if (!PlayerSaveStore(platformPlayerSaveStorage()).save(snapshot, _upgrades, _skills)) return;
     AXLOGI("[Progression][Save] committed: highestClearedStage={}, highestRewardedStage={}, coins={}, "
            "crystals={}", _campaign.highestClearedStage(), _campaign.highestRewardedStage(),
            _economy.totalCoins(), _economy.totalCrystals());
@@ -433,6 +433,8 @@ void GameData::debugApplyPlayerData(const DebugPlayerData& data)
 
 void GameData::debugResetPlayerData()
 {
+    // 清档也要丢弃未结算的击杀和检查点，不能让旧战局向新档入账。
+    _economy = EconomyModel();
     _campaign = CampaignProgressionModel(CampaignCatalog::shared().campaign().levelIds());
     loadTower({});
     DebugPlayerData defaults;
@@ -446,6 +448,34 @@ void GameData::debugResetPlayerData()
     }
     debugApplyPlayerData(defaults);
     AXLOGI("[Progression][Sandbox] player data reset to catalog defaults");
+}
+
+bool GameData::debugSaveIdle() const
+{
+    return !_economy.runActive() && !_tower.trip.active() && !_tower.journal.pending() && !_tower.journal.catchingUp();
+}
+
+PlayerSaveSnapshot GameData::debugBackup() const
+{
+    return PlayerSaveStore(platformPlayerSaveStorage()).load(_upgrades, _skills);
+}
+
+void GameData::debugRestore(const PlayerSaveSnapshot& snapshot)
+{
+    PlayerSaveStore(platformPlayerSaveStorage()).save(snapshot, _upgrades, _skills);
+    load();
+    AXLOGI("[Progression][Sandbox] restored save, stage={}", nextStage());
+}
+
+bool GameData::debugSetNextStage(int stage)
+{
+    if (!debugSaveIdle() || stage < 1 || stage > int(CampaignCatalog::shared().campaign().levels().size())) return false;
+    // 只定位战役游标。不发放首通奖励，不改变关卡亲征配置。
+    _campaign.setHighestClearedStage(stage - 1);
+    _campaign.setHighestRewardedStage(stage - 1);
+    save();
+    AXLOGI("[Progression][Sandbox] set next stage={}", nextStage());
+    return true;
 }
 #endif
 
@@ -484,27 +514,37 @@ void GameData::rewindToCheckpoint()
 
 SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalReward, oath::Outcome outcome)
 {
-    const bool away = _tower.trip.active();
-    const int crystalsBefore = _economy.totalCrystals();
+    const bool dispatched = _tower.trip.active();
     const int faithBefore = _tower.faith.points;
     const auto before = _tower.report;
     outcome.gross = _economy.runCoins();
-    auto result = away ? _economy.discardRun(victory) : _economy.settle(victory, clearCrystalReward);
+    auto result = dispatched ? _economy.discardRun(victory) : _economy.settle(victory, clearCrystalReward);
     if (result.committed)
     {
         const bool advanced = victory && _campaign.completeStage(stage, FIRST_CLEAR_LOOT_ENABLED);
         const auto& levels = CampaignCatalog::shared().campaign().levels();
-        outcome.commitBossVictories(_campaign, result.victory, away);
         result.stageAdvanced = advanced;
-        if (away && advanced)
+        if (dispatched && advanced)
         {
-            result.crystalsEarned = std::max(0, clearCrystalReward);
-            _economy.grantCrystals(result.crystalsEarned);
+            result.crystalsEarned = _economy.grantCrystals(clearCrystalReward);
             result.totalCrystals = _economy.totalCrystals();
         }
         _tower.settle(_economy, result, stage, outcome, levels,
                       nextStage(), _campaign.state());
-        if (away)
+        if (!_tower.history.entries().empty())
+        {
+            const auto& entry = _tower.history.entries().front();
+            const auto& stats = entry.stats;
+            AXLOGI("[OathTower] battle={} won={} wall={} control={} tier={} priority={} "
+                   "player={}/{} machine={}/{} reached={}/{} fastTarget={}/{} "
+                   "seals={} blocked={} spell={} order={} tower={} miracle={}",
+                   entry.stage, entry.victory, entry.wall, int(entry.control), entry.tier, int(entry.policy),
+                   stats.player.hits, stats.player.shots, stats.machine.hits, stats.machine.shots,
+                   stats.reached, stats.runners, stats.atRunners, stats.mixedVolleys,
+                   stats.seals, stats.blockedArrows,
+                   stats.playerSpells, stats.machineSpells, stats.tower, stats.miracle);
+        }
+        if (dispatched)
         {
             result.coinsEarned = _economy.totalCoins() - result.totalCoins;
             result.totalCoins = _economy.totalCoins();
@@ -513,16 +553,16 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
                    _tower.report.lost, _tower.report.raided, int(_tower.report.stop));
         }
         const int xp = _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
-        if (away && _tower.journal.catchingUp())
+        if (dispatched && _tower.journal.catchingUp())
         {
             const auto& r = _tower.report;
             const int raid = r.raided - before.raided;
-            _tower.journal.record({0, r.stop, stage, int(victory), result.coinsEarned + raid, raid,
+            _tower.journal.record({0, r.stop, r.stage, int(victory), result.coinsEarned + raid, raid,
                 _tower.trip.transit, r.costs - before.costs, r.lost - before.lost,
-                _economy.totalCrystals() - crystalsBefore, xp, _tower.faith.points - faithBefore});
+                result.crystalsEarned, xp, _tower.faith.points - faithBefore});
         }
         save();
-        AXLOGI("[Progression][Campaign][Economy] run settled: stage={}, current={}, victory={}, advanced={}, kills={}, "
+        AXLOGI("[OathTower][Progression][Campaign][Economy] run settled: stage={}, current={}, victory={}, advanced={}, kills={}, "
                "coinsEarned={}, crystalsEarned={}", stage, _campaign.state().currentLevelId, victory, advanced, result.kills,
                result.coinsEarned, result.crystalsEarned);
     }

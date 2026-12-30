@@ -27,6 +27,7 @@ public:
         int totalCoins = 0;
         int totalCrystals = 0;
         std::string rewardName;
+        std::string watchSummary;
     };
 
     void init(ax::Scene* scene);

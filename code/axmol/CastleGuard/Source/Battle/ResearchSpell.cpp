@@ -111,13 +111,26 @@ int ResearchSpellLoadout::slotOf(ResearchSpellId id) const
     return it == _slots.end() ? -1 : static_cast<int>(it - _slots.begin());
 }
 
-bool ResearchSpellCasts::schedule(ResearchSpellId id, const SpellLevel& stats, SpellPoint position)
+bool SpellBurst::covers(SpellPoint center) const
+{
+    const float dx = center.x - position.x;
+    const float dy = center.y - position.y;
+    return dx * dx + dy * dy <= stats.radius * stats.radius;
+}
+
+int SpellBurst::directDamage() const
+{
+    return static_cast<int>(std::ceil(stats.damage));
+}
+
+bool ResearchSpellCasts::schedule(ResearchSpellId id, const SpellLevel& stats, SpellPoint position,
+                                  CombatSource source)
 {
     if (!std::isfinite(stats.damage) || !std::isfinite(stats.pulseInterval) || !std::isfinite(stats.castDelay) ||
         !std::isfinite(position.x) || !std::isfinite(position.y) || stats.castDelay < 0 ||
         id < ResearchSpellId::Fireball || id >= ResearchSpellId::Count || stats.damage <= 0 ||
         stats.pulses < 1 || stats.pulses > 16 || stats.pulseInterval < .05f || _casts.size() >= 64) return false;
-    _casts.push_back({id, stats, position, stats.castDelay, stats.pulses});
+    _casts.push_back({{id, stats, position, source}, stats.castDelay, stats.pulses});
     return true;
 }
 std::vector<SpellBurst> ResearchSpellCasts::advance(float delta)
@@ -129,9 +142,9 @@ std::vector<SpellBurst> ResearchSpellCasts::advance(float delta)
         cast.remaining -= delta;
         while (cast.pulses > 0 && cast.remaining <= 0)
         {
-            bursts.push_back({cast.id, cast.stats, cast.position});
+            bursts.push_back(cast.burst);
             --cast.pulses;
-            cast.remaining += cast.stats.pulseInterval;
+            cast.remaining += cast.burst.stats.pulseInterval;
         }
     }
     _casts.erase(std::remove_if(_casts.begin(), _casts.end(), [](const auto& c) { return c.pulses == 0; }), _casts.end());

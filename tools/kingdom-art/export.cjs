@@ -154,7 +154,7 @@ async function main(){
     if(!Object.hasOwn(manifest,key))throw new Error("王城物件没有对应图层 " + key);
   }
   const rowList = rows=>"  [\n"+rows.map(row=>"    "+JSON.stringify(row)).join(",\n")+"\n  ]";
-  emit("district.json",Buffer.from('{\n  "pieces":\n'+rowList(district.pieces)+',\n  "windows":\n'+rowList(district.windows)+'\n}\n'));
+  emit("district.json",Buffer.from('{\n  "pieces":\n'+rowList(district.pieces)+',\n  "windows":\n'+rowList(district.windows)+',\n  "doors":\n'+rowList(district.doors)+'\n}\n'));
   const audio=path.join(content,"audio");
   if(!verify)fs.mkdirSync(audio,{recursive:true});
   emit("bow-release.wav",require("./shot-sound.cjs")(),audio);

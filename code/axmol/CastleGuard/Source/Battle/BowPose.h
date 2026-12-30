@@ -11,6 +11,7 @@ struct BowPose
     static constexpr float reach = 66 * size * stretch;
     static constexpr float pullDistance = 25 * size * stretch;
     static constexpr float releaseReach = reach - pullDistance;
+    static constexpr float nockStart = .23f, pullStart = .275f;
 
     // 开局和装填完成都停在满弦。只有成功出箭后开始的新冷却才播放松弦。
     float draw = 1.f;
@@ -23,12 +24,15 @@ struct BowPose
     float tipDepth() const { return (17 + 10 * draw) * size * stretch; }
     float nockDepth() const { return 29 * size * stretch + pullDistance * draw; }
 
+    // 不搭箭的展示弓停在回弹结束、下一箭尚未施力的边界。战斗开局仍用满弦。
+    static BowPose unloaded() { return {0, 0, nockStart, 0}; }
+
     static BowPose sample(float remaining, float duration, float flightAge = 0)
     {
         if (duration <= 0 || remaining <= 0) return {};
         // 各阶段均按本次射击间隔取样，敏捷、增益与绞盘只需改变真实射击间隔。
         constexpr float releaseEnd = .061f, recoilEnd = .136f;
-        constexpr float nockStart = .23f, nockEnd = .49f, pullStart = .275f, fullDraw = .888f;
+        constexpr float nockEnd = .49f, fullDraw = .888f;
         // 连射在冷却递减之后发射，当帧箭已经前进。松弦追到同一帧，搭下一箭仍严格看冷却。
         const float clock = std::clamp(1.f - remaining / duration, 0.f, 1.f);
         const float progress = std::max(clock, std::min(nockStart, flightAge / duration));

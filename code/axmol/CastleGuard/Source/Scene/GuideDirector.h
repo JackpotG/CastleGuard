@@ -9,7 +9,8 @@ class GuideDirector
 {
 public:
     void init(ax::Scene* scene, PlayerSaveStorage& storage, bool veteran);
-    void reset();
+    int completedLessons() const { return _progress.saved(); }
+    void reset(int completed = 0);
     void enterCity(int cleared);
     void launch(bool manual);
     void settlement(int cleared, bool victory);

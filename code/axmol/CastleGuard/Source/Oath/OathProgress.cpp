@@ -78,11 +78,12 @@ int Faith::reward(World world, bool first, bool boss, bool rescued, bool automat
     const int devotion = first ? tuning.firstFaith + (boss ? tuning.bossFaith : 0) : 0;
     const int aid = rescued ? (world == World::Independent ? tuning.independentFaith : tuning.rescueFaith) : 0;
     const int gain = devotion + aid + (automatic && world == World::Symbiosis ? tuning.delegatedFaith : 0);
+    const int before = points;
     points = addClamped(points, gain);
     // Prayer is earned by defending the city, never by toggling control.
     if (prayers < tuning.prayerCap && (!automatic || world != World::Independent || first || rescued))
         ++prayers;
-    return gain;
+    return points - before;
 }
 
 bool Progress::act(Action action, int index, EconomyModel& wallet, int stage)

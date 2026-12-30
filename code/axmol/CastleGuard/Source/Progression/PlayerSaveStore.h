@@ -42,7 +42,8 @@ public:
     PlayerSaveSnapshot load(const std::vector<UpgradeDefinition>& upgrades,
                             const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills,
                             int legacyStageCount = 50) const;
-    void save(const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
+    // 完整快照预写成功即能在下次读档时恢复。失败时不改旧档各项。
+    bool save(const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
               const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills);
 
 private:

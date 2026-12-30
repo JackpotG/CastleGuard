@@ -193,7 +193,7 @@ void ModeHomePanel::refresh(std::optional<bool> mounted)
     {
         _city->setAmounts(economy.totalCoins(), economy.totalCrystals());
         _city->open(data.nextStage(), data.tower().machine.tier,
-                    mounted.value_or(data.attendanceAt(data.nextStage()) == Attendance::Free && data.tower().orders.autoBow));
+                    mounted.value_or(data.tower().orders.autoBow));
         return;
     }
     _wallet->setString(StringUtils::format("金币 %d     水晶 %d", economy.totalCoins(),

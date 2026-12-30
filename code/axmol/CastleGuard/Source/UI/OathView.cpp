@@ -7,6 +7,7 @@
 #include "UI/IconFrames.h"
 #include "UI/OathArt.h"
 #include "UI/WatchIllustration.h"
+#include <cinttypes>
 
 using namespace ax;
 using namespace oath;
@@ -196,7 +197,9 @@ void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const 
     {
         glyph(_pageRoot,x<0?V::currencyFrame(Currency::Coins,10):x==0?V::currencyFrame(Currency::Crystals,10):
               std::string(oath_art::FAITH),{float(x-42),431},12);
-        label(std::to_string(amount),x+14,431,18);
+        auto* balance=caption(_pageRoot,std::to_string(amount),{float(x+14),431},18);
+        // 短余额保持原位，十位数余额左侧也要和图标留出间隔。
+        balance->setPositionX(x+std::max(14.f,balance->getContentSize().width*.5f-22.f));
         x+=170;
     }
     const char* tabs[]={"守城","机件","神迹","战报"};
@@ -218,7 +221,7 @@ void OathView::show(const Progress& p,const EconomyModel& wallet,int next,const 
     case 2: miracles(p,wallet); break;
     case 3: report(p); break;
     }
-    if(!note.empty()) label(note,0,-489,17,success ? V::GREEN : V::WARNING);
+    if(!note.empty()) label(note,0,_page==0?-470:-489,17,success ? V::GREEN : V::WARNING);
 }
 void OathView::close()
 {
@@ -269,12 +272,12 @@ void OathView::monitor(const Progress& p,const WatchStatus& s)
     const auto route = p.trip.order==Order::Repeat?"重守":"推进";
     const char* state=s.crisis?"守军求援，接弓可立即救场":"进入战场，轻触即可降临守城";
     const auto text=mode==WatchMode::CatchUp?
-        StringUtils::format("%s    第 %d 关    ·    胜利 %d 场\n\n在途 %d    入库 %d\n\n正在清点离线战果\n\n剩余 %d 秒",
+        StringUtils::format("%s    第 %d 关    ·    胜利 %d 场\n\n在途 %" PRId64 "    入库 %" PRId64 "\n\n正在清点离线战果\n\n剩余 %d 秒",
             route,s.stage,p.report.wins,p.trip.transit,p.report.delivered,s.backlog):
         waiting?
-        StringUtils::format("第 %d 关已守住    ·    胜利 %d 场\n\n在途 %d    入库 %d\n\n%d 秒后%s第 %d 关\n\n守军正收拢队伍，清点战利品",
+        StringUtils::format("第 %d 关已守住    ·    胜利 %d 场\n\n在途 %" PRId64 "    入库 %" PRId64 "\n\n%d 秒后%s第 %d 关\n\n守军正收拢队伍，清点战利品",
             p.report.stage,p.report.wins,p.trip.transit,p.report.delivered,s.regroup,route,s.stage):
-        StringUtils::format("%s    第 %d 关    第 %d 波    %02d:%02d\n\n城墙 %d%%    胜利 %d 场\n\n在途 %d    入库 %d\n\n%s",
+        StringUtils::format("%s    第 %d 关    第 %d 波    %02d:%02d\n\n城墙 %d%%    胜利 %d 场\n\n在途 %" PRId64 "    入库 %" PRId64 "\n\n%s",
             route,s.stage,s.wave,s.elapsed/60,s.elapsed%60,s.wall,p.report.wins,p.trip.transit,p.report.delivered,state);
     if(_progress->getString()!=text) _progress->setString(text);
 }
@@ -305,7 +308,7 @@ void OathView::hud(bool playing,const Progress& p,const Battle& b,bool crisis)
         oath_art::showIcon(c.icon,frame,20);
         if(c.text->getString()!=title) c.text->setString(title);
     };
-    show(0,p.machine.tier && b.canDelegate(),b.automatic?oath_art::FAITH:oath_art::part(Ring),
+    show(0,p.machine.tier,b.automatic?oath_art::FAITH:oath_art::part(Ring),
          b.automatic?(crisis?"紧急降临":"降临"):"自动");
     const char* names[]={"止息","庇护","裁决","引路"};
     const char* next[]={"贯穿","庇护","齐射","召回"};

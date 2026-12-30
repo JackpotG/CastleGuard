@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <optional>
 #include <map>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -100,8 +99,6 @@ struct LevelConfig
     BattleRule rule = BattleRule::None;  // 每关最多一个战场规则，开战前展示
 
     Attendance presence = Attendance::Free;
-    std::set<std::string> bossIds() const;
-    Attendance requiredAttendance(const std::set<std::string>& personalBossWins) const;
     int configuredEnemyCount() const;
 };
 

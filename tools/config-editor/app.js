@@ -535,7 +535,7 @@ function renderLevels() {
     <div class="field-grid">${field("level", "name", "关卡名称", level.name)}${field("level", "clearCrystals", "通关水晶", level.clearCrystals, "number")}
     <label class="field"><span>稳定关卡 ID</span><input value="${escapeHtml(level.id)}" readonly></label>
     <label class="field"><span>所属章节</span><select data-action="move-level-chapter" data-id="${escapeHtml(level.id)}">${options(documentData().chapters.map(item => item.id), level.chapter, Object.fromEntries(documentData().chapters.map(item => [item.id, item.name])))}</select></label>
-    <label class="field"><span>神明亲征</span><select data-scope="level" data-field="presence">${options(["", "tutorial", "story"], level.presence ?? "", {"":"自动识别 · 首领须亲征首胜", tutorial:"新手教学 · 必须亲征", story:"关键剧情 · 必须亲征"})}</select></label>
+    <label class="field"><span>神明亲征</span><select data-scope="level" data-field="presence">${options(["", "tutorial", "story", "boss"], level.presence ?? "", {"":"允许派遣守军", tutorial:"新手教学 · 必须亲征", story:"关键剧情 · 必须亲征", boss:"首领演出 · 必须亲征"})}</select></label>
     <label class="line"><input type="checkbox" data-scope="level" data-field="locked" ${level.locked ? "checked" : ""}> 保留为手工关卡</label></div>
     ${renderLevelModifiers(level)}
     ${renderLevelMonsterOverrides(level)}

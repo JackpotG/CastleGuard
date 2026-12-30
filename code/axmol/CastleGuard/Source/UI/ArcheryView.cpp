@@ -164,30 +164,29 @@ void TutorialView::layout(const Rect& viewport)
     _back->setPosition(slot.getMidX(), slot.getMidY());
 }
 
-void TutorialView::show(const char* message, Placement placement)
+void TutorialView::show(const char* field, const char* gate)
 {
-    if (_shown == message && _placement == placement) return;
-    _placement = placement;
-    _shown = message;
-    _guidance->setVisible(!_shown.empty() && placement == Placement::Field);
-    _back->setVisible(!_shown.empty() && placement == Placement::Gate);
-    if (_shown.empty()) return;
-    if (placement == Placement::Field)
+    if (_fieldText != field)
     {
-        KingdomArt::fit(_lesson, _shown, 480);
-        return;
+        _fieldText = field;
+        _guidance->setVisible(!_fieldText.empty());
+        if (!_fieldText.empty()) KingdomArt::fit(_lesson, _fieldText, 480);
     }
+    if (_gateText == gate) return;
+    _gateText = gate;
+    _back->setVisible(!_gateText.empty());
+    if (_gateText.empty()) return;
     // 小屏上按语义分行。短句居中，长句的第二行给出具体动作。
     for (const std::string_view separator : {" · ", "，", "。"})
     {
-        const auto pos = _shown.find(separator);
-        if (pos == std::string::npos || pos + separator.size() >= _shown.size()) continue;
+        const auto pos = _gateText.find(separator);
+        if (pos == std::string::npos || pos + separator.size() >= _gateText.size()) continue;
         _lead->setPositionY(13);
-        KingdomArt::fit(_lead, _shown.substr(0, pos), 226);
-        KingdomArt::fit(_line, _shown.substr(pos + separator.size()), 226);
+        KingdomArt::fit(_lead, _gateText.substr(0, pos), 226);
+        KingdomArt::fit(_line, _gateText.substr(pos + separator.size()), 226);
         return;
     }
     _lead->setPositionY(0);
-    KingdomArt::fit(_lead, _shown, 226);
+    KingdomArt::fit(_lead, _gateText, 226);
     _line->setString("");
 }

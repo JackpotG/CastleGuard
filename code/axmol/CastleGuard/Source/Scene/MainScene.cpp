@@ -24,6 +24,7 @@
  ****************************************************************************/
 
 #include "Scene/MainScene.h"
+#include "UI/WatchReview.h"
 #include "Progression/PlayerSaveStore.h"
 #include "Battle/MonsterCatalog.h"
 #include "Scene/KingdomLayout.h"
@@ -305,10 +306,7 @@ void MainScene::buildBattlefield()
     _castleDefenseView.clearProjectiles();
     _effects.clear();
     _arrowRain.clear();
-    _aimingSkill = -1;
-    _aimDragging = false;
-    _skillHud.hideIndicator();
-    _skillHud.hideHint();
+    clearSkillAim();
 
     // ==================== 伪 2.5D 斜俯视（原作构图） ====================
     // 城墙在底（横条），地面在上；怪物从顶缘按车道推进
@@ -464,10 +462,7 @@ void MainScene::openBattleSettings()
 {
     if (_gameState != GameState::update) return;
     stopContinuousFire();
-    _aimDragging = false;
-    _aimingSkill = -1;
-    _skillHud.hideIndicator();
-    _skillHud.hideHint();
+    clearSkillAim();
     _battleSettings.setHomeName(_mode->homeName);
     if (GameData::getInstance().tower().trip.startMs) pauseExpedition();
     _battleSettings.show();
@@ -488,9 +483,7 @@ void MainScene::closeBattleSettings()
 void MainScene::returnHome()
 {
     stopContinuousFire();
-    _aimDragging = false;
-    _aimingSkill = -1;
-    _skillHud.hideIndicator();
+    clearSkillAim();
     _battleSettings.hide();
     clearLevelModifiers();
     if (GameData::getInstance().tower().trip.active()) GameData::getInstance().recall(oath::Stop::Manual);
@@ -532,7 +525,7 @@ void MainScene::onImGuiDraw()
     const ImVec2 origin = mainViewport->WorkPos;
     const ImVec2 viewport = mainViewport->WorkSize;
     const ImVec2 initialSize(std::min(460.0f, viewport.x - 32.0f),
-                             std::min(350.0f, viewport.y - 32.0f));
+                             std::min(522.0f, viewport.y - 32.0f));
     const ImVec2 expanded(origin.x + viewport.x - initialSize.x - 16.f,
                           origin.y + viewport.y - initialSize.y - 16.f);
     ImGui::SetNextWindowPos(expanded, ImGuiCond_FirstUseEver);
@@ -595,6 +588,24 @@ void MainScene::onImGuiDraw()
         if (ImGui::BeginTabItem("开发模式控制"))
         {
             drawDevelopmentControlTab();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("存档"))
+        {
+            ImGui::SeparatorText("王城归来演出");
+            auto* city = _campaignMenuPanel->city();
+            ImGui::BeginDisabled(!isCampaignCityMenuOpen() || _campaignTransitioning || city->reading() ||
+                                 city->awaitingBell() || _oathView.opened() || _upgradePanel->isVisible());
+            if (ImGui::Button("白昼 · 军礼")) city->previewGreeting(CityTime::Day);
+            ImGui::SameLine();
+            if (ImGui::Button("黎明 · 晨钟")) city->previewGreeting(CityTime::Dawn);
+            if (ImGui::Button("黄昏 · 暮钟")) city->previewGreeting(CityTime::Dusk);
+            ImGui::SameLine();
+            if (ImGui::Button("夜晚 · 守夜")) city->previewGreeting(CityTime::Night);
+            ImGui::SameLine();
+            if (ImGui::Button("随本地时间")) city->previewGreeting(std::nullopt);
+            ImGui::EndDisabled();
+            _sandboxSaves.draw(GameData::getInstance());
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("展台"))
@@ -956,7 +967,7 @@ void MainScene::drawSandboxTab()
     }
 
     ImGui::SeparatorText("持久化玩家数据");
-    ImGui::TextDisabled("修改草稿后点击“应用到存档”，桌面与微信存档都会立即写入。");
+    ImGui::TextDisabled("清档、备份和离线模拟请到「存档」页。");
     ImGui::InputInt("金币", &_sandboxDraft.coins, 100, 1000);
     ImGui::InputInt("水晶", &_sandboxDraft.crystals, 10, 100);
     ImGui::InputInt("已通关关数", &_sandboxDraft.highestClearedStage, 1, 1);
@@ -1013,34 +1024,6 @@ void MainScene::drawSandboxTab()
         _wallHP = std::min(_wallHP, _wallMaxHP);
         refreshEconomyHUD();
         refreshSkillHUD();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("恢复初始存档..."))
-    {
-        ImGui::OpenPopup("确认恢复初始存档");
-    }
-
-    if (ImGui::BeginPopupModal("确认恢复初始存档", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        ImGui::Text("金币、水晶、关卡进度、补给和全部升级会恢复初始值。\n本局临时击杀收益不受影响。");
-        if (ImGui::Button("确认恢复"))
-        {
-            data.debugResetPlayerData();
-            _guide.reset();
-            syncSandboxDraft();
-            refreshCampaignFacilities();
-            _wallMaxHP = data.wallMaxHealth();
-            _wallHP = std::min(_wallHP, _wallMaxHP);
-            refreshEconomyHUD();
-            refreshSkillHUD();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("取消"))
-        {
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
     }
 }
 #endif  // CG_DEBUG_TOOLS（调试层整块结束）
@@ -1114,15 +1097,21 @@ void MainScene::killMonster(Monster& m)
 }
 
 // 扣血统一入口：箭、火球、闪电都走这里。扣血与击杀分离，加新怪时不用再动伤害逻辑
-bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
+bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind, CombatSource source, const char* directSpell)
 {
     if (!m.active || m.state == MonsterState::Dead || dmg <= 0 || (kind != DamageKind::Reflected && _wallHP <= 0))
     {
         return false;
     }
-    const auto guard = m.guard.intercept(kind, kind == DamageKind::Attack && _oath.miracles.breaksShield(m.instanceId));
+    const bool dispel = kind == DamageKind::Attack && _oath.miracles.breaksShield(m.instanceId);
+    const auto guard = m.guard.intercept(kind, dispel, source);
     if (guard.kind != MonsterGuard::Kind::None)
     {
+        if (guard.seal != SealEvent::None)
+        {
+            _oath.result.stats.sealImpact(guard.seal);
+            _tutorial.sealImpact(guard.seal);
+        }
         if (guard.broken || kind == DamageKind::Attack)
         {
             const float x = guard.kind == MonsterGuard::Kind::Wood ? .43f * m.bodyR : 0;
@@ -1138,6 +1127,16 @@ bool MainScene::damageMonster(Monster& m, int dmg, DamageKind kind)
     if (_oath.miracles.marked(m.instanceId) && kind == DamageKind::Attack)
         dmg = GameData::getInstance().tower().rules.tuning.markedDamage(dmg);
     const auto result = resolveCombatDamage(m.hp, dmg, 0, m.abilities.reflection(), kind);
+    if (isBossMonster(m.type) && _mode->mode == GameMode::Campaign)
+    {
+        _oath.boss.hit(m.instanceId, result, directSpell != nullptr, m.hp == m.maxHp);
+        if (directSpell || result.remainingHealth <= 0)
+            AXLOGI("[BossBattle] stage={} id={} spell={} source={} before={} requested={} applied={} remaining={}",
+                   _levelIndex + 1, m.instanceId, directSpell ? directSpell : "-", int(source),
+                   m.hp, dmg, result.applied, result.remainingHealth);
+    }
+    // 反伤可能在本次调用中触发结算，先按出手者登记命中。
+    if (kind == DamageKind::Attack && result.applied > 0) _oath.recordHit(source);
     m.hp = result.remainingHealth;
     if (result.applied > 0) m.sinceDamage = 0.0f;  // 再生：受伤后重新计时
     if (m.hp <= 0)
@@ -1195,9 +1194,8 @@ bool MainScene::hitMonsterWithArrow(const PlayerArcher::ArrowHit& arrow)
         first = &monster;
     }
     if (!first) return false;
-    if (damageMonster(*first, arrow.damage))
+    if (damageMonster(*first, arrow.damage, DamageKind::Attack, arrow.source))
     {
-        if (_oath.automatic) ++_oath.result.hits;
         const bool killed = first->state == MonsterState::Dead;
         const Vec2 travel = arrow.position - arrow.previous;
         _archeryView.impact(first->instanceId, arrow.previous + travel * earliest, travel, first->bodyR, killed);
@@ -1369,6 +1367,7 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
                     breathSpeedSeed * (MONSTER_BREATH_SPEED_MAX - MONSTER_BREATH_SPEED_MIN);
     m.node->setScale(1.0f);  // 对象池复用时清掉上一只怪停留的呼吸缩放
     m.guard.reset(type, parameters.guardHits);
+    _oath.spawned(type);
     // 状态标记按体型缩放；show 会顺手把节点设为可见，所以紧跟着隐藏，之后由 updateMonsters 按状态显隐
     m.slowMark->show(BattleFrames::MARK_SLOW, m.bodyR);
     m.slowMark->setVisible(false);
@@ -1397,8 +1396,9 @@ void MainScene::setupMonster(Monster& m, MonsterType type, const Vec2& spawnPos,
     m.node->setVisible(true);
     if (isBossMonster(type))
     {
-        AXLOGI("[Campaign][CombatCore] boss spawned: hp={}, knockbackFactor={}", m.maxHp,
-               parameters.knockbackFactor);
+        if (_mode->mode == GameMode::Campaign) _oath.boss.spawn(m.instanceId, _waveDirector.index());
+        AXLOGI("[BossBattle][Campaign][CombatCore] boss spawned: hp={}, knockbackFactor={}, stage={}, id={}",
+               m.maxHp, parameters.knockbackFactor, _levelIndex + 1, m.instanceId);
     }
 }
 
@@ -1502,6 +1502,7 @@ void MainScene::showSkillUnlocks(const std::vector<SkillId>& skills)
 
 void MainScene::beginWave(size_t index)
 {
+    _oath.boss.restartWave(index);
     GameData::getInstance().checkpointRun();
     _waveDirector.begin(index, laneCount());
     if (_rule == BattleRule::Reinforce) spawnReinforcements(index);
@@ -1677,6 +1678,7 @@ void MainScene::updateMonsters(float delta)
                     killMonster(m);
                     break;
                 }
+                _oath.reachedWall(m.type, m.instanceId);
                 m.state = MonsterState::Attack;
                 m.attack.arrive();
 #if CG_DEBUG_TOOLS
@@ -1736,10 +1738,11 @@ void MainScene::updateMonsters(float delta)
 void MainScene::clearField()
 {
     stopContinuousFire();
+    clearSkillAim();
     clearCoinPickups();
     _archer.clear();
     _archeryView.clear();
-    _tutorialView.show("");
+    _tutorialView.show();
     for (auto& m : _monsterPool)
     {
         m.active = false;
@@ -1837,7 +1840,9 @@ void MainScene::showCampaignMenu(bool animateReturn)
     _oathView.close();
     _oathBow.silence();
     _campaignMenuPanel->open(keepBow ? std::optional<bool>(_oathBow.automatic()) : std::nullopt);
-    _oathBow.setControl(_campaignMenuPanel->city()->bowPose().mounted);
+    const bool mounted = _campaignMenuPanel->city()->bowPose().mounted;
+    if (_welcomePending && !keepBow) _oathBow.prepareReturn(mounted);
+    else _oathBow.setControl(mounted);
     _campaignMenuPanel->city()->setGuardHits(_monsterBalance.parameters(MonsterType::Buckler).guardHits);
     _archer.refreshLoaded(currentCombatStats());
     _runBuffLabel->setVisible(false);
@@ -1906,7 +1911,10 @@ void MainScene::showCurrentModeMenu()
 #if CG_DEBUG_TOOLS
 void MainScene::showDevelopmentMenu()
 {
-    GameData::getInstance().recall(oath::Stop::Manual);
+    auto& data = GameData::getInstance();
+    data.recall(oath::Stop::Manual);
+    // 单局没有派遣记录，召回不会结束本局。丢弃未结算部分，避免返回入口后仍被判为战斗中。
+    if (data.economy().runActive()) data.settlePracticeRun(false);
     _oathView.close();
     stopContinuousFire();
     _battleSettings.hide();
@@ -1998,6 +2006,10 @@ void MainScene::beginCampaignBattle(bool answered)
         return;
     }
     if (!answered && offerSummons()) return;
+    auto* city = _campaignMenuPanel->city();
+    const auto& tower = GameData::getInstance().tower();
+    if (city->depart(tower.machine.tier, tower.orders.autoBow))
+        _oathBow.setControl(city->bowPose().mounted);
     refreshCampaignFacilities();
     _campaignTransitioning = true;
     _battleRoot->setVisible(true);
@@ -2034,9 +2046,9 @@ void MainScene::launchRun(bool continueControl)
     resetBattleForRun();
     configureWaves();
     _tutorial = {};
-    if (_mode->waveSource == WaveSource::CampaignLevel &&
-        !GameData::getInstance().hasClearedLevel(currentLevel().id))
-        _tutorial.begin(CampaignCatalog::shared().campaign().levels(), _levelIndex);
+    if (_mode->waveSource == WaveSource::CampaignLevel)
+        _tutorial.begin(CampaignCatalog::shared().campaign().levels(), _levelIndex,
+                        GameData::getInstance().hasClearedLevel(currentLevel().id));
     applyLevelModifiers();
     resetOath(continueControl);
     _guide.launch(_mode->mode == GameMode::Campaign && !GameData::getInstance().tower().trip.startMs);
@@ -2106,10 +2118,7 @@ void MainScene::resetBattleForRun()
     _wallHP    = _wallMaxHP;
     configureResearchBattle();
     _skillResources.reset(supplies.manaCharm ? 2.0f : 0.0f);
-    _aimingSkill = -1;
-    _aimDragging = false;
     _archer.resetCooldown();
-    _skillHud.hideIndicator();
     _arrowRain.clear();
     _settlementView.hide();
     _upgradePanel->setVisible(false);
@@ -2120,7 +2129,6 @@ void MainScene::resetBattleForRun()
 #if CG_DEBUG_TOOLS
     _developmentMenuPanel->setVisible(false);
 #endif
-    _skillHud.hideHint();
     _pendingSettlement.reset();
     _campaignRewards.reset();
     _gameState = GameState::update;
@@ -2350,9 +2358,7 @@ void MainScene::offerRunBuff()
     }
     stopContinuousFire();
     _gameState   = GameState::pause;
-    _aimingSkill = -1;
-    _aimDragging = false;
-    _skillHud.hideIndicator();
+    clearSkillAim();
     std::array<ThreeChoiceCard, ThreeChoicePanel::CHOICE_COUNT> cards;
     const Color4B accents[] = {
         Color4B(235, 178, 61, 255), Color4B(77, 199, 163, 255),
@@ -2402,9 +2408,7 @@ void MainScene::offerCampaignReward(int stage)
     }
     stopContinuousFire();
     _gameState   = GameState::pause;
-    _aimingSkill = -1;
-    _aimDragging = false;
-    _skillHud.hideIndicator();
+    clearSkillAim();
 
     std::array<ThreeChoiceCard, ThreeChoicePanel::CHOICE_COUNT> cards;
     for (size_t i = 0; i < cards.size(); ++i)
@@ -2481,14 +2485,24 @@ void MainScene::showSettlement(bool victory)
     case SettlementKind::Campaign:
     {
         auto& data = GameData::getInstance();
-        const bool away = data.tower().trip.active();
+        const bool dispatched = data.tower().trip.active();
         _oath.result.wave = int(_waveDirector.index()) + 1;
         _oath.result.wall = int(100.f * _wallHP / _wallMaxHP);
+        _oath.result.towers = _castleDefense.stats().towers;
         _oath.result.overloaded = _oath.rite.overloaded();
         _oath.result.protection = _oath.miracles.protection();
         _oath.result.nextMs = data.tower().trip.startMs > 0 ? _expeditionClock.cursor() : 0;
+        _oath.result.stats.boss = _oath.boss.snapshot();
         result = data.settleRun(victory, stage, currentLevel().clearCrystals, _oath.result);
-        if (result.committed && away)
+        if (result.committed && _oath.result.stats.boss)
+        {
+            const auto& boss = *_oath.result.stats.boss;
+            AXLOGI("[BossBattle] stage={} won={} wall={}/{} durationMs={} firstVolleyMs={} volleys={} "
+                   "spellHits={} defeated={} lethalSpellAtFullHealth={}", stage, victory, _wallHP, _wallMaxHP,
+                   boss.durationMs, boss.firstVolleyMs, boss.volleys, boss.spellHits, boss.defeated,
+                   boss.lethalSpellAtFullHealth);
+        }
+        if (result.committed && dispatched)
         {
             _expeditionEnded = true;
             _gameState = GameState::end;
@@ -2516,10 +2530,7 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
 {
     stopContinuousFire();
     _gameState = GameState::end;
-    _aimingSkill = -1;
-    _aimDragging = false;
-    _skillHud.hideIndicator();
-    _skillHud.hideHint();
+    clearSkillAim();
 
     const auto& economy = GameData::getInstance().economy();
     SettlementView::Presentation presentation;
@@ -2528,7 +2539,14 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
     {
     case SettlementKind::Practice: presentation.mode = SettlementView::Mode::Core; break;
     case SettlementKind::Endless: presentation.mode = SettlementView::Mode::Endless; break;
-    case SettlementKind::Campaign: presentation.mode = SettlementView::Mode::Campaign; break;
+    case SettlementKind::Campaign:
+    {
+        presentation.mode = SettlementView::Mode::Campaign;
+        const auto& battles = GameData::getInstance().tower().history.entries();
+        if (result.committed && !battles.empty() && battles.front().level == currentLevel().id)
+            presentation.watchSummary = watch_review::summary(battles.front());
+        break;
+    }
     }
     presentation.victory = victory;
     presentation.hasNextStage = GameData::getInstance().hasUnclearedStages();
@@ -2569,14 +2587,22 @@ bool MainScene::isSkillAvailable(SkillId id) const
     return GameData::getInstance().isSkillUnlocked(id);
 }
 
-// 点技能按钮：再点同一个 = 取消；冷却中/蓝不足 → 提示
+void MainScene::clearSkillAim()
+{
+    _skillAim.reset();
+    _skillHud.hideIndicator();
+    _skillHud.hideHint();
+}
+
 void MainScene::tryAimSkill(int index)
 {
-    if (index < 0 || index >= SKILL_COUNT)
+    if (_gameState != GameState::update || _campaignTransitioning || index < 0 || index >= SKILL_COUNT) return;
+    using Selection = SkillAimGesture::Selection;
+    const auto selection = _skillAim.select(index, isSkillAvailable(static_cast<SkillId>(index)),
+                                            _skillResources, GameData::getInstance().spellManaCostMultiplier());
+    switch (selection)
     {
-        return;
-    }
-    if (!isSkillAvailable(static_cast<SkillId>(index)))
+    case Selection::Unavailable:
     {
         if (_researchBattle)
         {
@@ -2589,42 +2615,37 @@ void MainScene::tryAimSkill(int index)
                                : "回王城后，可在城堡工坊解锁", 1.8f);
         return;
     }
-    if (_aimingSkill == index)
-    {
-        _aimingSkill = -1;  // 取消瞄准
-        _aimDragging = false;
-        _skillHud.hideIndicator();
-        _skillHud.hideHint();
+    case Selection::Cancelled:
+        clearSkillAim();
         return;
-    }
-    const auto availability = _skillResources.availability(
-        index, GameData::getInstance().spellManaCostMultiplier());
-    if (availability == SkillResources::Availability::CoolingDown)
-    {
+    case Selection::CoolingDown:
         _skillHud.showHint("技能冷却中…", 1.2f);
         return;
-    }
-    if (availability == SkillResources::Availability::NotEnoughMana)
-    {
+    case Selection::NotEnoughMana:
         _skillHud.showHint("蓝量不足！", 1.2f);
         return;
+    case Selection::Selected:
+        break;
     }
+    // 接弓会结束后续派遣。触摸与开发快捷键都只在成功选中时交接。
     stopContinuousFire();
-    _aimingSkill = index;
+    takeCommand();
+    _skillHud.hideIndicator();
     const char* names[SKILL_COUNT] = {"火球", "冰冻", "箭雨", "闪电"};
     const std::string name = _researchBattle ? equippedSpellName(index) : names[index];
     _skillHud.showHint(StringUtils::format("「%s」按住选定落点，松开施放", name.c_str()), 0.0f);
     // 注意：预瞄阶段不显示范围圈——在战场上按下才出现（Stark 定的交互规格）
-    AXLOGD("[Progression] aiming spell: {}", name);
+    AXLOGD("[OathTower][Progression] aiming spell: {}", name);
 }
 
 void MainScene::updateAimIndicator(const Vec2& pos)
 {
-    if (_aimingSkill < 0)
+    if (!_skillAim.active())
         return;
+    const int slot = _skillAim.slot();
     float radius = ArrowRain::AREA_RADIUS;
     float directRadius = 0.0f;
-    switch (static_cast<SkillType>(_aimingSkill))
+    switch (static_cast<SkillType>(slot))
     {
     case SkillType::Fireball: radius = FIREBALL_RADIUS; break;
     case SkillType::Freeze: radius = FREEZE_RADIUS; break;
@@ -2634,37 +2655,24 @@ void MainScene::updateAimIndicator(const Vec2& pos)
         break;
     default: break;
     }
-    if (_researchBattle && _aimingSkill < ResearchSpellLoadout::COUNT)
+    if (_researchBattle && slot < ResearchSpellLoadout::COUNT)
     {
-        radius = std::min(_battleSpellStats[_aimingSkill].radius, _director->getVisibleSize().height);
-        const auto element = researchSpellElement(_battleSpells[_aimingSkill]);
+        radius = std::min(_battleSpellStats[slot].radius, _director->getVisibleSize().height);
+        const auto element = researchSpellElement(_battleSpells[slot]);
         _skillHud.showIndicator(element == SpellElement::Fire ? 0 : element == SpellElement::Ice ? 1 : 3, pos, radius, 0);
         return;
     }
-    _skillHud.showIndicator(_aimingSkill, pos, radius, directRadius);
+    _skillHud.showIndicator(slot, pos, radius, directRadius);
 }
 
 // 释放技能：扣蓝、进冷却、按类型结算。落点=手指抬起/鼠标点击处（世界坐标）
 void MainScene::castSkill(const Vec2& pos)
 {
-    const int i = _aimingSkill;
-    if (i < 0)
-    {
-        return;
-    }
+    const int i = _skillAim.slot();
+    if (i < 0) return;
+    clearSkillAim();
     // 二次校验：瞄准期间蓝量可能被其他释放扣掉，释放前必须再看一眼
-    if (!_skillResources.spend(i, GameData::getInstance().spellManaCostMultiplier()))
-    {
-        _aimingSkill = -1;
-        _aimDragging = false;
-        _skillHud.hideIndicator();
-        _skillHud.hideHint();
-        return;
-    }
-    _aimingSkill    = -1;
-    _aimDragging    = false;
-    _skillHud.hideIndicator();
-    _skillHud.hideHint();
+    if (!_skillResources.spend(i, GameData::getInstance().spellManaCostMultiplier())) return;
 
     _guide.accept(GuideTarget::Cast);
     if (_researchBattle && i < ResearchSpellLoadout::COUNT)
@@ -2672,7 +2680,7 @@ void MainScene::castSkill(const Vec2& pos)
         const auto id = _battleSpells[i];
         _researchCasts.schedule(id, _battleSpellStats[i], {pos.x, pos.y});
         if (researchSpellElement(id) == SpellElement::Fire) _fireballs.launch(_archer.position(), pos);
-        AXLOGI("[Progression] cast spell: key={}, damage={}, pulses={}, mana={}", researchSpellKey(id),
+        AXLOGI("[OathTower][Progression] cast spell: key={}, damage={}, pulses={}, mana={}", researchSpellKey(id),
             _battleSpellStats[i].damage, _battleSpellStats[i].pulses, _skillResources.mana());
         return;
     }
@@ -2747,7 +2755,7 @@ void MainScene::castSkill(const Vec2& pos)
         }
         if (nearest)
         {
-            damageMonster(*nearest, 99, DamageKind::Magic);  // 主目标：直接电穿（高伤害，为以后多血怪预留）
+            damageMonster(*nearest, LEGACY_SPELL_DIRECT_DAMAGE, DamageKind::Magic, CombatSource::Player, "legacy_lightning");
         }
         _effects.spawn(3, pos, LIGHTNING_RADIUS, 0.3f);  // 雷电劈落特效
         break;
@@ -2776,7 +2784,9 @@ void MainScene::updateSkills(float delta)
         {
             if (!monster.active || monster.state == MonsterState::Dead) continue;
             const Vec2 center = monster.node->getPosition() + Vec2(0, monster.bodyR);
-            if ((center - target).lengthSquared() < radiusSquared) damageMonster(monster, static_cast<int>(std::ceil(monster.hp)), DamageKind::Magic);
+            if ((center - target).lengthSquared() < radiusSquared)
+                damageMonster(monster, legacyAreaSpellDamage(monster.hp, _mode->mode, monster.type),
+                              DamageKind::Magic, CombatSource::Player, "legacy_fireball");
         }
         _effects.spawn(0, target, FIREBALL_RADIUS, 0.4f);
     });
@@ -2791,7 +2801,8 @@ void MainScene::updateSkills(float delta)
             Vec2 bodyCenter = m.node->getPosition() + Vec2(0, m.bodyR);
             if ((bodyCenter - position).lengthSquared() < r2)
             {
-                damageMonster(m, static_cast<int>(std::ceil(m.hp)), DamageKind::Magic);
+                damageMonster(m, legacyAreaSpellDamage(m.hp, _mode->mode, m.type),
+                              DamageKind::Magic, CombatSource::Player, "legacy_arrow_rain");
             }
         }
         _effects.spawn(2, position, 0.0f, 0.25f);
@@ -2804,7 +2815,7 @@ void MainScene::updateSkills(float delta)
 
 void MainScene::refreshSkillHUD()
 {
-    _skillHud.refresh(_skillResources, _aimingSkill,
+    _skillHud.refresh(_skillResources, _skillAim.slot(),
                       [this](int index) { return isSkillAvailable(static_cast<SkillId>(index)); });
 }
 
@@ -2915,8 +2926,6 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
         const int skillButton = _skillHud.buttonAt(t->getLocation());
         if (skillButton >= 0)
         {
-            stopContinuousFire();
-            takeCommand();
             tryAimSkill(skillButton);
             return;
         }
@@ -2926,10 +2935,9 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
             (isCombatHudPoint(point) || _combatHud.wallMeterRect().containsPoint(point)))
             return;
         // 瞄准模式下在战场【按下】：范围圈出现并开始跟随（拖动调整，抬起释放）
-        if (_aimingSkill >= 0)
+        if (_skillAim.active())
         {
-            _aimDragging = true;
-            updateAimIndicator(t->getLocation());
+            if (_skillAim.begin(t->getID())) updateAimIndicator(point);
             return;
         }
     }
@@ -2959,11 +2967,16 @@ void MainScene::onTouchesMoved(const std::vector<ax::Touch*>& touches, ax::Event
         return;
     }
     // 技能瞄准拖动：范围指示圈跟随手指（只有"战场上按下后"才进入这个状态）
-    if (_aimingSkill >= 0 && _aimDragging && !touches.empty())
+    if (_skillAim.active())
     {
-        const Vec2 point = touches[0]->getLocation();
-        if (!_combatHud.wallMeterRect().containsPoint(point) && !isCombatHudPoint(point))
-            updateAimIndicator(point);
+        for (auto* touch : touches)
+        {
+            if (!_skillAim.tracks(touch->getID())) continue;
+            const Vec2 point = touch->getLocation();
+            if (!_combatHud.wallMeterRect().containsPoint(point) && !isCombatHudPoint(point))
+                updateAimIndicator(point);
+            break;
+        }
         return;
     }
     if (_continuousFire.active())
@@ -3008,16 +3021,17 @@ void MainScene::onTouchesEnded(const std::vector<ax::Touch*>& touches, ax::Event
         return;
     }
     // 技能释放：战场上抬起手指 = 在抬起处释放
-    if (_aimingSkill >= 0 && _aimDragging && !touches.empty())
+    for (auto* touch : touches)
     {
-        _aimDragging = false;
-        const Vec2 point = touches[0]->getLocation();
+        if (!_skillAim.end(touch->getID())) continue;
+        const Vec2 point = touch->getLocation();
         if (_combatHud.wallMeterRect().containsPoint(point) || isCombatHudPoint(point))
         {
             _skillHud.hideIndicator();
             return;
         }
         castSkill(point);
+        return;
     }
 }
 
@@ -3026,11 +3040,7 @@ void MainScene::onTouchesCancelled(const std::vector<ax::Touch*>& touches, ax::E
     for (auto&& t : touches)
     {
         stopContinuousFire(t->getID());
-    }
-    if (_aimDragging)
-    {
-        _aimDragging = false;
-        _skillHud.hideIndicator();
+        if (_skillAim.end(t->getID())) _skillHud.hideIndicator();
     }
 }
 
@@ -3071,7 +3081,7 @@ void MainScene::onKeyPressed(ax::EventKeyboard::KeyCode code, ax::Event* event)
     {
         sandboxOpenUpgradePreview();
     }
-    else if (code >= EventKeyboard::KeyCode::KEY_3 && code <= EventKeyboard::KeyCode::KEY_6)
+    else if (!_guide.visible() && code >= EventKeyboard::KeyCode::KEY_3 && code <= EventKeyboard::KeyCode::KEY_6)
     {
         tryAimSkill(static_cast<int>(code) - static_cast<int>(EventKeyboard::KeyCode::KEY_3));
     }
@@ -3084,14 +3094,12 @@ void MainScene::onKeyReleased(ax::EventKeyboard::KeyCode code, ax::Event* event)
 
 void MainScene::advanceBattle(float delta)
 {
+    _oath.boss.advance(delta);
     _archeryView.advance(delta);
-    if (_aimingSkill < 0) _tutorial.advance(delta);
+    if (!_skillAim.active()) _tutorial.advance(delta);
     // 关卡变化：横幅淡出、开战前停顿。停顿期间不出怪，让玩家看清规则。
     updateLevelModifiers(delta);
     // 波次管理：JSON 数据驱动出怪（取代写死的固定间隔）
-    // 亲征必须实际开弓。等第一名敌人进入引导区后再等待输入，保留瞄准与手势教学。
-    if (_oath.needsFirstShot() && guideEnemy(Rect(_director->getVisibleOrigin(), _director->getVisibleSize())).size.width > 0)
-        return;
     if (_briefingHold <= 0.0f) updateWaves(delta);
 
     // 射箭冷却每帧衰减；沙盒“射箭无冷却”只在开发构建存在。
@@ -3126,6 +3134,26 @@ void MainScene::advanceBattle(float delta)
 
 void MainScene::update(float delta)
 {
+#if CG_DEBUG_TOOLS
+    auto& data = GameData::getInstance();
+    if (_sandboxSaves.apply(data, _guide))
+    {
+        // 旧场景的转场回调、战斗、机架和离线时钟不能继续操作新存档。
+        auto* fresh = utils::createInstance<MainScene>();
+        if (fresh)
+        {
+            fresh->_sandboxSaves = std::move(_sandboxSaves);
+            if (data.debugSaveIdle())
+            {
+                fresh->_welcomePending = false;
+                fresh->showCampaignMenu();
+            }
+            _director->replaceScene(fresh);
+        }
+        else AXLOGE("[Progression][Sandbox] failed to reopen scene after save change");
+        return;
+    }
+#endif
     switch (_gameState)
     {
     case GameState::init:
@@ -3198,15 +3226,31 @@ void MainScene::update(float delta)
             _archer.refreshLoaded(currentCombatStats());
         }
     }
-    if (isCampaignCityMenuOpen() && !_campaignTransitioning && !_oathView.opened() && !_upgradePanel->isVisible())
+    if (isCampaignCityMenuOpen() || _oathView.monitoring()) _campaignMenuPanel->city()->syncLight();
+    if (isCampaignCityMenuOpen() && (_campaignTransitioning || _oathView.opened() || _upgradePanel->isVisible()))
+    {
+        _campaignMenuPanel->city()->interruptWelcome();
+        _oathBow.endWelcome();
+    }
+    else if (isCampaignCityMenuOpen())
     {
         auto* city = _campaignMenuPanel->city();
+        const bool welcoming = city->welcoming();
+        if (_welcomePending && city->canWelcome() && !_guide.visible())
+        {
+            _welcomePending = false;
+            city->welcome();
+        }
         const bool blessed = city->blessing();
         const bool mounted = city->bowPose().mounted;
         _campaignMenuPanel->advanceCity(delta);
+        if (welcoming && !city->welcoming()) _oathBow.endWelcome();
         // 光球送达或书阁重温演出。出征回调可能已在同一帧移交给战场。
-        if (isCampaignCityMenuOpen() && mounted != city->bowPose().mounted)
-            _oathBow.setControl(city->bowPose().mounted);
+        if (isCampaignCityMenuOpen())
+        {
+            if (!welcoming && city->welcoming()) _oathBow.welcome();
+            else if (mounted != city->bowPose().mounted) _oathBow.setControl(city->bowPose().mounted);
+        }
         if (!blessed && city->blessing()) _oathBow.bless();
     }
     updateOathView(delta);

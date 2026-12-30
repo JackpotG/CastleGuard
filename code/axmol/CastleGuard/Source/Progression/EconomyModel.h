@@ -34,8 +34,9 @@ public:
     SettlementSummary discardRun(bool victory);
     bool spendCoins(int amount);
     bool spendCrystals(int amount);
-    void grantCoins(int amount);
-    void grantCrystals(int amount);
+    // 返回钱包实际增加的数量，达到余额上限时可能少于发放额。
+    int grantCoins(int amount);
+    int grantCrystals(int amount);
 #if CG_DEBUG_TOOLS
     void debugSetBalances(int coins, int crystals);
 #endif

@@ -52,6 +52,8 @@ TEST_CASE("Oath workbench packaged values reach the active machine, rules and or
     CHECK(p.rules.tuning.energyCost == values["energyCost"].GetInt());
     CHECK(p.rules.tuning.bossFaith == values["bossFaith"].GetInt());
     CHECK(p.rules.tuning.markBonus == values["markBonus"].GetInt());
+    CHECK(p.rules.advancePercent == doc["advancePercent"].GetInt());
+    CHECK(p.rules.repeatPercent == doc["repeatPercent"].GetInt());
     CHECK(p.rules.tuning.raidChance == values["raidChance"].GetInt());
     CHECK(p.machine.tuning.reloadBase == doctest::Approx(values["reloadBase"].GetDouble()));
 }
@@ -150,8 +152,10 @@ TEST_CASE("Oath workbench changes real drive, sacrifice, miracles, faith and off
     p.beginReturn(1000);
     p.trip.transit = 60;
     SettlementSummary loss{true,false,false};
-    p.settle(bank,loss,1,{},levels,1,{});
-    CHECK(p.report.lost == 60);
+    Outcome battle;
+    battle.gross = 100;
+    p.settle(bank,loss,1,battle,levels,1,{});
+    CHECK(p.report.lost == 60 + p.rules.repeatPercent);
     CHECK(p.report.raided == 10);
     CHECK(bank.totalCoins() == 390);
     CHECK(std::count(p.machine.damage.begin(),p.machine.damage.end(),20) == 1);

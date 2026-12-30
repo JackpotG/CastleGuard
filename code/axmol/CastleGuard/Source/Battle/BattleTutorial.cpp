@@ -2,11 +2,12 @@
 
 #include "Battle/MonsterCatalog.h"
 
-void BattleTutorial::begin(const std::vector<LevelConfig>& levels, size_t index)
+void BattleTutorial::begin(const std::vector<LevelConfig>& levels, size_t index, bool cleared)
 {
     *this = {};
     if (index >= levels.size()) return;
-    _enabled = true;
+    _visit = cleared ? Visit::Replay : Visit::First;
+    if (cleared) return;  // 重守仍能看到破封结果，无须再扫描初遇顺序。
     const auto& id = levels[index].id;
     if (id == "c1-01") _lesson = 1;
     if (id == "c1-02") _lesson = 2;
@@ -26,7 +27,7 @@ void BattleTutorial::begin(const std::vector<LevelConfig>& levels, size_t index)
 
 void BattleTutorial::spawned(MonsterType type, bool flank)
 {
-    if (!_enabled) return;
+    if (_visit != Visit::First) return;
     if (_lesson)
     {
         switch (_lesson)
@@ -52,11 +53,29 @@ void BattleTutorial::spawned(MonsterType type, bool flank)
     }
 }
 
+void BattleTutorial::sealImpact(SealEvent event)
+{
+    if (_visit == Visit::Inactive) return;
+    switch (event)
+    {
+    case SealEvent::None: return;
+    case SealEvent::BlockedArrow:
+        if (_sealWarned) return;
+        _sealWarned = true;
+        show(_visit == Visit::Replay ? "魔封挡下了箭" : "魔封挡下了箭 · 用伤害法术破封", Goal::Seal);
+        break;
+    case SealEvent::PlayerSpell: show("神明施法 · 魔封已破", Goal::Seal); break;
+    case SealEvent::MachineSpell: show("守军施法 · 魔封已破", Goal::Seal); break;
+    case SealEvent::Tower: show("魔法塔击碎了魔封", Goal::Seal); break;
+    case SealEvent::Miracle: show("神迹驱散了魔封", Goal::Seal); break;
+    }
+}
+
 void BattleTutorial::show(const char* text, Goal goal)
 {
     _goal = goal;
     _text = text;
-    _time = goal == Goal::Read ? 4.0f : 8.0f;
+    _time = goal == Goal::Seal ? 2.4f : goal == Goal::Read ? 4.0f : 8.0f;
 }
 
 void BattleTutorial::dismiss()

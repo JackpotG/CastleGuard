@@ -42,10 +42,10 @@ void GuideDirector::interrupt()
     hide();
 }
 
-void GuideDirector::reset()
+void GuideDirector::reset(int completed)
 {
     interrupt();
-    _progress.restore(0, false);
+    _progress.restore(completed, false);
     save();
 }
 

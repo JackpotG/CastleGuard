@@ -1,5 +1,6 @@
 #pragma once
 #include "Oath/OathProgress.h"
+#include "Oath/BossEncounter.h"
 #include <algorithm>
 #include "Battle/ArrowAim.h"
 #include "Battle/CombatDamage.h"
@@ -79,20 +80,22 @@ struct Battle
     Drive drive;
     Rite rite;
     Miracles miracles;
+    BossEncounter boss;
     Outcome result;
     MonsterInstanceId commanded = 0;
     float commandDelay = 0;
     bool automatic = false, alarm = false;
-    void begin(Attendance reason, const Progress& progress, bool continueControl, float heading);
-    bool canDelegate() const { return _attendance == Attendance::Free; }
-    bool needsFirstShot() const { return !canDelegate() && !result.manualShot; }
-    void require(Attendance reason) { _attendance = reason; result.manualShot = false; }
-    void recordShot() { if (!automatic) result.manualShot = true; }
+    void begin(const Progress& progress, bool continueControl, float heading);
+    void recordShot(int count = 1);
+    void recordTarget(MonsterInstanceId target, const std::vector<Contact>& contacts);
+    void recordHit(CombatSource source);
+    void spawned(MonsterType type);
+    void reachedWall(MonsterType type, MonsterInstanceId id);
     void coordinate(float delta, const Machine& machine, MonsterInstanceId target);
     void engage(float heading);
     bool takeOver(bool crisis);
     bool coordinates(const Progress& p) const { return automatic && p.machine.functional(Command); }
 private:
-    Attendance _attendance = Attendance::Free;
+    std::set<MonsterInstanceId> _reached;
 };
 }

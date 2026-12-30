@@ -76,6 +76,8 @@ test("story and tutorial presence follow the level ID and reject unknown values"
   assert.equal(ChapterEditor.validate(data), "");
   data.levels.reverse();
   assert.equal(data.levels.find(level => level.id === "c1-01").presence, "tutorial");
+  data.levels[0].presence = "boss";
+  assert.equal(ChapterEditor.validate(data), "");
   for (const invalid of [false, "auto", null, ""]) {
     data.levels[0].presence = invalid;
     assert.match(ChapterEditor.validate(data), /亲征/);

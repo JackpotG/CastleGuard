@@ -22,6 +22,7 @@ std::vector<LevelConfig> campaign()
 {
     std::vector<LevelConfig> v(3);
     v[0].id = "one"; v[1].id = "two"; v[2].id = "three";
+    v[2].presence = Attendance::Boss;
     v[2].waves.resize(1);
     v[2].waves[0].groups.push_back({MonsterType::Boss,1});
     return v;
@@ -156,6 +157,13 @@ TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before 
     restored.settle(bank,win,2,out,levels,3,state);
     CHECK_FALSE(restored.trip.active());
     CHECK(restored.report.stop == Stop::Boss);
+    CHECK(restored.report.stage == 3);
+    CHECK(restored.report.wave == 0);
+    CHECK(restored.report.requestsSummons(3, Attendance::Boss));
+    CHECK_FALSE(restored.report.requestsSummons(3, Attendance::Story));
+    REQUIRE_FALSE(restored.history.entries().empty());
+    CHECK(restored.history.entries().front().stage == 2);
+    CHECK(restored.history.entries().front().wave == out.wave);
     CHECK(restored.trip.regroupSeconds == 0);
     CHECK(bank.totalCoins() == 520);
     restored.stop(Stop::Manual,bank);
@@ -172,6 +180,8 @@ TEST_CASE("Oath autonomous rewards deliver once, use stable ids and stop before 
     CHECK(restored.report.lost == 65);
     CHECK(restored.report.raided <= 44);
     CHECK(restored.report.stop == Stop::Breach);
+    CHECK(restored.report.stage == 2);
+    CHECK(restored.report.wave == out.wave);
     CHECK_FALSE(restored.trip.active());
     CHECK(bank.totalCoins() == 585 - restored.report.raided);
     CHECK(std::count_if(restored.machine.damage.begin(), restored.machine.damage.end(), [](int d){return d>0;}) == 1);
@@ -217,12 +227,120 @@ TEST_CASE("Online victories and breaches deliver full gold, only replay pays gat
     }
 }
 
+TEST_CASE("A dry breach risks the existing convoy but never the warehouse")
+{
+    const auto levels = campaign();
+    for (int gross : {0, 100})
+    for (int cargo : {0, 41})
+    {
+        auto p = installed(1);
+        p.player = 1;
+        p.rules.tuning.raidChance = 100;
+        EconomyModel bank(500);
+        REQUIRE(p.start(Order::Advance,levels,1,{},100));
+        p.trip.transit = p.report.gathered = cargo;
+        p.beginReturn(1000);
+        Outcome out;
+        out.gross = gross;
+        SettlementSummary loss{true,false,false};
+        p.settle(bank,loss,1,out,levels,1,{});
+        const int collected = cargo + gross * 65 / 100;
+        CHECK(p.report.costs == gross * 35 / 100);
+        CHECK(p.report.lost == collected / 2);
+        CHECK(p.report.delivered == collected - collected / 2);
+        CHECK(p.report.raided == (gross ? 40 : 0));
+        CHECK(p.report.netCoins() == bank.totalCoins() - 500);
+        CHECK(p.rolls == 2);
+        CHECK_FALSE(p.trip.active());
+        Progress restored;
+        restored.restore(p.encode());
+        restored.stop(Stop::Breach,bank);
+        CHECK(restored.report.netCoins() == bank.totalCoins() - 500);
+    }
+}
+
+TEST_CASE("A convoy can carry multiple large battles across restart before loss and the wallet cap")
+{
+    auto p = installed(1);
+    EconomyModel bank;
+    CampaignProgressionState state;
+    state.cleared.insert("one");
+    state.rewarded.insert("one");
+    const auto levels = campaign();
+    REQUIRE(p.start(Order::Repeat,levels,2,state,100,1));
+    p.beginReturn(1000);
+    Outcome out;
+    out.nextMs = 200;
+    out.gross = 2000000000;
+    SettlementSummary win{true,true,false};
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto before = p.report.costs;
+        p.settle(bank,win,1,out,levels,2,state);
+        p.journal.record({0,Stop::None,1,1,0,0,p.trip.transit,p.report.costs - before});
+    }
+    CHECK(bank.totalCoins() == 0);
+    Progress restored;
+    restored.restore(p.encode());
+    restored.rules = p.rules;
+    CHECK(restored.report.gathered == 5200000000LL);
+    CHECK(restored.report.costs == 2800000000LL);
+    CHECK(restored.trip.transit == 5200000000LL);
+    REQUIRE(restored.journal.pending());
+    CHECK(restored.journal.entries().front().transit == restored.trip.transit);
+    CHECK(restored.journal.entries().front().costs == restored.report.costs);
+    restored.beginReturn(1500);
+    SettlementSummary loss{true,false,false};
+    restored.settle(bank,loss,1,{},levels,2,state);
+    CHECK(restored.report.lost == 2600000000LL);
+    CHECK(restored.report.delivered == std::numeric_limits<int>::max());
+    CHECK(bank.totalCoins() == restored.report.netCoins());
+    CHECK(restored.trip.transit == 0);
+}
+
+TEST_CASE("First clear by targeted order and subsequent live takeover use their own rates")
+{
+    auto p = installed(1);
+    const auto levels = campaign();
+    CampaignProgressionState state;
+    EconomyModel bank(500);
+    p.rules.advancePercent = 99;
+    p.rules.repeatPercent = 60;
+    REQUIRE(p.start(Order::Repeat,levels,1,state,100,1));
+    p.beginReturn(1000);
+    Outcome out;
+    out.gross = 100;
+    out.nextMs = 500;
+    SettlementSummary run{};
+    p.settle(bank,run,1,out,levels,1,state);
+    CHECK(p.trip.transit == 0);
+    state.cleared.insert("one");
+    state.rewarded.insert("one");
+    run = {true,true,true};
+    p.settle(bank,run,1,out,levels,2,state);
+    CHECK(p.trip.transit == 99);
+    run.stageAdvanced = false;
+    p.settle(bank,run,1,out,levels,2,state);
+    CHECK(p.trip.transit == 159);
+    CHECK(bank.totalCoins() == 500);
+    p.finishReturn(bank,1);
+    out.takeover = Takeover::Ordinary;
+    out.nextMs = 0;
+    p.settle(bank,run,1,out,levels,2,state);
+    CHECK(p.report.stop == Stop::Takeover);
+    CHECK(p.report.costs == 41);
+    CHECK(p.report.delivered == 259);
+    CHECK(p.trip.transit == 0);
+    p.stop(Stop::Manual,bank);
+    CHECK(bank.totalCoins() == 759);
+}
+
 TEST_CASE("Delivery at the wallet limit records only the coins that fit")
 {
     auto p = installed(1);
     EconomyModel bank(std::numeric_limits<int>::max()-3);
     p.trip.transit = 10;
-    p.deliver(bank);
+    CHECK(p.deliver(bank) == 3);
     CHECK(p.report.delivered == 3);
     CHECK(p.trip.transit == 0);
     CHECK(bank.totalCoins() == std::numeric_limits<int>::max());
@@ -500,7 +618,7 @@ TEST_CASE("Oath faith economies differ, active miracles have a separate per-batt
     CHECK(m.invoke(f,0,100,100,true) == Effect::Recall);
 }
 
-TEST_CASE("Oath repeat selection rejects locked stages, carries pending rewards and respects first encounters")
+TEST_CASE("Oath repeat selection rejects locked stages, carries pending rewards and respects configured gates")
 {
     auto p = installed(3);
     EconomyModel wallet;
@@ -528,9 +646,7 @@ TEST_CASE("Oath repeat selection rejects locked stages, carries pending rewards 
     state.cleared.insert("two");
     CHECK_FALSE(p.start(Order::Advance,levels,3,state,100));
     state.personalBossWins.insert("boss");
-    REQUIRE(p.start(Order::Advance,levels,3,state,100));
-    CHECK(p.trip.level == "three");
-    p.stop(Stop::Manual,wallet);
+    CHECK_FALSE(p.start(Order::Advance,levels,3,state,100));
     p.rules.autonomy = false;
     CHECK_FALSE(p.start(Order::Advance,levels,3,state,100));
     CHECK_FALSE(p.start(Order::Repeat,levels,3,state,100,1));
@@ -565,7 +681,10 @@ TEST_CASE("Oath takeover requires a real alarm for rescue and cancels scheduled 
     CHECK(b.commanded == 0);
     b.engage(1);
     b.alarm = true;
-    b.takeOver(true);
+    b.result.stats.machine.shots = 26;
+    REQUIRE(b.takeOver(true));
+    CHECK(b.result.stats.machine.shots == 26);
+    CHECK(b.result.control(true) == Control::Rescue);
     CHECK(b.result.rescued);
     CHECK_FALSE(b.takeOver(true));
 }
@@ -791,87 +910,55 @@ TEST_CASE("Oath retry and next preserve the operator but never bypass attendance
     auto p = installed(2);
     p.orders.autoBow = false;
     Battle b;
-    b.begin(Attendance::Free, p, false, 0);
+    b.begin(p, false, 0);
     CHECK_FALSE(b.automatic);
     b.engage(.5f);
-    b.result.shots = 7;
-    b.begin(Attendance::Free, p, true, .5f);
+    b.recordShot(7);
+    b.begin(p, true, .5f);
     CHECK(b.automatic);
-    CHECK(b.result.shots == 0);
+    CHECK(b.result.stats.machine.shots == 0);
+    CHECK(b.result.stats.player.shots == 0);
     CHECK_FALSE(p.trip.active());
     p.orders.autoBow = true;
     REQUIRE(b.takeOver(false));
-    b.begin(Attendance::Free, p, true, 0);
+    b.begin(p, true, 0);
     CHECK_FALSE(b.automatic);
     b.engage(0);
-    for (auto reason : {Attendance::Boss, Attendance::Tutorial, Attendance::Story})
-    {
-        b.begin(reason, p, true, 0);
-        CHECK_FALSE(b.automatic);
-        CHECK(b.needsFirstShot());
-        b.begin(Attendance::Free, p, true, 0);
-        CHECK(b.automatic);
-    }
+    b.begin(p, true, 0);
+    CHECK(b.automatic);
     p.orders.autoBow = false;
-    b.begin(Attendance::Free, p, false, 0);
+    b.begin(p, false, 0);
     CHECK_FALSE(b.automatic);
 }
 
-TEST_CASE("Oath unlocks a boss across levels only after personal victory")
+TEST_CASE("Identical bosses can require different attendance regardless of earlier victories")
 {
     auto levels = campaign();
-    auto p = installed(1);
     levels[1].waves = levels[2].waves;
-    auto& group = levels[1].waves.front().groups.front();
-    group.type = MonsterType::Normal;
-    group.types = {MonsterType::Fast, MonsterType::Boss};
-    group.count = 2;
+    auto p = installed(1);
     CampaignProgressionModel model({"one","two","three"});
     REQUIRE(model.completeStage(1, false));
-    CHECK_FALSE(p.start(Order::Repeat,levels,2,model.state(),100,2));
-    CHECK_FALSE(p.start(Order::Advance,levels,2,model.state(),100));
-    p.restore(R"({"v":1,"player":55,"tier":2,"boss":1,"hold":1,"order":1,"start":10,"level":"two","transit":18})");
-    p.rules.autonomy = true;
-    CHECK(p.checkTrip(levels,2,model.state()) == Stop::Boss);
+    REQUIRE(p.start(Order::Advance,levels,2,model.state(),100));
+    levels[1].presence = Attendance::Boss;
+    CHECK(p.checkTrip(levels,2,model.state()).reason == Stop::Boss);
     EconomyModel bank;
-    p.stop(Stop::Boss,bank);
-    CHECK(bank.totalCoins()==18);
+    p.reconcileTrip(bank,levels,model,200);
+    CHECK(p.report.requestsSummons(2, Attendance::Boss));
+    p.orders.autoBow = true;
     Battle first;
-    first.require(levels[1].requiredAttendance(model.state().personalBossWins));
-    first.engage(0);
-    CHECK_FALSE(first.automatic);
+    first.begin(p,false,0);
+    REQUIRE(first.automatic);
     first.recordShot();
-    CHECK_FALSE(first.canDelegate());
-    first.result.commitBossVictories(model,true,false); // 守住城门但未击杀首领
-    CHECK(model.state().personalBossWins.empty());
-    first.result.slainBosses.insert(MonsterType::Boss);
-    first.result.commitBossVictories(model,false,false); // 首领倒下后城破
-    CHECK(model.state().personalBossWins.empty());
-    CHECK_FALSE(p.start(Order::Advance,levels,2,model.state(),150));
-    auto delegated = first.result;
-    delegated.delegated = true;
-    delegated.commitBossVictories(model,true,false);
-    first.result.commitBossVictories(model,true,true);
-    auto idle = first.result;
-    idle.manualShot = false;
-    idle.commitBossVictories(model,true,false);
-    CHECK(model.state().personalBossWins.empty());
+    CHECK(first.result.stats.player.shots == 0);
+    CHECK(first.result.stats.machine.shots == 1);
     REQUIRE(model.completeStage(2, false));
-    first.result.commitBossVictories(model,true,false);
-    CHECK(model.state().personalBossWins.count("boss")==1);
-    REQUIRE(p.start(Order::Advance,levels,3,model.state(),200));
-    p.stop(Stop::Manual,bank);
-    REQUIRE(p.start(Order::Repeat,levels,3,model.state(),200,2));
-    CampaignProgressionState legacy;
-    legacy.cleared.insert("two");
-    CampaignProgressionModel migrated({"one","two","three"},legacy);
-    CHECK(migrated.state().personalBossWins.empty());
-    CHECK(levels[2].requiredAttendance(migrated.state().personalBossWins)==Attendance::Boss);
-    p.stop(Stop::Manual,bank);
-    CHECK_FALSE(p.start(Order::Repeat,levels,3,migrated.state(),210,2));
+    CHECK_FALSE(p.start(Order::Advance,levels,3,model.state(),200));
+    CHECK_FALSE(p.start(Order::Repeat,levels,3,model.state(),200,2));
+    levels[2].presence = Attendance::Free;
+    CHECK(p.start(Order::Advance,levels,3,model.state(),200));
 }
 
-TEST_CASE("Oath story and tutorial gates stop old orders, repeat and manual delegation even after a clear")
+TEST_CASE("Oath story and tutorial gates stop old orders and repeats but allow automatic shooting")
 {
     const auto base = campaign();
     for (const auto reason : {Attendance::Story, Attendance::Tutorial})
@@ -889,6 +976,9 @@ TEST_CASE("Oath story and tutorial gates stop old orders, repeat and manual dele
         p.settle(bank,win,1,out,levels,2,state);
         CHECK_FALSE(p.trip.active());
         CHECK(p.report.stop==(reason==Attendance::Story ? Stop::Story : Stop::Tutorial));
+        CHECK(p.report.stage == 2);
+        CHECK(p.report.wave == 0);
+        CHECK(p.report.requestsSummons(2, reason) == (reason == Attendance::Story));
         CHECK(bank.totalCoins()==100);
         CHECK_FALSE(p.start(Order::Advance,levels,2,state,200));
         state.cleared.insert("two");
@@ -896,17 +986,96 @@ TEST_CASE("Oath story and tutorial gates stop old orders, repeat and manual dele
         REQUIRE(p.start(Order::Repeat,levels,3,state,200));
         CHECK(p.trip.level=="one");
         p.trip.level="two";
-        CHECK(p.checkTrip(levels,3,state)!=Stop::None);
+        CHECK(p.checkTrip(levels,3,state).reason!=Stop::None);
         Battle b;
-        b.require(reason);
+        p.stop(Stop::Manual,bank);
+        b.begin(p,false,0);
         b.engage(0);
-        CHECK_FALSE(b.automatic);
-        CHECK(b.needsFirstShot());
-        b.recordShot();
-        CHECK_FALSE(b.needsFirstShot());
-        b.engage(0);
-        CHECK_FALSE(b.automatic);
+        CHECK(b.automatic);
     }
+}
+
+TEST_CASE("A restored repeat names the blocked level even if the next campaign level has the same gate")
+{
+    auto levels = campaign();
+    CampaignProgressionModel campaignState({"one", "two", "three"});
+    campaignState.setHighestClearedStage(2);
+    campaignState.setHighestRewardedStage(2);
+    auto old = installed(1);
+    REQUIRE(old.start(Order::Repeat, levels, 3, campaignState.state(), 100, 1));
+    old.trip.transit = 7;
+    // 旧关移动到另一位置且现在需要亲征。重守和推进都须按稳定 ID 找目标。
+    std::swap(levels[0], levels[1]);
+    levels[1].presence = Attendance::Boss;
+    CampaignProgressionModel reordered({"two", "one", "three"}, campaignState.state());
+    Progress loaded;
+    loaded.restore(old.encode());
+    loaded.rules = old.rules;
+    EconomyModel wallet(500);
+    loaded.reconcileTrip(wallet, levels, reordered, 200);
+    CHECK_FALSE(loaded.trip.active());
+    CHECK(loaded.report.stage == 2);
+    CHECK(loaded.report.wave == 0);
+    CHECK(loaded.report.stop == Stop::Boss);
+    CHECK_FALSE(loaded.report.requestsSummons(reordered.nextStage(), Attendance::Boss));
+    REQUIRE(loaded.journal.pending());
+    CHECK(loaded.journal.entries().front().stage == 2);
+    CHECK(loaded.journal.entries().front().delivered == 7);
+    CHECK(wallet.totalCoins() == 507);
+    Progress again;
+    again.restore(loaded.encode());
+    again.reconcileTrip(wallet, levels, reordered, 300);
+    CHECK(again.encode() == loaded.encode());
+    CHECK(wallet.totalCoins() == 507);
+}
+
+TEST_CASE("Pending legacy gate corrects the previous stage once, without changing battle history or money")
+{
+    const auto levels = campaign();
+    CampaignProgressionModel model({"one", "two", "three"});
+    model.setHighestClearedStage(2);
+    model.setHighestRewardedStage(2);
+    auto old = installed(1);
+    old.report.stop = Stop::Boss;
+    old.report.stage = 2;
+    old.report.wave = 4;
+    old.history.record({"two", 2, 4, 89, true, Control::Automatic, 1, Policy::Wall, Order::Advance});
+    old.journal.begin(100);
+    old.journal.record({0, Stop::Boss, 2, 1, 17, 0, 0, 3});
+    old.journal.finish();
+    EconomyModel wallet(517);
+    Progress loaded;
+    loaded.restore(old.encode());
+    loaded.reconcileTrip(wallet, levels, model, 200);
+    REQUIRE(loaded.journal.pending());
+    CHECK(loaded.report.requestsSummons(3, Attendance::Boss));
+    CHECK(loaded.report.wave == 0);
+    CHECK(loaded.journal.entries().front().stage == 3);
+    CHECK(loaded.journal.entries().front().delivered == 17);
+    CHECK(loaded.journal.entries().front().returnedAt == 100);
+    REQUIRE(loaded.history.entries().size() == 1);
+    CHECK(loaded.history.entries().front().stage == 2);
+    CHECK(loaded.history.entries().front().wave == 4);
+    const auto corrected = loaded.encode();
+    loaded.reconcileTrip(wallet, levels, model, 300);
+    CHECK(loaded.encode() == corrected);
+    // 未读记录不符或主线已跨过多关时，不能把新的首领当成旧求援的目标。
+    loaded.restore(old.encode());
+    loaded.journal.restore({{100, Stop::Story, 2}}, true);
+    const auto unrelated = loaded.encode();
+    loaded.reconcileTrip(wallet, levels, model, 300);
+    CHECK(loaded.encode() == unrelated);
+    loaded.restore(old.encode());
+    loaded.report.stage = 1;
+    loaded.history.record({"one", 1, 4, 89, true, Control::Automatic, 1, Policy::Wall, Order::Advance});
+    loaded.journal.restore({{100, Stop::Boss, 1}}, true);
+    const auto skipped = loaded.encode();
+    loaded.reconcileTrip(wallet, levels, model, 300);
+    CHECK(loaded.encode() == skipped);
+    old.journal.acknowledge();
+    old.reconcileTrip(wallet, levels, model, 400);
+    CHECK(old.journal.entries().front().stage == 2);
+    CHECK(wallet.totalCoins() == 517);
 }
 
 TEST_CASE("Offline receipts accumulate only settled deltas and survive reload without replaying rewards")

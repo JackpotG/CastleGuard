@@ -1,6 +1,7 @@
 #include "doctest/doctest.h"
 #include "rapidjson/document.h"
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -29,9 +30,12 @@ TEST_CASE("city objects and night occlusion use the same footing order, windows 
     REQUIRE(layout.IsObject());
     REQUIRE(layout.HasMember("pieces"));
     REQUIRE(layout.HasMember("windows"));
+    REQUIRE(layout.HasMember("doors"));
+    REQUIRE(layout["doors"].IsArray());
     REQUIRE(layout["pieces"].IsArray());
     REQUIRE(layout["windows"].IsArray());
-    for (const auto* frame : {"town", "night", "workshop", "clocktower", "archive", "town-ground", "town-vigil"})
+    for (const auto* frame : {"town", "night", "workshop", "clocktower", "archive", "town-ground", "town-vigil",
+                              "home-horizon", "home-moonlight", "home-seal", "home-inscription"})
         CHECK(atlas.HasMember(frame));
 
     std::map<std::string, int> counts;
@@ -62,6 +66,26 @@ TEST_CASE("city objects and night occlusion use the same footing order, windows 
                 ++matches;
         }
         CHECK_EQ(matches, 1);
+    }
+    // 每个住户、铺面与地标都只有一道门。落脚点必须在对应立面下方。
+    CHECK(layout["doors"].Size() == homes + 3);
+    for (const auto& door : layout["doors"].GetArray())
+    {
+        REQUIRE(door.IsArray());
+        REQUIRE(door.Size() == 3);
+        REQUIRE(door[2].IsString());
+        const std::string kind = door[2].GetString();
+        const bool home = kind == "stall" || kind == "cottage";
+        int found = 0;
+        for (const auto& row : layout["pieces"].GetArray())
+        {
+            const std::string key = row[0].GetString();
+            if (home ? key.find(kind + "-") != 0 : key != kind) continue;
+            const float dx = door[0].GetFloat() - row[1].GetFloat();
+            if (door[1].GetFloat() == row[2].GetFloat() + (home ? 1 : 6) &&
+                std::abs(dx) <= (home ? 10 * row[3].GetFloat() : 30.f)) ++found;
+        }
+        CHECK(found == 1);
     }
     CHECK(homes > 0);
     CHECK_EQ(homes, layout["windows"].Size());

@@ -63,6 +63,7 @@ Pose Pose::sample(float time, float handoff, const BowPose& reload, std::optiona
     v.rigid = ease(0, 1, v.open);
     v.loadBow(settle, departingNock);
     v.flexLimbs(settle);
+    v.releaseString(reload.progress, departingNock);
     return v;
 }
 
@@ -99,27 +100,30 @@ void Pose::flexLimbs(float settle)
 {
     // 悬弓的金臂、榫口和晶石保持固定间距。交接到机架时逐渐恢复原有的弯臂动作。
     bend = std::max(draw, .44f * draw) + .075f * impulse(age, .104f, .143f, .201f);
-    shoulder = blend(.08f * (bend - .42f), 0);
-    hingeX = 37 * std::cos(shoulder);
-    hingeY = 37 * std::sin(shoulder);
-    // 悬弓的外臂弧高取 18。配合根部偏移、转角和横向缩放，弦钉仍落在原稿 (86.2, 12.37)。
-    tip = blend(13.75f + 10.25f * bend, 18);
+    // 中段平展，蓝晶以外保留反曲。机架满弦时回到原画转角，空弦时只略微抬起内臂。
+    shoulder = blend(-.01f + .0564f * bend, .05f);
+    const float c = std::cos(shoulder), s = std::sin(shoulder);
+    hingeX = 37 * c;
+    hingeY = 37 * s;
+    clampX = 25 * c - 2 * s;
+    clampY = 25 * s + 2 * c;
     const float recoil = impulse(age, 0, .058f, .158f) - .32f * impulse(age, .099f, .173f, .27f);
     gap = blend(open * (14.85f + 1.06f * follow - .8f * (1 - bend) + .7f * settle + 1.8f * recoil), 15);
-    drift = blend(open * (-5.2f + 2.25f * rise - 2.8f * follow - 1.2f * recoil), 1.646f);
-    tilt = blend(.065f * (bend - .36f) - open * (.188f + .028f * follow + .024f * settle), -.18f);
-    solveString();
+    drift = gap * s / c + (1 - rigid) * open * (2.25f * rise - 2.8f * follow - 1.2f * recoil);
+    solveLimbTips();
 }
 
-void Pose::solveString()
+void Pose::solveLimbTips()
 {
     const float c = std::cos(tilt), s = std::sin(tilt);
     const float x = 39 * c - tip * s;
     const float y = hingeY + drift + 39 * s + tip * c;
-    halfChord = sx * (76 + 21.1f * open);
+    // 两种形态共用反曲外臂。搭箭后靠两端向内收表现受力，空弦时弓梢仍然上挑。
+    halfChord = sx * (76 + 14 * saturate(open));
     const float pull = (tail - y) * sy;
     const float reach = std::sqrt(std::max(0.f, halfChord * halfChord - pull * pull)) / sx;
-    lever = blend((reach - hingeX - gap) / x, .82224f);
+    // 悬弓沿用 91.73 的整臂长，榫口处金臂的切线与内臂对齐。
+    lever = blend((reach - hingeX - gap) / x, .850291f);
     if (rigid == 0)
     {
         swing = 0;
@@ -140,6 +144,30 @@ void Pose::solveString()
     tipY = depth / sy;
 }
 
+void Pose::releaseString(float progress, std::optional<float> departingNock)
+{
+    // 弓臂仍按原有受力三角形转动。只有搭箭时，弦心才必须停在搭箭点。
+    const float depth = tail - tipY;
+    if (progress >= BowPose::nockStart)
+    {
+        // 搭箭时先将弦收回箭槽，整箭在接触后显形。箭羽与箭头共用原先的刚性位移。
+        const float reach = depth * ease(BowPose::nockStart, BowPose::pullStart, progress);
+        load *= ease(BowPose::pullStart, .30f, progress);
+        const float taut = ease(.06f, .47f, load);
+        string = {tipY, reach * taut, reach * (1 - taut)};
+        return;
+    }
+
+    // 箭尾还在两钉之间时，弦心跟着真实的箭尾。逆风、暴击和连射也要在下一箭到来前松弦。
+    // 贴墙命中、回收后已没有箭尾施力，不能把弦重新拉回虚拟搭箭点。
+    const float travel = departingNock ? std::max(0.f, (*departingNock + height) / sy - tipY) : 0.f;
+    const float release = travel * (1 - ease(.09f, .15f, progress));
+    const float pull = release * ease(0, .8f * depth, release);
+    const float ring = -2.6f * impulse(progress, .083f, .104f, .127f)
+                     + .85f * impulse(progress, .127f, .141f, .158f);
+    string = {tipY, pull, release - pull + ring * (1 - ease(0, 5, release * sy)) / sy};
+}
+
 Pinion Pose::pinion(int rank, float beat) const
 {
     // 机弓三层飞羽依次展开。悬弓把羽根和整段金臂锁在同一个转轴上。
@@ -151,7 +179,9 @@ Pinion Pose::pinion(int rank, float beat) const
     const float base = .85f + .11f * spread;
     const float breath = .019f * std::sin(time * tau / 3);
     const float x = blend((16 + 2 * open) * base, 17.3f);
-    const float y = blend(-11 * lift - 8 * open - wings + 1.9f * flex + height, -10);
+    // 羽根固定在悬弓内臂上方，保留完整翼展与上扬角度。
+    const float root = 17.3f * (hingeY / hingeX) * (sy / sx) - 10;
+    const float y = blend(-11 * lift - 8 * open - wings + 1.9f * flex + height, root);
     const float c = std::cos(swing), s = std::sin(swing);
     const float angle = .008f * spread - .014f * open * follow + (.114f + .038f * rank) * flex;
     return {x * c - y * s, x * s + y * c - height,

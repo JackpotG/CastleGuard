@@ -38,7 +38,7 @@ const ChapterEditor = (() => {
     for (const level of data.levels) {
       if (!level || !validId(level.id) || levels.has(level.id)) return "关卡 ID 无效或重复";
       if (!chapters.has(level.chapter)) return "关卡所属章节不存在";
-      if (level.presence !== undefined && !["tutorial", "story"].includes(level.presence)) return "亲征类型无效";
+      if (level.presence !== undefined && !["tutorial", "story", "boss"].includes(level.presence)) return "亲征类型无效";
       if (level.locked !== undefined && typeof level.locked !== "boolean") return "关卡锁定状态无效";
       if (level.monsterOverrides !== undefined) {
         if (!level.monsterOverrides || typeof level.monsterOverrides !== "object" || Array.isArray(level.monsterOverrides))

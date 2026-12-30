@@ -8,7 +8,11 @@
 #include "rapidjson/writer.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
+#include <limits>
+#include <map>
+#include <string_view>
 
 #if AX_TARGET_PLATFORM == AX_PLATFORM_WASM
 #    include <emscripten/emscripten.h>
@@ -17,6 +21,9 @@
 namespace
 {
 constexpr int SAVE_VERSION = 7;
+constexpr const char* KEY_PENDING = "cg.save.pending";
+constexpr const char* KEY_OATH = "cg.save.oath";
+constexpr const char* KEY_EXPERIENCE = "cg.save.experience";
 constexpr const char* KEY_SAVE_VERSION = "cg.save.version";
 constexpr const char* KEY_COINS = "cg.save.coins";
 constexpr const char* KEY_CRYSTALS = "cg.save.crystals";
@@ -73,6 +80,121 @@ std::string upgradeStorageKey(const std::string& key)
 std::string skillStorageKey(const std::string& key)
 {
     return "cg.save.skill." + key;
+}
+
+std::string spellSlotKey(int slot)
+{
+    return "cg.save.research.slot." + std::to_string(slot);
+}
+
+// 检查存储损坏，包括仍能解析的金额或节点改动。正常 v7 存档无需校验码。
+std::string batchChecksum(std::string_view body)
+{
+    uint32_t hash = 2166136261u;
+    for (const unsigned char byte : body) hash = (hash ^ byte) * 16777619u;
+    return std::to_string(hash);
+}
+
+// 单键先存整批绝对值。恢复时只重写这一批，不执行击杀、战斗结算或奖励领取。
+struct SaveBatch
+{
+    std::string oath, campaign;
+    std::map<std::string, int> values;
+
+    std::string encode() const;
+    bool decode(const std::string& record);
+    void publish(PlayerSaveStorage& storage) const;
+};
+
+std::string SaveBatch::encode() const
+{
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+    writer.StartObject();
+    writer.Key(KEY_OATH); writer.String(oath.c_str());
+    writer.Key(KEY_CAMPAIGN_PROGRESS); writer.String(campaign.c_str());
+    for (const auto& [key, value] : values)
+    {
+        writer.Key(key.c_str());
+        writer.Int(value);
+    }
+    writer.EndObject();
+    const std::string body(buffer.GetString(), buffer.GetSize());
+    return batchChecksum(body) + '\n' + body;
+}
+
+bool SaveBatch::decode(const std::string& record)
+{
+    const auto split = record.find('\n');
+    if (split == std::string::npos || split > 10) return false;
+    const auto body = std::string_view(record).substr(split + 1);
+    if (record.substr(0, split) != batchChecksum(body)) return false;
+    rapidjson::Document doc;
+    doc.Parse(body.data(), body.size());
+    if (!doc.IsObject() || !doc.HasMember(KEY_OATH) || !doc[KEY_OATH].IsString() ||
+        !doc.HasMember(KEY_CAMPAIGN_PROGRESS) || !doc[KEY_CAMPAIGN_PROGRESS].IsString()) return false;
+    oath = doc[KEY_OATH].GetString();
+    campaign = doc[KEY_CAMPAIGN_PROGRESS].GetString();
+    rapidjson::Document progress;
+    progress.Parse(campaign.c_str());
+    if (!progress.IsObject() || !progress.HasMember("cleared") || !progress["cleared"].IsArray() ||
+        !progress.HasMember("rewarded") || !progress["rewarded"].IsArray() ||
+        !progress.HasMember("currentLevelId") || !progress["currentLevelId"].IsString()) return false;
+    if (!oath.empty())
+    {
+        rapidjson::Document tower;
+        tower.Parse(oath.c_str());
+        if (!tower.IsObject() || !tower.HasMember("v") || !tower["v"].IsUint() ||
+            !tower.HasMember("player") || !tower["player"].IsUint()) return false;
+    }
+
+    // 恢复记录不可指定任意存储键。固定项必须齐全，技能和升级沿用保存时的稳定 ID。
+    for (const auto key : {KEY_SAVE_VERSION, KEY_COINS, KEY_CRYSTALS, KEY_EXPERIENCE,
+                           KEY_HIGHEST_CLEARED_STAGE, KEY_HIGHEST_REWARDED_STAGE, KEY_WALL_KIT_STOCK, KEY_MANA_CHARM_STOCK})
+    {
+        if (!doc.HasMember(key) || !doc[key].IsInt() || doc[key].GetInt() < 0) return false;
+        values[key] = doc[key].GetInt();
+    }
+    if (values.at(KEY_SAVE_VERSION) != SAVE_VERSION) return false;
+    for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
+    {
+        const auto key = spellSlotKey(slot);
+        if (!doc.HasMember(key.c_str()) || !doc[key.c_str()].IsInt()) return false;
+        const int id = doc[key.c_str()].GetInt();
+        if (id < int(ResearchSpellId::None) || id >= int(ResearchSpellId::Count)) return false;
+        values[key] = id;
+    }
+    for (const auto& field : doc.GetObject())
+    {
+        const std::string key(field.name.GetString(), field.name.GetStringLength());
+        if (key == KEY_OATH || key == KEY_CAMPAIGN_PROGRESS || values.count(key)) continue;
+        const bool skill = key.rfind("cg.save.skill.", 0) == 0;
+        if ((!skill && key.rfind("cg.save.upgrade.", 0) != 0) ||
+            !validCampaignId(key.substr(skill ? sizeof("cg.save.skill.") - 1 : sizeof("cg.save.upgrade.") - 1)) ||
+            !field.value.IsInt() ||
+            field.value.GetInt() < 0 || (skill && field.value.GetInt() > 1)) return false;
+        values[key] = field.value.GetInt();
+    }
+    return doc.MemberCount() == values.size() + 2;
+}
+
+void SaveBatch::publish(PlayerSaveStorage& storage) const
+{
+    storage.writeText(KEY_OATH, oath);
+    storage.writeText(KEY_CAMPAIGN_PROGRESS, campaign);
+    for (const auto& [key, value] : values) storage.write(key.c_str(), value);
+    storage.flush();
+    // 微信和浏览器逐键提交，中途失败时仍以预写批次为准。下次读档可再次尝试。
+    if (storage.readText(KEY_OATH) != oath || storage.readText(KEY_CAMPAIGN_PROGRESS) != campaign ||
+        !std::all_of(values.begin(), values.end(), [&](const auto& item) {
+            return storage.read(item.first.c_str(), std::numeric_limits<int>::min()) == item.second;
+        }))
+    {
+        AXLOGW("[Progression][Save] incomplete save, keeping pending snapshot");
+        return;
+    }
+    storage.writeText(KEY_PENDING, "");
+    storage.flush();
 }
 
 class PlatformStorage final : public PlayerSaveStorage
@@ -140,7 +262,7 @@ public:
                 if (ptr) stringToUTF8(text, ptr, size);
                 return ptr;
             } catch (e) {
-                console.warn('[Campaign][Save] read storage failed: ' + key, e);
+                console.warn('[Progression][Save] read storage failed: ' + key, e);
                 return 0;
             }
         }, key));
@@ -162,7 +284,7 @@ public:
                 if (typeof wx !== 'undefined' && typeof wx.setStorageSync === 'function') wx.setStorageSync(key, value);
                 else if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
             } catch (e) {
-                console.warn('[Campaign][Save] write storage failed: ' + key, e);
+                console.warn('[Progression][Save] write storage failed: ' + key, e);
             }
         }, key, value.c_str());
 #else
@@ -190,39 +312,52 @@ PlayerSaveSnapshot PlayerSaveStore::load(
     const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills,
     int legacyStageCount) const
 {
+    const auto record = _storage.readText(KEY_PENDING);
+    SaveBatch batch;
+    const bool recovered = !record.empty() && batch.decode(record);
+    if (recovered) batch.publish(_storage);
+    else if (!record.empty()) AXLOGW("[Progression][Save] invalid pending snapshot ignored");
+    const auto read = [&](const char* key, int fallback) {
+        if (recovered)
+        {
+            const auto it = batch.values.find(key);
+            if (it != batch.values.end()) return it->second;
+        }
+        return _storage.read(key, fallback);
+    };
     PlayerSaveSnapshot snapshot;
-    snapshot.version = _storage.read(KEY_SAVE_VERSION, 0);
-    if (snapshot.version >= 7) snapshot.oath = _storage.readText("cg.save.oath");
+    snapshot.version = read(KEY_SAVE_VERSION, 0);
+    if (snapshot.version >= 7) snapshot.oath = recovered ? batch.oath : _storage.readText(KEY_OATH);
     const int version = snapshot.version;
-    snapshot.coins = version >= 1 ? _storage.read(KEY_COINS, 0) : 0;
-    snapshot.crystals = version >= 1 ? _storage.read(KEY_CRYSTALS, 0) : 0;
-    snapshot.highestClearedStage = version >= 3 ? _storage.read(KEY_HIGHEST_CLEARED_STAGE, 0) : 0;
+    snapshot.coins = version >= 1 ? read(KEY_COINS, 0) : 0;
+    snapshot.crystals = version >= 1 ? read(KEY_CRYSTALS, 0) : 0;
+    snapshot.highestClearedStage = version >= 3 ? read(KEY_HIGHEST_CLEARED_STAGE, 0) : 0;
     // v4 之前通关的玩家已经拿过旧版固定奖励，迁移时不补发三选一。
-    snapshot.highestRewardedStage = version >= 4 ? _storage.read(KEY_HIGHEST_REWARDED_STAGE, 0)
+    snapshot.highestRewardedStage = version >= 4 ? read(KEY_HIGHEST_REWARDED_STAGE, 0)
                                                  : snapshot.highestClearedStage;
-    snapshot.campaign = version >= 7 ? decodeCampaign(_storage.readText(KEY_CAMPAIGN_PROGRESS))
+    snapshot.campaign = version >= 7 ? decodeCampaign(recovered ? batch.campaign : _storage.readText(KEY_CAMPAIGN_PROGRESS))
         : CampaignProgressionModel::migrateLegacy(snapshot.highestClearedStage, snapshot.highestRewardedStage,
                                                   legacyStageCount);
-    snapshot.wallKitStock = version >= 5 ? std::max(0, _storage.read(KEY_WALL_KIT_STOCK, 0)) : 0;
-    snapshot.manaCharmStock = version >= 5 ? std::max(0, _storage.read(KEY_MANA_CHARM_STOCK, 0)) : 0;
-    snapshot.experience = version >= 6 ? std::max(0, _storage.read("cg.save.experience", 0)) : 0;
+    snapshot.wallKitStock = version >= 5 ? std::max(0, read(KEY_WALL_KIT_STOCK, 0)) : 0;
+    snapshot.manaCharmStock = version >= 5 ? std::max(0, read(KEY_MANA_CHARM_STOCK, 0)) : 0;
+    snapshot.experience = version >= 6 ? std::max(0, read(KEY_EXPERIENCE, 0)) : 0;
     for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
     {
-        const auto key = "cg.save.research.slot." + std::to_string(slot);
-        snapshot.researchLoadout[slot] = version >= 6 ? static_cast<ResearchSpellId>(_storage.read(key.c_str(), -1)) : ResearchSpellId::None;
+        const auto key = spellSlotKey(slot);
+        snapshot.researchLoadout[slot] = version >= 6 ? static_cast<ResearchSpellId>(read(key.c_str(), -1)) : ResearchSpellId::None;
     }
     snapshot.upgradeLevels.reserve(upgrades.size());
     for (const auto& definition : upgrades)
     {
         const auto key = upgradeStorageKey(definition.key);
-        int stored = version >= 2 ? _storage.read(key.c_str(), definition.initialLevel) : definition.initialLevel;
+        int stored = version >= 2 ? read(key.c_str(), definition.initialLevel) : definition.initialLevel;
         // Legacy one-time spell ownership becomes level one without charging again.
         if (version >= 2 && version < 6 && definition.spell.present())
         {
             const char* legacy = definition.spell.id == ResearchSpellId::Fireball ? "fireball" :
                 definition.spell.id == ResearchSpellId::GlacialSpike ? "freeze" :
                 definition.spell.id == ResearchSpellId::LightningStrike ? "lightning" : nullptr;
-            if (legacy && _storage.read(skillStorageKey(legacy).c_str(), 0)) stored = std::max(1, stored);
+            if (legacy && read(skillStorageKey(legacy).c_str(), 0)) stored = std::max(1, stored);
         }
         snapshot.upgradeLevels.push_back(definition.clampLevel(stored));
     }
@@ -234,49 +369,48 @@ PlayerSaveSnapshot PlayerSaveStore::load(
             {"spell_efficiency", {18,42,80}}, {"thorn_armor", {10,20}}};
         for (const auto& [id, prices] : coins)
         {
-            const int level = std::clamp(_storage.read(upgradeStorageKey(id).c_str(), 0), 0, static_cast<int>(prices.size()));
+            const int level = std::clamp(read(upgradeStorageKey(id).c_str(), 0), 0, static_cast<int>(prices.size()));
             for (int i = 0; i < level; ++i) snapshot.coins = addClamped(snapshot.coins, prices[i]);
         }
-        if (_storage.read("cg.save.upgrade.mana_flow", 0) > 0) snapshot.crystals = addClamped(snapshot.crystals, 3);
+        if (read("cg.save.upgrade.mana_flow", 0) > 0) snapshot.crystals = addClamped(snapshot.crystals, 3);
     }
     for (const auto& definition : skills)
     {
         const auto key = skillStorageKey(definition.key);
         snapshot.skillUnlocked[static_cast<size_t>(definition.id)] =
-            version >= 2 ? _storage.read(key.c_str(), definition.defaultUnlocked ? 1 : 0) != 0
+            version >= 2 ? read(key.c_str(), definition.defaultUnlocked ? 1 : 0) != 0
                          : definition.defaultUnlocked;
     }
     return snapshot;
 }
 
-void PlayerSaveStore::save(
+bool PlayerSaveStore::save(
     const PlayerSaveSnapshot& snapshot, const std::vector<UpgradeDefinition>& upgrades,
     const std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)>& skills)
 {
-    _storage.writeText("cg.save.oath", snapshot.oath);
-    _storage.writeText(KEY_CAMPAIGN_PROGRESS, encodeCampaign(snapshot.campaign));
-    _storage.write("cg.save.experience", snapshot.experience);
+    SaveBatch batch;
+    batch.oath = snapshot.oath;
+    batch.campaign = encodeCampaign(snapshot.campaign);
+    batch.values = {{KEY_SAVE_VERSION, SAVE_VERSION}, {KEY_COINS, snapshot.coins}, {KEY_CRYSTALS, snapshot.crystals},
+                    {KEY_EXPERIENCE, snapshot.experience}, {KEY_HIGHEST_CLEARED_STAGE, snapshot.highestClearedStage},
+                    {KEY_HIGHEST_REWARDED_STAGE, snapshot.highestRewardedStage}, {KEY_WALL_KIT_STOCK, snapshot.wallKitStock},
+                    {KEY_MANA_CHARM_STOCK, snapshot.manaCharmStock}};
     for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
-    {
-        const auto key = "cg.save.research.slot." + std::to_string(slot);
-        _storage.write(key.c_str(), static_cast<int>(snapshot.researchLoadout[slot]));
-    }
-    _storage.write(KEY_COINS, snapshot.coins);
-    _storage.write(KEY_CRYSTALS, snapshot.crystals);
-    _storage.write(KEY_HIGHEST_CLEARED_STAGE, snapshot.highestClearedStage);
-    _storage.write(KEY_HIGHEST_REWARDED_STAGE, snapshot.highestRewardedStage);
-    _storage.write(KEY_WALL_KIT_STOCK, snapshot.wallKitStock);
-    _storage.write(KEY_MANA_CHARM_STOCK, snapshot.manaCharmStock);
+        batch.values[spellSlotKey(slot)] = static_cast<int>(snapshot.researchLoadout[slot]);
     for (size_t i = 0; i < upgrades.size(); ++i)
-    {
-        const auto key = upgradeStorageKey(upgrades[i].key);
-        _storage.write(key.c_str(), i < snapshot.upgradeLevels.size() ? snapshot.upgradeLevels[i] : 0);
-    }
+        batch.values[upgradeStorageKey(upgrades[i].key)] = i < snapshot.upgradeLevels.size() ? snapshot.upgradeLevels[i] : 0;
     for (const auto& definition : skills)
-    {
-        const auto key = skillStorageKey(definition.key);
-        _storage.write(key.c_str(), snapshot.skillUnlocked[static_cast<size_t>(definition.id)] ? 1 : 0);
-    }
-    _storage.write(KEY_SAVE_VERSION, SAVE_VERSION);
+        if (!definition.key.empty())
+            batch.values[skillStorageKey(definition.key)] = snapshot.skillUnlocked[static_cast<size_t>(definition.id)] ? 1 : 0;
+
+    const auto record = batch.encode();
+    _storage.writeText(KEY_PENDING, record);
     _storage.flush();
+    if (_storage.readText(KEY_PENDING) != record)
+    {
+        AXLOGW("[Progression][Save] cannot stage snapshot, leaving previous save intact");
+        return false;
+    }
+    batch.publish(_storage);
+    return true;
 }

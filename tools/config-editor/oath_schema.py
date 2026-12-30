@@ -33,7 +33,7 @@ def validate_oath(data, complete=False):
         if type(n) is not int or not low <= n <= high:
             raise ValueError(f"{key} 必须是 {low} 至 {high} 之间的整数")
     if data["repeatPercent"] > data["advancePercent"]:
-        raise ValueError("重守回收率不能高于推进回收率")
+        raise ValueError("非首通回收率不能高于首通回收率")
     if not amount(data.get("regroupSeconds", 30), 0, 3600):
         raise ValueError("整队搜集时间须为 0 至 3600 秒")
     if not amount(data.get("returnNodeMinutes", 0), 0, 120):
