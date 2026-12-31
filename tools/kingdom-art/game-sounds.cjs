@@ -141,6 +141,17 @@ function effects(emit) {
   render("shield",1.12,s=>{s.thump(0,110,.62,.13);light(s,[294,587,880,1175],.049,.24);s.air(.01,310,2060,950,.14,.21,.45)},.2);
   render("mark",.63,s=>{key(s,1054);s.shimmer(.013,880,.47,.103);s.shimmer(.058,1760,.46,.134)});
   render("volley",.95,s=>{blast(s,0,1);s.air(0,5800,970,2880,.019,.11,.96);light(s,[1175,1760,2349],.044,.19,1.01)});
+
+  // 结算页评级星落位：低沉的一击托住亮铃，三颗星音高依次升高（A5、C#6、E6），第三颗多一层余晖。
+  const landing=(s,f,tail)=>{
+    s.thump(0,118,.58,.05);
+    light(s,[f,f*1.5],.04,.2,.92);
+    s.fragments(.008,.09,14,2800,.3);
+    if (tail) light(s,tail,.058,.3,.68);
+  };
+  render("star-1",.62,s=>landing(s,880));
+  render("star-2",.7,s=>landing(s,1109));
+  render("star-3",.98,s=>landing(s,1319,[1976,2637]),.16);
 }
 module.exports=effects;
 

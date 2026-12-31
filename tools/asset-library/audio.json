@@ -47,6 +47,9 @@
   "crown.wav": ["雾冠领主齐射", "怪物与首领", "tools/kingdom-art/game-sounds.cjs", "首领张臂发出三焰齐射时播放一次。"],
   "wave.wav": ["新波号角", "波次与结算", "tools/kingdom-art/game-sounds.cjs", "一波敌军开始进攻。"],
   "victory.wav": ["守城成功", "波次与结算", "tools/kingdom-art/game-sounds.cjs", "战斗胜利结算时响起上行号角。"],
+  "star-1.wav": ["评级星落位·一", "波次与结算", "tools/kingdom-art/game-sounds.cjs", "结算页第一颗评级星落位，三声音高依次升高中的最低一声。"],
+  "star-2.wav": ["评级星落位·二", "波次与结算", "tools/kingdom-art/game-sounds.cjs", "结算页第二颗评级星落位，音高比第一颗高。"],
+  "star-3.wav": ["评级星落位·三", "波次与结算", "tools/kingdom-art/game-sounds.cjs", "结算页第三颗评级星落位，音高最高并带一层余晖。"],
   "defeat.wav": ["城墙失守", "波次与结算", "tools/kingdom-art/game-sounds.cjs", "战斗失败结算时响起下行号角。"],
 
   "aim.wav": ["法术选点", "法术操作", "tools/kingdom-art/game-sounds.cjs", "选中可用法术，进入瞄准。"],

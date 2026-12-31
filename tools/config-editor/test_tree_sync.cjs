@@ -10,11 +10,11 @@ const game = "../../code/axmol/CastleGuard";
 const read = name => readFileSync(path.join(__dirname, name), "utf8");
 const source = file => read(`${game}/Source/${file}`).replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
 const python = process.env.CG_PYTHON || (process.platform === "win32" ? "python" : "python3");
-const {routes, scripts, schema, frames, codex} = JSON.parse(execFileSync(python, ["-c", `
+const {routes, scripts, schema, frames, codex, ratings, modifiers} = JSON.parse(execFileSync(python, ["-c", `
 import json
-from server import CONFIG_PATHS, STATIC_FILES, describe_codex, describe_oath, icon_frames
+from server import CONFIG_PATHS, STATIC_FILES, describe_codex, describe_modifiers, describe_oath, describe_ratings, icon_frames
 print(json.dumps(dict(routes={k: str(v) for k, v in CONFIG_PATHS.items()},
-                      scripts=list(STATIC_FILES), schema=describe_oath(), frames=icon_frames(), codex=describe_codex())))
+                      scripts=list(STATIC_FILES), schema=describe_oath(), frames=icon_frames(), codex=describe_codex(), ratings=describe_ratings(), modifiers=describe_modifiers())))
 `], {cwd: __dirname, encoding: "utf8"}));
 
 function startPlanner(oath) {
@@ -35,7 +35,7 @@ function startPlanner(oath) {
   const responses = {...documents, "oath/schema": schema,
     attributes: {data: JSON.parse(read(`${game}/Content/config/upgrade-attributes.json`))},
     icons: {data: JSON.parse(read(`${game}/Content/config/progression-icons.json`)), frames},
-    "campaign/generator": {}, "modifiers/schema": {}, "codex/schema": codex};
+    "campaign/generator": {}, "modifiers/schema": modifiers, "codex/schema": codex, "ratings/schema": ratings};
   const context = vm.createContext({
     document: {body: {dataset: {}}, createElement: element, querySelector, querySelectorAll: () => [], addEventListener() {}},
     window: {addEventListener() {}}, location: {hash: "#tree/bow"}, ResizeObserver: class {observe() {}},
@@ -52,7 +52,7 @@ function startPlanner(oath) {
     vm.runInContext(read(url.slice(1)), context, {filename: url});
   }
   return {html: id => querySelector("#" + id).innerHTML, writes, ...vm.runInContext(
-    "({state, navigate, renderTree, setCurrentField, saveCurrent, validateDraft, usesResearchTree, OathEditor, TowerGrowth})", context)};
+    "({state, navigate, renderTree, setCurrentField, saveCurrent, validateDraft, usesResearchTree, handleAction, currentLevel, OathEditor, TowerGrowth})", context)};
 }
 
 function gameTracks() {
@@ -182,6 +182,57 @@ function checkFields(data) {
     }
   }
 }
+
+test("通关评级：全局默认和本关覆盖都能在工作台编辑，非法草稿不会写盘", async () => {
+  const app = startPlanner();
+  await new Promise(setImmediate);
+  const {state, html, writes} = app;
+  const field = (scope, star, name, index = "0") => ({dataset: {scope, star: String(star), field: name, index}});
+  const edit = (input, value) => app.setCurrentField({...input, value});
+  const plain = value => JSON.parse(JSON.stringify(value));  // 页面在 vm 里创建，原型不同
+
+  state.balanceCategory = "ratings";
+  app.navigate("balance", undefined, false);
+  assert.match(html("main-content"), /第 3 颗星/);
+  assert.match(html("main-content"), /data-scope="rating" data-star="2"/);
+  assert.doesNotMatch(html("main-content"), /首领齐射不超过<\/option>/, "全局页不提供首领条件");
+  const ratings = state.documents.ratings.data;
+  edit(field("rating", 2, "value"), "75");
+  assert.equal(ratings.stars[1].conditions[0].value, 75);
+  assert.equal(app.validateDraft().length, 0);
+  edit(field("rating", 2, "value"), "0");  // 越界：提示并保持原值
+  assert.equal(ratings.stars[1].conditions[0].value, 75);
+  edit(field("rating", 3, "name"), "字".repeat(7));
+  assert.equal(ratings.stars[2].name, "完美");
+  await app.saveCurrent();
+  assert.deepEqual(writes.map(write => write.kind), ["ratings"]);
+  assert.equal(writes[0].data.stars[1].conditions[0].value, 75);
+
+  state.mode = "levels";
+  app.navigate("levels", undefined, false);
+  state.level = 24;  // 第 25 关有首领
+  assert.match(html("main-content"), /通关评级/);
+  edit(field("level-rating", 3, "mode"), "custom");
+  const level = app.currentLevel();
+  assert.deepEqual(plain(level.rating["3"].conditions), plain(ratings.stars[2].conditions));
+  app.handleAction({dataset: {action: "rating-add", target: "level", star: "3"}});
+  assert.equal(level.rating["3"].conditions.length, 3);
+  assert.equal(level.rating["3"].conditions[2].type, "bossVolleysAtMost");
+  assert.equal(app.validateDraft().length, 0);
+  edit(field("level-rating", 2, "mode"), "off");
+  assert.deepEqual(plain(level.rating["2"]), {off: true});
+  edit(field("level-rating", 2, "mode"), "default");
+  edit(field("level-rating", 3, "mode"), "default");
+  assert.equal("rating" in level, false);
+
+  state.level = 0;  // 第 1 关没有首领：首领条件不能存盘
+  app.currentLevel().rating = {"3": {conditions: [{type: "bossVolleysAtMost", value: 0}]}};
+  const [problem] = app.validateDraft();
+  assert.match(problem, /第 1 关.*首领/);
+  writes.length = 0;
+  await app.saveCurrent();
+  assert.deepEqual(writes, [], "非法草稿不写盘");
+});
 
 test("新配表字段须核对编辑和保存，包含新增嵌套效果", () => {
   const data = JSON.parse(read("../../" + routes.tree));

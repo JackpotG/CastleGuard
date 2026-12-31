@@ -127,6 +127,38 @@ TEST_SUITE("PlayerSaveStore")
         CHECK_EQ(snapshot.wallKitStock, 0);
     }
 
+    TEST_CASE("star records are optional in older saves and damaged entries are skipped")
+    {
+        MemoryStorage storage;
+        UpgradeDefinition upgrade;
+        upgrade.id = UpgradeId::ArrowDamage;
+        upgrade.key = "arrow_damage";
+        upgrade.costs = {8, 18};
+        const auto skills = skillDefinitions();
+        PlayerSaveSnapshot saved;
+        saved.campaign = CampaignProgressionModel::migrateLegacy(3, 3, 50);
+        PlayerSaveStore store(storage);
+        store.save(saved, {upgrade}, skills);
+
+        // 评级上线前的存档没有 stars 字段：进度照常读出，星为空，已通关关卡由模型补第一颗。
+        storage.texts["cg.save.campaign.progress"] =
+            R"({"cleared":["c1-01","c1-02"],"rewarded":["c1-01"],"personalBossWins":[],"currentLevelId":"c1-03"})";
+        auto loaded = store.load({upgrade}, skills);
+        CHECK_EQ(loaded.campaign.cleared.size(), 2);
+        CHECK(loaded.campaign.stars.empty());
+
+        // 坏条目逐个跳过：非法关卡 ID、缺字段、类型错、越界的位和百分比被收敛。
+        storage.texts["cg.save.campaign.progress"] =
+            R"({"cleared":["c1-01"],"rewarded":[],"personalBossWins":[],"currentLevelId":"c1-02","stars":{)"
+            R"("c1-01":{"m":3,"w":55},"c1-02":{"m":15,"w":250},"c1-03":{"m":1},"c1-04":{"m":"x","w":1},)"
+            R"("c1-05":7,"bad id!":{"m":1,"w":1},"c1-06":{"m":0,"w":0}}})";
+        loaded = store.load({upgrade}, skills);
+        CHECK_EQ(loaded.campaign.cleared.size(), 1);
+        CHECK_EQ(loaded.campaign.stars.size(), 2);
+        CHECK(loaded.campaign.stars.at("c1-01") == StarRecord{0b011, 55});
+        CHECK(loaded.campaign.stars.at("c1-02") == StarRecord{0b111, 100});
+    }
+
     TEST_CASE("current save preserves keys and values across round trip")
     {
         MemoryStorage storage;
@@ -143,6 +175,8 @@ TEST_SUITE("PlayerSaveStore")
         saved.highestRewardedStage = 4;
         saved.campaign = CampaignProgressionModel::migrateLegacy(5, 4, 50);
         saved.campaign.personalBossWins.insert("boss");
+        saved.campaign.stars["c1-02"] = {0b011, 80};
+        saved.campaign.stars["c1-04"] = {0b111, 100};
         saved.wallKitStock = 2;
         saved.manaCharmStock = 1;
         saved.upgradeLevels = {1};
@@ -164,6 +198,7 @@ TEST_SUITE("PlayerSaveStore")
         CHECK(loaded.campaign.personalBossWins == saved.campaign.personalBossWins);
         CHECK(loaded.campaign.cleared == saved.campaign.cleared);
         CHECK(loaded.campaign.rewarded == saved.campaign.rewarded);
+        CHECK(loaded.campaign.stars == saved.campaign.stars);
         CHECK_EQ(loaded.campaign.currentLevelId, "c1-06");
         CHECK_EQ(storage.values.at("cg.save.upgrade.arrow_damage"), 1);
         CHECK_EQ(storage.values.at("cg.save.skill.lightning"), 1);

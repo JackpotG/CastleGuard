@@ -36,7 +36,15 @@ inline constexpr Cue
     iceAge{"audio/ice-age.wav", .51f, .15f, .62f}, ragnarok{"audio/ragnarok.wav", .56f, .15f, .53f},
     slow{"audio/slow.wav", .44f, .14f, .41f}, pierce{"audio/pierce.wav", .5f},
     shield{"audio/shield.wav", .45f, .14f, .42f}, mark{"audio/mark.wav", .41f},
-    volley{"audio/volley.wav", .51f, .14f, .48f};
+    volley{"audio/volley.wav", .51f, .14f, .48f},
+    // 结算页评级星落位，三颗星音高依次升高。
+    star1{"audio/star-1.wav", .4f, .1f}, star2{"audio/star-2.wav", .42f, .1f}, star3{"audio/star-3.wav", .46f, .1f};
+
+// 第 index 颗星（0 起）的落位提示音。
+constexpr Cue star(int index)
+{
+    return index <= 0 ? star1 : index == 1 ? star2 : star3;
+}
 
 constexpr Cue guard(bool broken, bool wooden)
 {

@@ -84,6 +84,23 @@ bool CampaignProgressionModel::claimRewardStage(int stage)
     return true;
 }
 
+int CampaignProgressionModel::earnedStars(int stage) const
+{
+    if (stage < 1 || stage > static_cast<int>(_levelIds.size())) return 0;
+    const auto& id = _levelIds[stage - 1];
+    const auto record = _state.stars.find(id);
+    const int recorded = record == _state.stars.end() ? 0 : record->second.mask;
+    return recorded | (_state.cleared.count(id) ? 1 : 0);
+}
+
+StarRecord CampaignProgressionModel::recordStars(int stage, int earned, int wall)
+{
+    if (stage < 1 || stage > static_cast<int>(_levelIds.size())) return {};
+    auto& record = _state.stars[_levelIds[stage - 1]];
+    record = mergeStars(record, earned, wall);
+    return record;
+}
+
 void CampaignProgressionModel::setHighestClearedStage(int stage)
 {
     stage = std::clamp(stage, 0, static_cast<int>(_levelIds.size()));
@@ -94,6 +111,7 @@ void CampaignProgressionModel::setHighestClearedStage(int stage)
         {
             _state.cleared.erase(_levelIds[i]);
             _state.rewarded.erase(_levelIds[i]);
+            _state.stars.erase(_levelIds[i]);
         }
     }
     refreshCurrentLevel();

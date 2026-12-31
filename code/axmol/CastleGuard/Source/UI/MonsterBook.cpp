@@ -4,6 +4,7 @@
 
 #include "Campaign/CampaignCatalog.h"
 #include "UI/KingdomArt.h"
+#include "UI/MonsterPortrait.h"
 #include "UI/MonsterView.h"
 
 #include <cmath>
@@ -40,29 +41,6 @@ void button(Node* parent, float x, float y, const char* frame, const std::string
 {
     KingdomArt::place(parent, frame, x, y);
     KingdomArt::label(parent, title, x, y, font, color);
-}
-
-struct Portrait
-{
-    float dx, dy, radius;
-};
-
-Portrait sizeFor(MonsterType type)
-{
-    switch (type)
-    {
-    case MonsterType::Boss: return {0, 17, 72};
-    case MonsterType::Buckler: return {9, 1, 73};
-    case MonsterType::Shield: return {0, 1, 71};
-    case MonsterType::Aegis: return {0, -9, 70};
-    case MonsterType::Ranged: return {-21, 0, 77};
-    case MonsterType::Summoner: return {-14, 9, 74};
-    case MonsterType::Bomber: return {5, 15, 71};
-    case MonsterType::Flyer: return {0, -2, 73};
-    case MonsterType::Rager: return {0, 11, 78};
-    case MonsterType::Ghost: return {0, -8, 86};
-    default: return {0, 0, 81};
-    }
 }
 }
 
@@ -162,7 +140,7 @@ void MonsterBook::showEntries()
             KingdomArt::label(_list, "？", pos.x, pos.y + 2, 46, OCHRE);
             continue;
         }
-        const auto art = sizeFor(type);
+        const auto art = portraitFit(type);
         auto* view = MonsterView::create();
         _list->addChild(view, 1);
         const float scale = type == MonsterType::Flyer ? .35f : .395f;
@@ -209,7 +187,7 @@ void MonsterBook::showHero()
     _time = 0;
     if (lines.portrait)
     {
-        const auto art = sizeFor(item.type);
+        const auto art = portraitFit(item.type);
         _hero = MonsterView::create();
         _detail->addChild(_hero);
         // 让抡拳、伸手和着地点火花留在手记插画之内，缩略图和战斗体型不受影响。

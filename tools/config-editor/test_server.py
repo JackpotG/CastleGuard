@@ -19,7 +19,7 @@ class ConfigEditorServerTest(unittest.TestCase):
         for kind, relative in CONFIG_PATHS.items():
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            if kind in ("monsters", "modifiers", "oath", "release"):
+            if kind in ("monsters", "modifiers", "ratings", "oath", "release"):
                 target.write_bytes((PROJECT_ROOT / CONFIG_PATHS[kind]).read_bytes())
             else:
                 target.write_text(json.dumps({"levels": []} if kind == "levels" else
@@ -372,6 +372,67 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(self.request("/api/monsters", loaded)[0], 200)
         saved = self.request("/api/monsters")[1]["data"]["monsters"]["ghost"]["codex"]
         self.assertEqual((saved["name"], saved["reward"]), ("幽魂", {"coins": 3, "crystals": 1}))
+
+    def test_ratings_schema_comes_from_the_game_limits(self):
+        status, info = self.request("/api/ratings/schema")
+        self.assertEqual(status, 200)
+        self.assertEqual((info["starCount"], info["nameLimit"], info["conditionLimit"]), (3, 6, 4))
+        self.assertEqual(info["conditions"], ["clear", "wallAtLeast", "leaksAtMost", "bossVolleysAtMost"])
+        self.assertEqual(info["limits"]["wallAtLeast"], {"min": 1, "max": 100})
+        self.assertEqual(info["bossOnly"], ["bossVolleysAtMost"])
+
+    def test_ratings_round_trip_and_bad_values_are_refused_without_writing(self):
+        loaded = self.request("/api/ratings")[1]
+        self.assertEqual([star["name"] for star in loaded["data"]["stars"]], ["通关", "稳固", "完美"])
+        bad_edits = (
+            lambda d: d["stars"][1]["conditions"][0].update(value=0),
+            lambda d: d["stars"][1]["conditions"][0].update(value=101),
+            lambda d: d["stars"][1]["conditions"][0].update(value=True),
+            lambda d: d["stars"][1].update(name=""),
+            lambda d: d["stars"][1].update(name="字" * 7),
+            lambda d: d["stars"][0].update(conditions=[{"type": "wallAtLeast", "value": 50}]),
+            lambda d: d["stars"][2].update(conditions=[]),
+            lambda d: d["stars"][2]["conditions"].append({"type": "wallAtLeast", "value": 90}),
+            lambda d: d["stars"][2]["conditions"].append({"type": "bossVolleysAtMost", "value": 0}),
+            lambda d: d["stars"].pop(),
+            lambda d: d.update(extra=1),
+        )
+        for index, mutate in enumerate(bad_edits):
+            draft = json.loads(json.dumps(loaded))
+            mutate(draft["data"])
+            self.assertEqual(self.request("/api/ratings", draft)[0], 400, index)
+            self.assertEqual(self.request("/api/ratings")[1], loaded, index)
+        loaded["data"]["stars"][1].update(name="扎实", conditions=[{"type": "wallAtLeast", "value": 75}])
+        self.assertEqual(self.request("/api/ratings", loaded)[0], 200)
+        saved = self.request("/api/ratings")[1]["data"]["stars"][1]
+        self.assertEqual((saved["name"], saved["conditions"]), ("扎实", [{"type": "wallAtLeast", "value": 75}]))
+
+    def test_level_rating_override_round_trips_and_bad_overrides_are_refused(self):
+        data = json.loads((PROJECT_ROOT / CONFIG_PATHS["levels"]).read_text(encoding="utf-8"))
+        loaded = self.request("/api/levels")[1]
+        data["levels"][0]["rating"] = {"2": {"off": True}, "3": {"conditions": [{"type": "wallAtLeast", "value": 80}]}}
+        data["levels"][24]["rating"] = {"3": {"conditions": [{"type": "wallAtLeast", "value": 100},
+                                                                {"type": "bossVolleysAtMost", "value": 0}]}}
+        status, saved = self.request("/api/levels", {"revision": loaded["revision"], "data": data})
+        self.assertEqual(status, 200)
+        stored = self.request("/api/levels")[1]["data"]["levels"]
+        self.assertEqual(stored[0]["rating"]["2"], {"off": True})
+        self.assertEqual(stored[24]["rating"]["3"]["conditions"][1]["type"], "bossVolleysAtMost")
+        bad_overrides = (
+            (0, {"1": {"off": True}}),
+            (0, {"4": {"off": True}}),
+            (0, {"2": {"off": True, "conditions": [{"type": "wallAtLeast", "value": 50}]}}),
+            (0, {"2": {"conditions": []}}),
+            (0, {"2": {"conditions": [{"type": "clear"}]}}),
+            (0, {"3": {"conditions": [{"type": "wallAtLeast", "value": 101}]}}),
+            (0, {"3": {"conditions": [{"type": "bossVolleysAtMost", "value": 0}]}}),  # level 1 has no boss
+            (24, {"3": {"conditions": [{"type": "bossVolleysAtMost", "value": 10}]}}),
+        )
+        for index, rating in bad_overrides:
+            draft = json.loads(json.dumps(data))
+            draft["levels"][index]["rating"] = rating
+            self.assertEqual(self.request("/api/levels", {"revision": saved["revision"], "data": draft})[0], 400, (index, rating))
+            self.assertEqual(self.request("/api/levels")[1]["revision"], saved["revision"])
 
     def test_monster_preview_reads_the_game_atlas_and_magic_overlay(self):
         self.assertEqual(self.request("/api/monster-art")[0], 404)

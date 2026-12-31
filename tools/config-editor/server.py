@@ -14,6 +14,7 @@ from icon_atlas import ATLAS, PAGES, icon_frames
 from campaign_schema import validate_campaign, MONSTER_TYPES
 from codex_schema import describe as describe_codex, validate_codex
 from modifier_schema import describe as describe_modifiers, validate_modifiers
+from rating_schema import describe as describe_ratings, validate_ratings
 from release_schema import validate_release
 from oath_schema import describe_oath, validate_oath
 from growth_lore import BUFFS, validate_caption, validate_captions
@@ -34,6 +35,7 @@ CONFIG_PATHS = {
     "tree": Path("code/axmol/CastleGuard/Content/config/upgrades.json"),
     "monsters": Path("code/axmol/CastleGuard/Content/config/monsters.json"),
     "modifiers": Path("code/axmol/CastleGuard/Content/config/modifiers.json"),
+    "ratings": Path("code/axmol/CastleGuard/Content/config/ratings.json"),
 }
 MONSTER_CONFIG_PATH = CONFIG_PATHS["monsters"]
 MONSTER_FIELD_LIMITS = {
@@ -53,6 +55,7 @@ STATIC_FILES = {
     "/generator-panel.js": ("generator-panel.js", "text/javascript; charset=utf-8"),
     "/modifier-editor.js": ("modifier-editor.js", "text/javascript; charset=utf-8"),
     "/codex-editor.js": ("codex-editor.js", "text/javascript; charset=utf-8"),
+    "/rating-editor.js": ("rating-editor.js", "text/javascript; charset=utf-8"),
     "/planner-home.js": ("planner-home.js", "text/javascript; charset=utf-8"),
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -303,6 +306,9 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
             if self.path == "/api/codex/schema":
                 self.send_json(200, describe_codex())
                 return
+            if self.path == "/api/ratings/schema":
+                self.send_json(200, describe_ratings())
+                return
             if self.path == "/api/attributes":
                 path = project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json"
                 self.send_json(200, {"data": json.loads(path.read_text(encoding="utf-8"))})
@@ -405,6 +411,8 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                     validate_oath(data, complete=True)
                 if self.path == "/api/modifiers":
                     validate_modifiers(data, MONSTER_TYPES)
+                if self.path == "/api/ratings":
+                    validate_ratings(data)
                 if self.path == "/api/monsters":
                     schema = json.loads((project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json").read_text(encoding="utf-8"))
                     validate_monsters(data, schema["abilities"])

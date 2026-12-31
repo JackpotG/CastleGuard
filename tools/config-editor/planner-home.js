@@ -29,7 +29,7 @@ const PlannerHome = (() => {
         ${card('chapters', 1, '章节配置', '安排章节与关卡顺序，组织每五关的设计节奏。', chapters, '个章节', ['稳定关卡 ID', '章节编排'], dirty.levels)}
         ${card('levels', 2, '关卡配置', '编排怪物与进攻队列，预览每一波战斗。', levels, '个关卡配置', ['出怪编排', '战场预览'], dirty.levels)}
         ${card('tree', 3, '技能树配置', '配置工坊、自动机、神迹与归途的成长路线和解锁条件。', nodes + towerNodes, '个成长节点', ['工坊', '自动机', '神迹与归途'], dirty.tree || dirty.oath)}
-        ${card('balance', 4, '基础数值', '统一调整怪物属性，让每一次成长都有合适的分量。', monsters, '种怪物类型', ['怪物外形', '成长初始值', '词缀与规则'], dirty.monsters || dirty.tree || dirty.modifiers)}
+        ${card('balance', 4, '基础数值', '统一调整怪物属性，让每一次成长都有合适的分量。', monsters, '种怪物类型', ['怪物外形', '成长初始值', '词缀与规则', '通关评级'], dirty.monsters || dirty.tree || dirty.modifiers || dirty.ratings)}
         ${card('oath', 5, '自动机 · 守誓钟楼', '设计整机与机件成长，调整守城指令、战斗神迹和归途派遣效果。', Object.keys(clock.improve).length, '种机件', ['操弓与预瞄', '凡人施法', '出征与运输'], dirty.oath)}
         ${card('release', 6, '发布配置', '按存档分组，设置不同版本的开放比例和施法方式。', Object.keys(documents.release.data).length-1, '组发布配置', ['功能灰度', '版本权重'], dirty.release)}
       </div>

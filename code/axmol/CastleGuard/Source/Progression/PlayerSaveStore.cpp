@@ -51,6 +51,16 @@ std::string encodeCampaign(const CampaignProgressionState& state)
     for (const auto& id : state.personalBossWins) writer.String(id.c_str());
     writer.EndArray();
     writer.Key("currentLevelId"); writer.String(state.currentLevelId.c_str());
+    writer.Key("stars"); writer.StartObject();
+    for (const auto& [id, record] : state.stars)
+    {
+        writer.Key(id.c_str());
+        writer.StartObject();
+        writer.Key("m"); writer.Int(record.mask);
+        writer.Key("w"); writer.Int(record.bestWall);
+        writer.EndObject();
+    }
+    writer.EndObject();
     writer.EndObject();
     return buffer.GetString();
 }
@@ -72,6 +82,21 @@ CampaignProgressionState decodeCampaign(const std::string& text)
     readIds("personalBossWins", state.personalBossWins);
     if (doc.HasMember("currentLevelId") && doc["currentLevelId"].IsString())
         state.currentLevelId = doc["currentLevelId"].GetString();
+    // 星记录是后加的字段：旧档没有它，坏条目跳过，不影响进度。
+    if (doc.HasMember("stars") && doc["stars"].IsObject())
+    {
+        for (auto it = doc["stars"].MemberBegin(); it != doc["stars"].MemberEnd(); ++it)
+        {
+            const auto& entry = it->value;
+            if (!validCampaignId(it->name.GetString()) || !entry.IsObject() || !entry.HasMember("m") ||
+                !entry["m"].IsInt() || !entry.HasMember("w") || !entry["w"].IsInt())
+                continue;
+            StarRecord record;
+            record.mask = entry["m"].GetInt() & ((1 << STAR_COUNT) - 1);
+            record.bestWall = std::clamp(entry["w"].GetInt(), 0, 100);
+            if (record.mask != 0 || record.bestWall != 0) state.stars[it->name.GetString()] = record;
+        }
+    }
     return state;
 }
 

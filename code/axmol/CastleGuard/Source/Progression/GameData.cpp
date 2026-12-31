@@ -532,8 +532,10 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
     auto result = dispatched ? _economy.discardRun(victory) : _economy.settle(victory, clearCrystalReward);
     if (result.committed)
     {
+        const int starsBefore = _campaign.earnedStars(stage);  // 要在 completeStage 记通关之前取
         const bool advanced = victory && _campaign.completeStage(stage, FIRST_CLEAR_LOOT_ENABLED);
         const auto& levels = CampaignCatalog::shared().campaign().levels();
+        result.stars = rateRun(victory, stage, starsBefore, outcome);
         result.stageAdvanced = advanced;
         if (dispatched && advanced)
         {
@@ -584,6 +586,31 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
                result.coinsEarned, result.crystalsEarned);
     }
     return result;
+}
+
+// 评级随结算一起入账：只看这一局的真实战报，拿到的星并入存档，只增不减。
+StarUpdate GameData::rateRun(bool victory, int stage, int starsBefore, const oath::Outcome& outcome)
+{
+    StarUpdate update;
+    const auto& levels = CampaignCatalog::shared().campaign().levels();
+    if (!victory || stage < 1 || stage > static_cast<int>(levels.size())) return update;
+    const auto plan = RatingConfig::shared().plan(levels[stage - 1].rating);
+    RunFacts facts;
+    facts.victory = true;
+    facts.wall = outcome.wall;
+    facts.leaks = outcome.stats.reached;
+    if (const auto& boss = outcome.stats.boss)
+    {
+        facts.hasBoss = true;
+        facts.bossDefeated = boss->defeated;
+        facts.bossVolleys = boss->volleys;
+    }
+    const auto stored = _campaign.state().stars.find(levels[stage - 1].id);
+    update = ::rateRun(plan, facts, starsBefore, stored == _campaign.state().stars.end() ? 0 : stored->second.bestWall);
+    _campaign.recordStars(stage, update.earned, outcome.wall);
+    AXLOGI("[Campaign][Stars] stage={}, offered={}, before={}, earned={}, total={}, wall={}, leaks={}", stage,
+           update.offered, update.before, update.earned, update.total, outcome.wall, facts.leaks);
+    return update;
 }
 
 // 图鉴随这一局的结算一起入账：新遇见、新收录和首次收录奖励在同一次存档里提交。

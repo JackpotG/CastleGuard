@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Campaign/LevelModifiers.h"
+#include "Campaign/StarRating.h"
 
 #include <cstddef>
 #include <optional>
@@ -97,6 +98,7 @@ struct LevelConfig
     bool locked = false;
     std::map<MonsterType, MonsterStatOverride> monsterOverrides;
     BattleRule rule = BattleRule::None;  // 每关最多一个战场规则，开战前展示
+    LevelRating rating;                  // 对全局评级的覆盖，没写就沿用 ratings.json
 
     Attendance presence = Attendance::Free;
     int configuredEnemyCount() const;

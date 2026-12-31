@@ -1,0 +1,24 @@
+{
+  "_comment": "通关评级：三颗星各有一组条件，全部满足才拿到。第一颗固定为通关。关卡可在 waves.json 的 rating 里改第二、第三颗星的条件，或用 off 关掉它。已拿到的星永久保留，改条件不会撤销，也不会补发。第二颗星的城墙阈值是暂定值，待 Stark 定。",
+  "stars": [
+    {
+      "name": "通关",
+      "conditions": [
+        { "type": "clear" }
+      ]
+    },
+    {
+      "name": "稳固",
+      "conditions": [
+        { "type": "wallAtLeast", "value": 60 }
+      ]
+    },
+    {
+      "name": "完美",
+      "conditions": [
+        { "type": "wallAtLeast", "value": 100 },
+        { "type": "leaksAtMost", "value": 0 }
+      ]
+    }
+  ]
+}

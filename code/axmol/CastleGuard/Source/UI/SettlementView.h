@@ -1,15 +1,18 @@
 #pragma once
 
 
+#include "Campaign/StarRating.h"
 #include "Progression/EconomyModel.h"
 #include "axmol.h"
 
 #include <array>
 #include <string>
+#include <vector>
 
 class PanelArt;
-
 class IconView;
+class StarRowView;
+class CodexRowView;
 
 class SettlementView
 {
@@ -28,6 +31,8 @@ public:
         int totalCrystals = 0;
         std::string rewardName;
         std::string watchSummary;
+        std::vector<StarSlot> stars;  // 本局的评级，由结算已提交的结果算出，失败局为空
+        bool animate = true;          // 从战报等处再次打开时为假，直接是终态
     };
 
     void init(ax::Scene* scene);
@@ -39,6 +44,10 @@ public:
     ax::Rect homeRect() const { return _homeRect; }
     const char* restartText() const;
     Action actionAt(const ax::Vec2& point) const;
+    // 每帧推进星落位动画。
+    void update(float dt);
+    // 跳到动画终态，返回此前是否还在演。点任意空白处和按钮前都可以调用，不改变结算结果。
+    bool skipReveal();
 
 private:
     ax::Node* _layer = nullptr;
@@ -56,6 +65,8 @@ private:
     ax::Label* _title = nullptr;
     ax::Label* _rewards = nullptr;
     ax::Label* _totals = nullptr;
+    StarRowView* _stars = nullptr;
+    CodexRowView* _codex = nullptr;
     ax::Rect _restartRect;
     ax::Rect _homeRect;
     ax::Rect _nextRect;

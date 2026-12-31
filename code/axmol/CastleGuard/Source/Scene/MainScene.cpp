@@ -28,6 +28,7 @@
 #include "Progression/PlayerSaveStore.h"
 #include "Battle/MonsterCatalog.h"
 #include "Battle/MonsterCodex.h"
+#include "Campaign/StarRating.h"
 #include "Scene/KingdomLayout.h"
 #include "UI/KingdomArt.h"
 #include "UI/GrowthLore.h"
@@ -169,6 +170,12 @@ bool MainScene::init()
     if (!_modifiers.loadFromJson(FileUtils::getInstance()->getStringFromFile("config/modifiers.json"),
                                  &modifierConfigError))
         AXLOGW("[Campaign][Modifiers] modifiers.json invalid, using built-in defaults: {}", modifierConfigError);
+
+    // 通关评级的全局默认：配表损坏时保留与生产配表一致的内置默认值，不阻止进入游戏。
+    std::string ratingConfigError;
+    if (!RatingConfig::shared().loadFromJson(FileUtils::getInstance()->getStringFromFile("config/ratings.json"),
+                                             &ratingConfigError))
+        AXLOGW("[Campaign][Stars] ratings.json invalid, using built-in defaults: {}", ratingConfigError);
 
     // 玩家钱包和成长存档在 GameData 构造时加载；新一局从当前城墙上限开始。
     _wallMaxHP = GameData::getInstance().wallMaxHealth();
@@ -2613,6 +2620,8 @@ void MainScene::presentSettlement(const SettlementSummary& result, bool victory,
         const auto& battles = GameData::getInstance().tower().history.entries();
         if (result.committed && !battles.empty() && battles.front().level == currentLevel().id)
             presentation.watchSummary = watch_review::summary(battles.front());
+        // 评级已随结算提交，这里只把结果和这一关实际生效的星交给页面显示。
+        presentation.stars = starSlots(RatingConfig::shared().plan(currentLevel().rating), result.stars);
         break;
     }
     }
@@ -2998,6 +3007,7 @@ void MainScene::onTouchesBegan(const std::vector<ax::Touch*>& touches, ax::Event
                 showCurrentModeMenu();
                 break;
             case SettlementView::Action::None:
+                _settlementView.skipReveal();  // 点空白处：星直接到终态，不改变结果
                 continue;
             }
             break;
@@ -3235,6 +3245,7 @@ void MainScene::updateAudio(float dt)
 void MainScene::update(float delta)
 {
     updateAudio(delta);
+    _settlementView.update(delta);
 #if CG_DEBUG_TOOLS
     auto& data = GameData::getInstance();
     if (_sandboxSaves.apply(data, _guide))

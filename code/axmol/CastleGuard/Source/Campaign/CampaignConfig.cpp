@@ -2,6 +2,7 @@
 
 #include "rapidjson/document.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <set>
@@ -350,6 +351,13 @@ bool CampaignConfig::loadFromJson(const std::string& json, std::string* error)
             level.waves.push_back(std::move(wave));
         }
         if (!parseBattleRule(levelValue, level.rule, error)) return false;
+        const bool levelHasBoss = std::any_of(level.waves.begin(), level.waves.end(), [](const WaveConfig& wave) {
+            return std::any_of(wave.groups.begin(), wave.groups.end(), [](const SpawnGroupConfig& group) {
+                return isBossMonster(group.type) ||
+                       std::any_of(group.types.begin(), group.types.end(), isBossMonster);
+            });
+        });
+        if (!parseLevelRating(levelValue, levelHasBoss, level.rating, error)) return false;
         parsedLevels.push_back(std::move(level));
     }
 

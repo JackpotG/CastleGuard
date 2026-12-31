@@ -1,9 +1,11 @@
 #include "UI/SettlementView.h"
 
+#include "UI/CodexRowView.h"
 #include "UI/KingdomPanel.h"
 #include "UI/KingdomArt.h"
 #include "UI/IconFrames.h"
 #include "UI/IconView.h"
+#include "UI/StarRowView.h"
 
 #include <algorithm>
 
@@ -14,6 +16,9 @@ namespace
 constexpr float SETTLEMENT_BUTTON_W = 170.0f;
 constexpr float SETTLEMENT_BUTTON_H = 68.0f;
 constexpr float SETTLEMENT_BUTTON_GAP = 18.0f;
+// 评级星行与怪物画像行各自占的高度，面板按需要加高，其余位置不动。
+constexpr float STAR_BLOCK = 150.0f;
+constexpr float CODEX_GAP = 14.0f;
 }
 
 void SettlementView::init(Scene* scene)
@@ -40,6 +45,11 @@ void SettlementView::init(Scene* scene)
         _captions[i] = KingdomArt::label(_layer, captions[i], 0, 0, 22, KingdomPanel::pale, 3);
         _values[i] = KingdomArt::label(_layer, "", 0, 0, 31, KingdomPanel::ivory, 3);
     }
+
+    _stars = StarRowView::create();
+    _layer->addChild(_stars, 2);
+    _codex = CodexRowView::create();
+    _layer->addChild(_codex, 2);
 
     _title = KingdomArt::label(_layer, "", 0, 0, 34);
     _rewards = KingdomArt::label(_layer, "", 0, 0, 25);
@@ -68,8 +78,11 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
     const float panelW = std::min(campaign ? 600.0f : 560.0f,
                                   visibleSize.width * 0.90f);
     const bool showSummary = campaign && !_totals->getString().empty();
-    const float panelH = std::min(campaign ? (showSummary ? 480.0f : 424.0f) : 520.0f,
-                                  visibleSize.height * 0.76f);
+    const bool starRow = campaign && !_stars->empty();
+    const bool codexRow = campaign && !_codex->empty();
+    const float extra = (starRow ? STAR_BLOCK : 0.0f) + (codexRow ? _codex->height() + CODEX_GAP : 0.0f);
+    const float panelH = std::min((campaign ? (showSummary ? 480.0f : 424.0f) : 520.0f) + extra,
+                                  visibleSize.height * (extra > 0 ? 0.92f : 0.76f));
     const Vec2 center(origin.x + visibleSize.width * 0.5f, origin.y + visibleSize.height * 0.5f);
     const Vec2 panelMin(center.x - panelW * 0.5f, center.y - panelH * 0.5f);
     const Vec2 panelMax(center.x + panelW * 0.5f, center.y + panelH * 0.5f);
@@ -97,9 +110,17 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
         _values[i]->setVisible(campaign);
     }
 
+    _stars->setVisible(starRow);
+    _codex->setVisible(codexRow);
+    if (starRow)
+    {
+        _stars->setSpacing(std::min(165.0f, panelW * 0.28f));
+        _stars->setPosition(center.x, panelMax.y - 86 - 58);
+    }
+
     if (campaign)
     {
-        const float iconY = panelMax.y - 164;
+        const float iconY = panelMax.y - 164 - (starRow ? STAR_BLOCK : 0.0f);
         const float spacing = std::min(165.0f, panelW * 0.28f);
         const Vec2 target(center.x - spacing, iconY);
         const Vec2 coin(center.x, iconY);
@@ -114,6 +135,7 @@ void SettlementView::layout(const Vec2& origin, const Size& visibleSize)
             _captions[i]->setPosition(iconPositions[i] + Vec2(0.0f, -47.0f));
             _values[i]->setPosition(iconPositions[i] + Vec2(0.0f, -83.0f));
         }
+        if (codexRow) _codex->setPosition(center.x, iconY - 119 - CODEX_GAP - _codex->height() * 0.5f);
     }
 
     const int buttonCount = 1 + _homeButton->isVisible() + _nextButton->isVisible();
@@ -168,6 +190,16 @@ void SettlementView::present(const Presentation& presentation)
         _totals->setString(presentation.rewardName.empty()
                                          ? presentation.watchSummary : "已领取  " + presentation.rewardName);
     }
+    if (_mode == Mode::Campaign)
+    {
+        _stars->show(presentation.stars, presentation.animate);
+        _codex->show(presentation.result.codex);
+    }
+    else
+    {
+        _stars->clear();
+        _codex->clear();
+    }
     KingdomArt::fit(_restartLabel, restartText(), 88);
     const bool campaign = _mode == Mode::Campaign;
     _homeButton->setVisible(_mode != Mode::Core);
@@ -179,6 +211,8 @@ void SettlementView::present(const Presentation& presentation)
 
 void SettlementView::hide()
 {
+    _stars->clear();  // 清掉未演完的落位，下一次打开从头开始
+    _codex->clear();
     _visible = false;
     _layer->setVisible(false);
 }
@@ -187,6 +221,16 @@ void SettlementView::blockForPreview()
 {
     _visible = true;
     _layer->setVisible(false);
+}
+
+void SettlementView::update(float dt)
+{
+    if (_visible) _stars->update(dt);
+}
+
+bool SettlementView::skipReveal()
+{
+    return _visible && _stars->finish();
 }
 
 const char* SettlementView::restartText() const

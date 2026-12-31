@@ -5,6 +5,7 @@ import math
 
 from campaign_generator import normalize_generator
 from modifier_schema import iter_groups, validate_group_elite, validate_level_modifiers
+from rating_schema import validate_level_rating
 
 MONSTER_TYPES = frozenset(("normal", "fast", "ranged", "buckler", "shield", "bomber", "flyer", "healer",
                            "splitter", "rager", "ghost", "summoner", "aegis", "boss"))
@@ -85,3 +86,4 @@ def validate_campaign(data):
         for group in iter_groups(level):
             validate_group_elite(group)
         validate_level_modifiers(level)
+        validate_level_rating(level)

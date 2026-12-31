@@ -141,6 +141,7 @@ private:
     void restoreResearchLoadout();
     void loadTower(const std::string& saved);
     CodexUpdate collectCodex(bool victory, const std::set<MonsterType>& encountered);
+    StarUpdate rateRun(bool victory, int stage, int starsBefore, const oath::Outcome& outcome);
     oath::Progress _tower;
     EconomyModel _economy;
     ExperienceRules _experienceRules;

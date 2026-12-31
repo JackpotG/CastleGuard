@@ -6,8 +6,8 @@ const clone = (value) => structuredClone(value);
 const modes = ["home", "chapters", "levels", "tree", "balance", "oath", "release"];
 const state = {
   oathInfo: null, oathTab: "machine",
-  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false, oath: false, release: false},
-  modifierInfo: null, modifier: {section: "affixes", id: "giant"},
+  mode: "levels", documents: {}, dirty: {levels: false, tree: false, monsters: false, modifiers: false, ratings: false, oath: false, release: false},
+  modifierInfo: null, ratingInfo: null, modifier: {section: "affixes", id: "giant"},
   level: 0, wave: 0, group: 0, chapter: "", track: "bow", node: "arrow_damage", monster: "normal", levelMonsterById: {},
   balanceCategory: "monsters", baseUpgrade: "arrow_damage", search: "", routerReady: false,
   generatorInfo: null, generation: null, route: "defensive", generating: false,
@@ -96,8 +96,8 @@ function markDirty() {
 }
 async function loadAll() {
   if (previewState.open) closePreview();
-  const [levels, tree, monsters, attributes, icons, modifiers, oath, oathInfo, release] = await Promise.all(
-    ["levels", "tree", "monsters", "attributes", "icons", "modifiers", "oath", "oath/schema", "release"].map(async (kind) => {
+  const [levels, tree, monsters, attributes, icons, modifiers, ratings, oath, oathInfo, release] = await Promise.all(
+    ["levels", "tree", "monsters", "attributes", "icons", "modifiers", "ratings", "oath", "oath/schema", "release"].map(async (kind) => {
       const response = await fetch(`/api/${kind}`);
       if (!response.ok) {
         const problem = await response.json().catch(() => ({}));
@@ -120,6 +120,9 @@ async function loadAll() {
   const codexResponse = await fetch("/api/codex/schema");
   if (!codexResponse.ok) throw new Error("图鉴文字说明加载失败");
   state.codexInfo = await codexResponse.json();
+  const ratingResponse = await fetch("/api/ratings/schema");
+  if (!ratingResponse.ok) throw new Error("通关评级说明加载失败");
+  state.ratingInfo = await ratingResponse.json();
   UpgradeEditor.normalize(tree.data, attributes.data.abilities);
   for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
   state.abilityDefinitions = attributes.data.abilities;
@@ -127,8 +130,8 @@ async function loadAll() {
   ProgressionIconLibrary.useAtlas(icons.frames);
   autoIdNodes = new WeakSet();
   state.attributes = attributes.data.attributes;
-  state.documents = {levels, tree, monsters, modifiers, oath, release};
-  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false, oath: false, release: false};
+  state.documents = {levels, tree, monsters, modifiers, ratings, oath, release};
+  state.dirty = {levels: false, tree: false, monsters: false, modifiers: false, ratings: false, oath: false, release: false};
   state.level = 0; state.wave = 0; state.group = 0;
   state.chapter = levels.data.chapters?.[0]?.id;
   state.track = "bow"; state.node = tree.data.upgrades.find((item) => trackOf(item) === "bow")?.id;
@@ -239,6 +242,10 @@ function validateDraft() {
     const error = ModifierEditor.validate(data, state.modifierInfo, Object.keys(monsterNames));
     return error ? [error] : [];
   }
+  if (activeDocumentKind() === "ratings") {
+    const error = RatingEditor.validate(data, state.ratingInfo);
+    return error ? [error] : [];
+  }
   if (activeDocumentKind() === "levels") {
     if (!data.levels.length) return ["至少需要一关"];
     const chapterError = ChapterEditor.validate(data);
@@ -275,6 +282,8 @@ function validateDraft() {
       }
       const modifierError = ModifierEditor.levelError(level, state.modifierInfo);
       if (modifierError) return [`${prefix}：${modifierError}`];
+      const ratingError = RatingEditor.validateLevel(level, state.ratingInfo);
+      if (ratingError) return [`${prefix}：${ratingError}`];
     }
     return [];
   }
@@ -360,14 +369,16 @@ function renderSidebar() {
       `${index + 1} ${level.name} ${level.id} ${level.chapter}`.toLowerCase().includes(state.search.toLowerCase())).map(({level, index}) => {
       const count = level.waves.reduce((sum, wave) => sum + wave.groups.reduce((part, group) => part + (group.types?.length || group.count || 0), 0), 0);
       const variation = ModifierEditor.levelSummary(level, state.documents.modifiers.data);
-      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}" title="${escapeHtml(variation)}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}${variation ? " · 含战场规则" : ""}</small></button>`;
+      return `<button class="sidebar-item ${index === state.level ? "selected" : ""}" data-action="select-level" data-index="${index}" title="${escapeHtml(variation)}"><strong>${String(index + 1).padStart(2, "0")} · ${escapeHtml(level.name)}</strong><small>${level.waves.length} 波 · ${count} 怪 · ${escapeHtml(level.id)}${variation ? " · 含战场规则" : ""}${level.rating ? " · 评级自定" : ""}</small></button>`;
     }).join("");
     return;
   }
   if (state.mode === "balance") {
-    head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button><button data-action="select-balance-category" data-category="modifiers" class="${state.balanceCategory === "modifiers" ? "active" : ""}">词缀与规则</button></div>`;
+    head.innerHTML = `<p class="sidebar-title">基础数值</p><div class="segment"><button data-action="select-balance-category" data-category="monsters" class="${state.balanceCategory === "monsters" ? "active" : ""}">怪物</button><button data-action="select-balance-category" data-category="tree" class="${state.balanceCategory === "tree" ? "active" : ""}">成长初始值</button><button data-action="select-balance-category" data-category="modifiers" class="${state.balanceCategory === "modifiers" ? "active" : ""}">词缀与规则</button><button data-action="select-balance-category" data-category="ratings" class="${state.balanceCategory === "ratings" ? "active" : ""}">通关评级</button></div>`;
     head.innerHTML += '<button class="sidebar-item" data-action="open-tool" data-mode="oath" data-category="oath"><strong>守誓钟楼 · 自动机 ↗</strong><small>机件 · 守城 · 神迹与归途 · 离线</small></button>';
-    if (state.balanceCategory === "modifiers") {
+    if (state.balanceCategory === "ratings") {
+      list.innerHTML = '<div class="sidebar-item selected"><strong>通关评级</strong><small>三颗星 · 全局默认</small></div>';
+    } else if (state.balanceCategory === "modifiers") {
       const data = documentData();
       let section = "";
       list.innerHTML = ModifierEditor.entries(state.modifierInfo).map(({section: kind, id}) => {
@@ -521,6 +532,41 @@ function renderLevelModifiers(level) {
     ${ruleText ? `<p class="info-note">${escapeHtml(ruleText)}</p>` : ""}
     ${problem ? `<p class="info-note warn" role="alert">${escapeHtml(problem)}</p>` : ""}`;
 }
+// 一条评级条件的一行：类型、取值、单位和删除。全局评级和本关自定共用，data-scope 区分写到哪里。
+function ratingConditionRows(scope, star, conditions, boss) {
+  const info = state.ratingInfo;
+  const rows = conditions.map((condition, index) => {
+    const limit = info.limits[condition.type];
+    const types = RatingEditor.selectableTypes(info, conditions, index, {boss});
+    if (!types.includes(condition.type)) types.unshift(condition.type);
+    const attributes = `data-scope="${scope}" data-star="${star}" data-index="${index}"`;
+    return `<div class="rating-row"><select ${attributes} data-field="type" aria-label="条件类型">${options(types, condition.type, RatingEditor.typeLabels)}</select>
+      <input ${attributes} data-field="value" type="number" step="1" min="${limit.min}" max="${limit.max}" value="${escapeHtml(condition.value)}" aria-label="取值" title="允许范围：${limit.min}–${limit.max}">
+      <span class="muted">${RatingEditor.unitLabels[condition.type]}</span>
+      <button class="small-button danger-button" data-action="rating-remove" data-target="${scope === "rating" ? "global" : "level"}" data-star="${star}" data-index="${index}" title="删除这条条件" aria-label="删除这条条件">×</button></div>`;
+  }).join("");
+  const full = conditions.length >= info.conditionLimit || !RatingEditor.selectableTypes(info, conditions, -1, {boss}).length;
+  return `${rows}<div class="toolbar"><button class="small-button" data-action="rating-add" data-target="${scope === "rating" ? "global" : "level"}" data-star="${star}" ${full ? "disabled" : ""}>＋ 添加条件</button></div>`;
+}
+function renderLevelRating(level) {
+  const ratings = state.documents.ratings.data;
+  const problem = RatingEditor.validateLevel(level, state.ratingInfo);
+  const boss = RatingEditor.levelHasBoss(level);
+  const plan = RatingEditor.effectivePlan(ratings, level);
+  const stars = plan.map((star) => {
+    const title = `第 ${star.number} 颗星 · ${escapeHtml(star.name)}`;
+    if (star.number === 1) return `<div class="rating-star"><strong>${title}</strong><p class="info-note">固定为通关，不能按关修改。</p></div>`;
+    const summary = star.offered ? RatingEditor.describeConditions(star.conditions) : "本关没有这颗星，结算页不显示。";
+    const source = star.mode === "custom" ? "本关自定" : star.mode === "off" ? "不设" : "沿用全局";
+    return `<div class="rating-star"><div class="field-grid"><label class="field"><span>${title}</span><select data-scope="level-rating" data-star="${star.number}" data-field="mode">${options(Object.keys(RatingEditor.modeLabels), star.mode, RatingEditor.modeLabels)}</select></label></div>
+      <p class="info-note">${source}：${escapeHtml(summary)}</p>
+      ${star.mode === "custom" ? ratingConditionRows("level-rating", star.number, star.conditions, boss) : ""}</div>`;
+  }).join("");
+  return `<h2 class="section-title">通关评级</h2>
+    <p class="muted">每关最多三颗星，条件全部满足才拿到，拿到的星永久保留。默认值与文案在“基础数值 → 通关评级”里改。${boss ? "本关有首领，可以用“首领齐射不超过”。" : ""}</p>
+    <div class="stack">${stars}</div>
+    ${problem ? `<p class="info-note warn" role="alert">${escapeHtml(problem)}</p>` : ""}`;
+}
 function renderLevelMonsterOverrides(level) {
   const defaults = state.documents.monsters.data.monsters;
   const present = new Set(level.waves.flatMap(wave => wave.groups.flatMap(group => group.types || [group.type])));
@@ -551,6 +597,7 @@ function renderLevels() {
     <label class="field"><span>神明亲征</span><select data-scope="level" data-field="presence">${options(["", "tutorial", "story", "boss"], level.presence ?? "", {"":"允许派遣守军", tutorial:"新手教学 · 必须亲征", story:"关键剧情 · 必须亲征", boss:"首领演出 · 必须亲征"})}</select></label>
     <label class="line"><input type="checkbox" data-scope="level" data-field="locked" ${level.locked ? "checked" : ""}> 保留为手工关卡</label></div>
     ${renderLevelModifiers(level)}
+    ${renderLevelRating(level)}
     ${renderLevelMonsterOverrides(level)}
     <h2 class="section-title">波次 <span class="section-actions"><button class="small-button" data-action="add-wave" title="添加波次" aria-label="添加波次">+</button></span></h2>
     <div class="wave-list">${level.waves.map((item, index) => `<button class="wave-tab ${index === state.wave ? "selected" : ""}" data-action="select-wave" data-index="${index}">${escapeHtml(item.name)}<small>${item.groups.length}</small></button>`).join("")}</div>
@@ -666,6 +713,7 @@ function renderOathInspector() {
 function renderBalance() {
   if (state.balanceCategory === "monsters") renderMonsters();
   else if (state.balanceCategory === "modifiers") renderModifiers();
+  else if (state.balanceCategory === "ratings") renderRatings();
   else renderBaseUpgrades();
 }
 // How many levels use one affix or rule, so a strength change shows what it touches.
@@ -705,6 +753,22 @@ function renderModifiers() {
     <h2 class="section-title">强度</h2>
     <div class="field-grid">${numeric.map(([key, label]) => numberInput(key, label)).join("")}${monsterChoice}</div>`;
   $("#inspector").innerHTML = `<p class="eyebrow">MODIFIER / ${escapeHtml(global ? "eliteCoinBonus" : id)}</p><h2>${escapeHtml(title)}</h2><div class="stack"><h3>在关卡里怎么用</h3><p class="info-note">${escapeHtml(modifierUsageHint[section](id))}</p><p class="info-note">这里改的是全局强度，所有使用它的关卡一起生效；保存后重新打开游戏即可看到。</p></div>`;
+}
+// 基础数值 → 通关评级：三颗星的名称和全局默认条件。关卡可以在自己的“通关评级”里覆盖第 2、第 3 颗星。
+function renderRatings() {
+  const data = documentData();
+  const info = state.ratingInfo;
+  const levels = state.documents.levels.data.levels;
+  const customised = levels.filter((level) => level.rating).length;
+  const stars = data.stars.map((star, index) => {
+    const number = index + 1;
+    const nameInput = `<div class="field"><label for="rating-name-${number}">名称 · 最多 ${info.nameLimit} 字</label><input id="rating-name-${number}" type="text" data-scope="rating" data-star="${number}" data-field="name" value="${escapeHtml(star.name)}" maxlength="${info.nameLimit}"></div>`;
+    const body = number === 1 ? '<p class="info-note">第 1 颗星固定为通关，条件不可修改。</p>'
+      : `<p class="info-note">条件全部满足才拿到：${escapeHtml(RatingEditor.describeConditions(star.conditions))}</p>${ratingConditionRows("rating", number, star.conditions, false)}`;
+    return `<h2 class="section-title">第 ${number} 颗星 · ${escapeHtml(star.name)}</h2><div class="field-grid">${nameInput}</div>${body}`;
+  }).join("");
+  $("#main-content").innerHTML = `<div class="page-head"><div><p class="eyebrow">BASE VALUES / RATINGS</p><h1>通关评级</h1><div class="meta-row"><span>全局默认</span><span><strong>${customised}</strong> 个关卡自定</span></div></div></div>${stars}`;
+  $("#inspector").innerHTML = `<p class="eyebrow">RATINGS / stars</p><h2>通关评级</h2><div class="stack"><h3>在关卡里怎么用</h3><p class="info-note">每关通关后按这里的条件判定星数。关卡可以在“关卡配置 → 通关评级”里改第 2、第 3 颗星的条件，或本关不设。第 1 颗固定为通关。</p><p class="info-note">已经拿到的星永久保留。这里改条件不会撤销玩家已有的星，也不会补发，需要重打才会按新条件判定。</p><p class="info-note">“首领齐射不超过”只有带首领的关卡可以在本关评级里使用，全局默认里不提供。</p></div>`;
 }
 function renderBaseUpgrades() {
   const upgrades = documentData().upgrades;
@@ -1088,6 +1152,20 @@ function setCurrentField(input) {
     if (error) showToast(error, true); else markDirty();
     render(); return;
   }
+  if (scope === "rating" || scope === "level-rating") {
+    const level = scope === "level-rating" ? currentLevel() : null;
+    const star = Number(input.dataset.star), index = Number(input.dataset.index);
+    const info = state.ratingInfo;
+    const conditions = level ? RatingEditor.levelConditions(level, star) : documentData().stars[star - 1]?.conditions;
+    const boss = level ? RatingEditor.levelHasBoss(level) : false;
+    const field = input.dataset.field;
+    const error = field === "name" ? RatingEditor.setName(documentData(), star, input.value, info)
+      : field === "mode" ? RatingEditor.setOverrideMode(level, star, input.value, state.documents.ratings.data, info)
+      : field === "type" ? RatingEditor.setConditionType(conditions, index, input.value, info, {boss})
+      : RatingEditor.setConditionValue(conditions, index, input.value, info);
+    if (error) showToast(error, true); else markDirty();
+    render(); return;
+  }
   if (scope === "codex" || scope === "codex-reward") {
     const monster = documentData().monsters[state.monster];
     const error = scope === "codex" ? CodexEditor.setText(monster, input.dataset.field, input.value, state.codexInfo)
@@ -1427,6 +1505,15 @@ function handleAction(button) {
   else if (action === "remove-type") {
     if (currentGroup().types.length <= 1) return;
     currentGroup().types.splice(index, 1); markDirty();
+  } else if (action === "rating-add" || action === "rating-remove") {
+    const level = button.dataset.target === "level" ? currentLevel() : null;
+    const star = Number(button.dataset.star);
+    const conditions = level ? RatingEditor.levelConditions(level, star) : documentData().stars[star - 1].conditions;
+    const error = action === "rating-add"
+      ? RatingEditor.addCondition(conditions, state.ratingInfo, {boss: level ? RatingEditor.levelHasBoss(level) : false})
+      : RatingEditor.removeCondition(conditions, index);
+    if (error) { showToast(error, true); return; }
+    markDirty();
   } else if (action === "add-upgrade-level") {
     const node = currentNode(); if (node.costs.length >= 4096) { showToast("逐级表最多配置 4096 级", true); return; } node.costs.push(Math.max(1, (node.costs.at(-1) || 1) * 2));
     for (const effect of node.effects) effect.values.push(effect.values.at(-1));
