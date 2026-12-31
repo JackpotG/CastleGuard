@@ -16,14 +16,22 @@ const previewState = {open: false, wave: 0, time: 0, speed: 1, randomize: false,
 const trackNames = {bow: "军械所", magic: "研究院", defense: "城防营", spells: "法术研习", ...OathTree.tracks};
 const formationNames = {scatter: "散列", row: "横排", column: "长列"};
 const originNames = {spawn: "战场上沿", left: "左侧翼", right: "右侧翼"};
-const ordinaryMonsterNames = {
-  normal: "普通", fast: "快速", ranged: "远程", buckler: "持盾兵", shield: "魔封盾兵", bomber: "自爆",
-  flyer: "飞行", healer: "治疗", splitter: "分裂", rager: "狂暴", ghost: "幽灵",
-  summoner: "召唤", aegis: "护符",
-};
-const bossNames = {boss: "雾冠领主（首领）"};
-const monsterNames = {...ordinaryMonsterNames, ...bossNames};
-const isBoss = id => Object.hasOwn(bossNames, id);
+// 怪物的显示名来自 monsters.json 每个怪物的 codex.name（游戏手记用同一份），这里不再另存一份。
+// 三张表在 syncMonsterNames 里就地刷新，其他代码按原样读取。
+const ordinaryMonsterNames = {};
+const bossNames = {};
+const monsterNames = {};
+const bossIds = ["boss"];  // 与游戏里的 isBossMonster 一致
+const isBoss = id => bossIds.includes(id);
+function syncMonsterNames() {
+  const monsters = state.documents.monsters?.data?.monsters;
+  if (!monsters) return;
+  for (const table of [ordinaryMonsterNames, bossNames, monsterNames])
+    for (const key of Object.keys(table)) delete table[key];
+  for (const [id, name] of Object.entries(CodexEditor.names(monsters)))
+    (isBoss(id) ? bossNames : ordinaryMonsterNames)[id] = name;
+  Object.assign(monsterNames, ordinaryMonsterNames, bossNames);
+}
 let toastTimer;
 let autoIdNodes = new WeakSet();
 
@@ -109,6 +117,9 @@ async function loadAll() {
   const modifierResponse = await fetch("/api/modifiers/schema");
   if (!modifierResponse.ok) throw new Error("词缀与规则说明加载失败");
   state.modifierInfo = await modifierResponse.json();
+  const codexResponse = await fetch("/api/codex/schema");
+  if (!codexResponse.ok) throw new Error("图鉴文字说明加载失败");
+  state.codexInfo = await codexResponse.json();
   UpgradeEditor.normalize(tree.data, attributes.data.abilities);
   for (const monster of Object.values(monsters.data.monsters)) CombatAbilityEditor.normalizeMonster(monster);
   state.abilityDefinitions = attributes.data.abilities;
@@ -213,7 +224,8 @@ function validateDraft() {
       const error = CombatAbilityEditor.validateSlots(monster, state.abilityDefinitions);
       if (error) return [`${monsterNames[id]}：${error}`];
     }
-    return [];
+    const codexError = CodexEditor.validate(data.monsters, state.codexInfo, (id) => monsterNames[id] ?? id);
+    return codexError ? [codexError] : [];
   }
   if (activeDocumentKind() === "release") {
     const error = ReleaseEditor.validate(data);
@@ -304,6 +316,7 @@ function monsterField(scope, name, label, value, minimum, maximum, step = "any")
   return `<div class="field"><label for="monster-${scope}-${name}">${label}</label><input id="monster-${scope}-${name}" data-scope="${scope}" data-field="${name}" type="number" value="${escapeHtml(value)}" min="${minimum}" max="${maximum}" step="${step}" title="允许范围：${minimum}–${maximum}"></div>`;
 }
 function render() {
+  syncMonsterNames();
   document.body.dataset.mode = state.mode;
   for (const button of document.querySelectorAll(".mode-button")) button.disabled = false;
   for (const mode of modes) $(`#mode-${mode}`).classList.toggle("active", state.mode === mode);
@@ -703,6 +716,25 @@ function renderBaseUpgrades() {
   if (!selected) { $("#inspector").innerHTML = ""; return; }
   $("#inspector").innerHTML = `<p class="eyebrow">BASE / ${escapeHtml(selected.id)}</p><h2>${escapeHtml(selected.name)}</h2><div class="stack"><p class="info-note">${escapeHtml(selected.description)}</p>${selected.effects[0]?.operation === "set" ? field("base-upgrade", "baseValue", "初始值", selected.effects[0].values[0], "number") : `<p class="info-note">初始不提供额外加成</p>`}<div class="speed-reference"><span>首次升级后</span><div><strong>${escapeHtml(selected.effects[0]?.values[1] ?? "—")}</strong></div></div></div>`;
 }
+function codexTextField(field, value) {
+  const limit = field === "name" ? state.codexInfo.nameLimit : state.codexInfo.lineLimit;
+  return `<div class="field${field === "name" ? "" : " wide"}"><label for="codex-${field}">${CodexEditor.textLabels[field]} · 最多 ${limit} 字</label><input id="codex-${field}" data-scope="codex" data-field="${field}" type="text" value="${escapeHtml(value)}" maxlength="${limit}"></div>`;
+}
+// 手记里这只怪的三种样子：没遇见、只遇见、已收录。显示规则与游戏一致，见 CodexEditor.states。
+function renderCodex(id, monster) {
+  const codex = monster.codex ?? {name: "", tactic: "", note: ""};
+  const reward = CodexEditor.reward(monster);
+  const limit = state.codexInfo.rewardLimit;
+  const cards = CodexEditor.states(monster).map((card) => `<div class="codex-card codex-${card.key}">
+    <span class="codex-state">${card.title}</span>
+    ${card.portrait ? `<canvas data-monster-art="${id}" width="48" height="48" aria-hidden="true"></canvas>` : '<span class="codex-lock" aria-hidden="true">？</span>'}
+    <strong>${escapeHtml(card.name)}</strong><p>${escapeHtml(card.tactic)}</p><p class="codex-note">${escapeHtml(card.note)}</p></div>`).join("");
+  return `<h3>图鉴文字</h3><div class="field-grid">${codexTextField("name", codex.name)}${codexTextField("tactic", codex.tactic)}${codexTextField("note", codex.note)}</div>
+    <div class="codex-preview" role="group" aria-label="手记三种状态预览">${cards}</div>
+    <h3>首次收录奖励</h3><div class="field-grid">${monsterField("codex-reward", "coins", "金币", reward.coins, 0, limit, 1)}${monsterField("codex-reward", "crystals", "水晶", reward.crystals, 0, limit, 1)}</div>
+    <p class="info-note">通关一局并清完这种怪物后第一次发放，之后不再发。奖励数值后期各系统固定后整体安排，现在默认为 0，不改变现有经济。已收录的怪物不会补发新改的数值。</p>
+    <div class="divider"></div>`;
+}
 function renderMonsters() {
   const data = documentData();
   const speeds = monsterSpeeds();
@@ -728,6 +760,7 @@ function renderMonsters() {
     ${monstersTable("首领", bossNames)}`;
   const monster = data.monsters[state.monster];
   $("#inspector").innerHTML = `<p class="eyebrow">MONSTER / ${escapeHtml(state.monster)}</p><h2>${monsterNames[state.monster]}</h2><div class="monster-portrait-stage"><canvas data-monster-art="${state.monster}" data-detail="true" width="256" height="180" role="img" aria-label="${monsterNames[state.monster]}怪物外形"></canvas></div><div class="stack">
+    ${renderCodex(state.monster, monster)}
     <h3>战斗与掉落</h3><div class="field-grid">${monsterField("monster", "maxHp", "基础生命（其他模式）", monster.maxHp, 1, 999)}${monsterField("monster", "campaignMaxHp", "闯关默认实际生命", monster.campaignMaxHp ?? "", 1, 99999)}${monsterField("monster", "coinDrop", "击杀金币", monster.coinDrop, 1, 100, 1)}${monsterField("monster", "actionPower", "行动强度", monster.actionPower, 0, 999, 1)}${monsterField("monster", "actionInterval", "行动间隔 · 秒", monster.actionInterval, 0.05, 60)}</div>
     ${state.monster === "buckler" ? `<h3>木盾</h3><div class="field-grid">${monsterField("monster", "guardHits", "格挡普通射击次数", monster.guardHits, 1, 20, 1)}</div><p class="info-note">最后一次格挡后木盾碎裂，后续箭矢命中本体。魔法可穿透木盾。</p>` : ""}
     ${state.monster === "shield" ? '<p class="info-note">魔封持续时免疫物理伤害。伤害法术破除光障，同时伤及本体。</p>' : ""}
@@ -1052,6 +1085,13 @@ function setCurrentField(input) {
   }
   if (scope === "modifier") {
     const error = ModifierEditor.setValue(documentData(), state.modifierInfo, input.dataset.section, input.dataset.id, input.dataset.field, input.value);
+    if (error) showToast(error, true); else markDirty();
+    render(); return;
+  }
+  if (scope === "codex" || scope === "codex-reward") {
+    const monster = documentData().monsters[state.monster];
+    const error = scope === "codex" ? CodexEditor.setText(monster, input.dataset.field, input.value, state.codexInfo)
+      : CodexEditor.setReward(monster, input.dataset.field, input.value, state.codexInfo);
     if (error) showToast(error, true); else markDirty();
     render(); return;
   }

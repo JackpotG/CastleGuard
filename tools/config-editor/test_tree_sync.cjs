@@ -10,11 +10,11 @@ const game = "../../code/axmol/CastleGuard";
 const read = name => readFileSync(path.join(__dirname, name), "utf8");
 const source = file => read(`${game}/Source/${file}`).replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
 const python = process.env.CG_PYTHON || (process.platform === "win32" ? "python" : "python3");
-const {routes, scripts, schema, frames} = JSON.parse(execFileSync(python, ["-c", `
+const {routes, scripts, schema, frames, codex} = JSON.parse(execFileSync(python, ["-c", `
 import json
-from server import CONFIG_PATHS, STATIC_FILES, describe_oath, icon_frames
+from server import CONFIG_PATHS, STATIC_FILES, describe_codex, describe_oath, icon_frames
 print(json.dumps(dict(routes={k: str(v) for k, v in CONFIG_PATHS.items()},
-                      scripts=list(STATIC_FILES), schema=describe_oath(), frames=icon_frames())))
+                      scripts=list(STATIC_FILES), schema=describe_oath(), frames=icon_frames(), codex=describe_codex())))
 `], {cwd: __dirname, encoding: "utf8"}));
 
 function startPlanner(oath) {
@@ -35,7 +35,7 @@ function startPlanner(oath) {
   const responses = {...documents, "oath/schema": schema,
     attributes: {data: JSON.parse(read(`${game}/Content/config/upgrade-attributes.json`))},
     icons: {data: JSON.parse(read(`${game}/Content/config/progression-icons.json`)), frames},
-    "campaign/generator": {}, "modifiers/schema": {}};
+    "campaign/generator": {}, "modifiers/schema": {}, "codex/schema": codex};
   const context = vm.createContext({
     document: {body: {dataset: {}}, createElement: element, querySelector, querySelectorAll: () => [], addEventListener() {}},
     window: {addEventListener() {}}, location: {hash: "#tree/bow"}, ResizeObserver: class {observe() {}},

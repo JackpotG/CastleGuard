@@ -3,6 +3,7 @@
 #include "Campaign/CampaignProgressionModel.h"
 #include "Oath/OathProgress.h"
 #include "Campaign/CampaignReward.h"
+#include "Campaign/CollectionModel.h"
 #include "Battle/CombatDamage.h"
 #include "Battle/CastleDefenseModel.h"
 #include "Progression/ExperienceModel.h"
@@ -79,6 +80,7 @@ public:
     bool claimCampaignReward(int stage, CampaignRewardId id);
     CampaignBattleSupplies consumeCampaignSupplies();
     int wallKitStock() const { return _wallKitStock; }
+    const CodexProgress& codex() const { return _codex; }
     int manaCharmStock() const { return _manaCharmStock; }
 
     const std::vector<UpgradeDefinition>& upgradeDefinitions() const { return _upgrades; }
@@ -138,6 +140,7 @@ private:
 
     void restoreResearchLoadout();
     void loadTower(const std::string& saved);
+    CodexUpdate collectCodex(bool victory, const std::set<MonsterType>& encountered);
     oath::Progress _tower;
     EconomyModel _economy;
     ExperienceRules _experienceRules;
@@ -146,6 +149,7 @@ private:
     float _enemyHealthMultiplier = 1;
     ProgressionModel _progression;
     CampaignProgressionModel _campaign;
+    CodexProgress _codex;
     int _wallKitStock = 0;
     int _manaCharmStock = 0;
     std::vector<UpgradeDefinition> _upgrades;

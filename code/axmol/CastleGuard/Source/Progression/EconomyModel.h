@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Campaign/CollectionModel.h"
+
 #ifndef CG_DEBUG_TOOLS
 #define CG_DEBUG_TOOLS 1
 #endif
@@ -15,6 +17,7 @@ struct SettlementSummary
     int crystalsEarned   = 0;
     int totalCoins       = 0;
     int totalCrystals    = 0;
+    CodexUpdate codex;  // 本局新遇见、新收录的怪物，及已计入钱包的首次收录奖励
 };
 
 // 纯经济规则：不依赖引擎、不读写磁盘，便于单元测试和未来跨引擎复用。

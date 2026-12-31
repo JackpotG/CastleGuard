@@ -2,6 +2,10 @@
 
 #include "doctest/doctest.h"
 
+#include "rapidjson/document.h"
+#include "rapidjson/stringbuffer.h"
+#include "rapidjson/writer.h"
+
 #include <map>
 
 namespace
@@ -34,6 +38,29 @@ private:
         return true;
     }
 };
+
+// 与存档代码相同的校验和算法：用来造出上一版（v7）暂存的预写记录。
+std::string checksum(const std::string& body)
+{
+    uint32_t hash = 2166136261u;
+    for (const unsigned char byte : body) hash = (hash ^ byte) * 16777619u;
+    return std::to_string(hash);
+}
+
+std::string asPreviousBuild(const std::string& record)
+{
+    const auto split = record.find('\n');
+    rapidjson::Document doc;
+    doc.Parse(record.substr(split + 1).c_str());
+    REQUIRE(doc.IsObject());
+    doc.RemoveMember("cg.save.codex");
+    doc["cg.save.version"].SetInt(7);
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+    doc.Accept(writer);
+    const std::string body = buffer.GetString();
+    return checksum(body) + '\n' + body;
+}
 
 std::array<SkillDefinition, static_cast<size_t>(SkillId::Count)> skillDefinitions()
 {
@@ -120,12 +147,17 @@ TEST_SUITE("PlayerSaveStore")
         saved.manaCharmStock = 1;
         saved.upgradeLevels = {1};
         saved.skillUnlocked[static_cast<size_t>(SkillId::Lightning)] = true;
+        saved.codex.seen = {MonsterType::Normal, MonsterType::Buckler};
+        saved.codex.collected = {MonsterType::Normal};
 
         PlayerSaveStore store(storage);
         store.save(saved, {upgrade}, skills);
         const auto loaded = store.load({upgrade}, skills);
 
-        CHECK_EQ(storage.values.at("cg.save.version"), 7);
+        CHECK_EQ(storage.values.at("cg.save.version"), 8);
+        CHECK_EQ(loaded.version, 8);
+        CHECK(loaded.codex == saved.codex);
+        CHECK(storage.texts.at("cg.save.codex").find("buckler") != std::string::npos);
         CHECK_EQ(loaded.oath, saved.oath);
         storage.texts.erase("cg.save.oath");
         CHECK(store.load({upgrade},skills).oath.empty());
@@ -162,6 +194,8 @@ TEST_SUITE("PlayerSaveStore")
         after.highestClearedStage = after.highestRewardedStage = 24;
         after.campaign = CampaignProgressionModel::migrateLegacy(24, 24, 50);
         after.upgradeLevels = {2};
+        after.codex.seen = {MonsterType::Normal, MonsterType::Fast};
+        after.codex.collected = {MonsterType::Normal};
         after.researchLoadout[0] = ResearchSpellId::Fireball;
         after.skillUnlocked[0] = true;
 
@@ -186,6 +220,7 @@ TEST_SUITE("PlayerSaveStore")
             CHECK_EQ(interrupted.coins, expected.coins);
             CHECK_EQ(interrupted.oath, expected.oath);
             CHECK_EQ(interrupted.campaign.cleared, expected.campaign.cleared);
+            CHECK(interrupted.codex == expected.codex);
             CHECK_EQ(storage.readText("cg.save.pending"), pending);
 
             storage.interruptAfter = -1;
@@ -198,6 +233,7 @@ TEST_SUITE("PlayerSaveStore")
                 CHECK_EQ(saved.oath, expected.oath);
                 CHECK_EQ(saved.campaign.rewarded, expected.campaign.rewarded);
                 CHECK_EQ(saved.campaign.currentLevelId, expected.campaign.currentLevelId);
+                CHECK(saved.codex == expected.codex);
                 CHECK_EQ(saved.upgradeLevels.at(0), cut == 0 ? 0 : 2);
                 CHECK_EQ(saved.skillUnlocked[0], expected.skillUnlocked[0]);
                 CHECK(saved.researchLoadout == expected.researchLoadout);
@@ -260,5 +296,95 @@ TEST_SUITE("PlayerSaveStore")
         record.resize(record.size() / 2);
         CHECK_EQ(store.load({}, skills).coins, 500);
         CHECK_EQ(storage.values.at("cg.save.coins"), 500);
+    }
+
+    TEST_CASE("a v7 save has no codex, loads as v7 so the game can backfill, and the next save is v8")
+    {
+        MemoryStorage storage;
+        const auto skills = skillDefinitions();
+        PlayerSaveStore store(storage);
+        PlayerSaveSnapshot saved;
+        saved.coins = 77;
+        saved.campaign = CampaignProgressionModel::migrateLegacy(3, 3, 50);
+        store.save(saved, {}, skills);
+        // 还原成升级前的存档：版本 7，没有图鉴键。
+        storage.values["cg.save.version"] = 7;
+        storage.texts.erase("cg.save.codex");
+
+        const auto old = store.load({}, skills);
+        CHECK_EQ(old.version, 7);
+        CHECK_EQ(old.coins, 77);
+        CHECK_EQ(old.campaign.cleared.size(), 3);
+        CHECK(old.codex == CodexProgress{});
+
+        PlayerSaveSnapshot upgraded = old;
+        upgraded.codex.seen = upgraded.codex.collected = {MonsterType::Normal};
+        REQUIRE(store.save(upgraded, {}, skills));
+        const auto reloaded = store.load({}, skills);
+        CHECK_EQ(reloaded.version, 8);
+        CHECK(reloaded.codex == upgraded.codex);
+        CHECK_EQ(reloaded.coins, 77);
+    }
+
+    TEST_CASE("a pending record staged by the v7 build is still recovered, and mixing versions is refused")
+    {
+        const auto skills = skillDefinitions();
+        MemoryStorage storage;
+        PlayerSaveStore store(storage);
+        PlayerSaveSnapshot saved;
+        saved.coins = 500;
+        store.save(saved, {}, skills);
+        storage.interruptAfter = storage.writes + 1;
+        saved.coins = 520;
+        saved.campaign = CampaignProgressionModel::migrateLegacy(2, 2, 50);
+        store.save(saved, {}, skills);
+        const auto staged = storage.texts.at("cg.save.pending");
+        storage.interruptAfter = -1;
+
+        storage.texts["cg.save.pending"] = asPreviousBuild(staged);
+        const auto recovered = store.load({}, skills);
+        CHECK_EQ(recovered.version, 7);
+        CHECK_EQ(recovered.coins, 520);
+        CHECK_EQ(recovered.campaign.cleared.size(), 2);
+        CHECK(recovered.codex == CodexProgress{});
+        CHECK(storage.readText("cg.save.pending").empty());
+
+        // v8 记录缺图鉴、或 v7 记录带图鉴，都是被改坏的记录，不能覆盖有效存档。
+        MemoryStorage damaged;
+        PlayerSaveStore damagedStore(damaged);
+        saved.coins = 500;
+        damagedStore.save(saved, {}, skills);
+        damaged.interruptAfter = damaged.writes + 1;
+        saved.coins = 520;
+        damagedStore.save(saved, {}, skills);
+        damaged.interruptAfter = -1;
+        auto record = damaged.texts.at("cg.save.pending");
+        const auto split = record.find('\n');
+        rapidjson::Document doc;
+        doc.Parse(record.substr(split + 1).c_str());
+        REQUIRE(doc.IsObject());
+        doc.RemoveMember("cg.save.codex");
+        rapidjson::StringBuffer buffer;
+        rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+        doc.Accept(writer);
+        damaged.texts["cg.save.pending"] = checksum(buffer.GetString()) + '\n' + buffer.GetString();
+        CHECK_EQ(damagedStore.load({}, skills).coins, 500);
+        CHECK_EQ(damaged.values.at("cg.save.coins"), 500);
+    }
+
+    TEST_CASE("a damaged codex text loads as empty without disturbing the rest of the save")
+    {
+        const auto skills = skillDefinitions();
+        MemoryStorage storage;
+        PlayerSaveStore store(storage);
+        PlayerSaveSnapshot saved;
+        saved.coins = 41;
+        saved.codex.seen = saved.codex.collected = {MonsterType::Fast};
+        store.save(saved, {}, skills);
+        storage.texts["cg.save.codex"] = "{broken";
+        const auto loaded = store.load({}, skills);
+        CHECK_EQ(loaded.version, 8);
+        CHECK_EQ(loaded.coins, 41);
+        CHECK(loaded.codex == CodexProgress{});
     }
 }

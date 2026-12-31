@@ -81,12 +81,31 @@ bool MonsterBook::init()
     return true;
 }
 
-void MonsterBook::open(int guardHits)
+void MonsterBook::open(int guardHits, const CodexProgress& progress)
 {
     _hits = guardHits;
+    _progress = progress;
     setVisible(true);
     showSection(_section);
     AXLOGI("[OathTower][Book] opened ordinary={} bosses={}", _catalog->entries(false).size(), _catalog->entries(true).size());
+}
+
+CodexState MonsterBook::shown(MonsterType type) const
+{
+    return shownState(_progress.stateOf(type), type, _teaching);
+}
+
+void MonsterBook::teach(bool lesson)
+{
+    if (_teaching == lesson) return;
+    _teaching = lesson;
+    if (_list->getChildrenCount() > 0 && _section != STORIES && entryAt(_cell)) refresh();
+}
+
+// 整页重画（先清空再画），保留当前分页和选中的格子；试射样本回到初始状态。
+void MonsterBook::refresh()
+{
+    showSection(_section);
 }
 
 const MonsterCatalog::Sighting* MonsterBook::entryAt(size_t cell) const
@@ -127,11 +146,21 @@ void MonsterBook::showEntries()
         }
         const auto type = sighting->type;
         const bool selected = i == _cell;
+        const auto state = shown(type);
         if (selected)
         {
             auto* rim = KingdomArt::place(_list, "selected", pos.x, pos.y + 4);
             rim->setScale(.54f);
-            KingdomArt::place(_list, "tag", pos.x, pos.y - 43);
+            if (state != CodexState::Unseen) KingdomArt::place(_list, "tag", pos.x, pos.y - 43);
+        }
+        if (state == CodexState::Unseen)
+        {
+            // 没遇见过：只留一个锁定的空格，名字和样子都不露。
+            auto* lock = KingdomArt::place(_list, "empty", pos.x, pos.y);
+            lock->setScale(.52f);
+            lock->setOpacity(selected ? 190 : 140);
+            KingdomArt::label(_list, "？", pos.x, pos.y + 2, 46, OCHRE);
+            continue;
         }
         const auto art = sizeFor(type);
         auto* view = MonsterView::create();
@@ -139,7 +168,8 @@ void MonsterBook::showEntries()
         const float scale = type == MonsterType::Flyer ? .35f : .395f;
         view->setPosition(pos.x + art.dx * scale, pos.y + 5 - (art.radius + art.dy) * scale);
         view->show(type, art.radius * scale, MonsterGuard::kindOf(type) != MonsterGuard::Kind::None);
-        KingdomArt::label(_list, monsterEntry(type).name, pos.x, pos.y - 43, 23, selected ? IVORY : INK);
+        KingdomArt::label(_list, MonsterCatalog::lines(state, *sighting).name, pos.x, pos.y - 43, 23,
+                          selected ? IVORY : INK);
     }
     const bool bosses = _section == 1;
     const size_t pages = _catalog->pageCount(bosses);
@@ -151,7 +181,10 @@ void MonsterBook::showEntries()
     }
     else
     {
-        const auto title = StringUtils::format("已收录 %d 种", int(_catalog->entries(bosses).size()));
+        int collected = 0;
+        for (const auto& entry : _catalog->entries(bosses))
+            collected += _progress.stateOf(entry.type) == CodexState::Collected;
+        const auto title = StringUtils::format("已收录 %d / %d 种", collected, int(_catalog->entries(bosses).size()));
         KingdomArt::label(_list, title, 585, PAGE_Y, 21, OCHRE);
     }
 }
@@ -172,27 +205,40 @@ void MonsterBook::showHero()
 {
     _detail->removeAllChildren();
     const auto& item = *entryAt(_cell);
-    const auto info = monsterEntry(item.type);
-    const auto art = sizeFor(item.type);
+    const auto lines = MonsterCatalog::lines(shown(item.type), item);
     _time = 0;
-    _hero = MonsterView::create();
-    _detail->addChild(_hero);
-    // 让抡拳、伸手和着地点火花留在手记插画之内，缩略图和战斗体型不受影响。
-    const bool reachesDown = item.type == MonsterType::Rager || item.type == MonsterType::Ghost;
-    const float radius = reachesDown ? 59.f : item.type == MonsterType::Healer ? 64.f : art.radius * .87f;
-    _hero->setPosition(360 + art.dx, -(reachesDown ? 234 : 248 + art.dy) - radius);
-    _hero->show(item.type, radius, _guard.active(), _guard.cracked());
-    button(_detail, 360, -399, "hero-name", info.name, 37);
-    const std::string first = item.stage ? "初遇  ·  第 " + std::to_string(item.stage) + " 关  " + item.place : "初遇地点待考";
-    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -464, 23, OCHRE), first, 606);
-    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -511, 25, INK),
-                    *_observation ? _observation : info.tactic, 630);
-    // 单页图鉴的页脚留给见闻。翻页按钮出现时，避开两侧热区。
-    if (_catalog->pageCount(_section == 1) > 1)
-        verse(_detail, info.note, 360, -539, 614);
+    if (lines.portrait)
+    {
+        const auto art = sizeFor(item.type);
+        _hero = MonsterView::create();
+        _detail->addChild(_hero);
+        // 让抡拳、伸手和着地点火花留在手记插画之内，缩略图和战斗体型不受影响。
+        const bool reachesDown = item.type == MonsterType::Rager || item.type == MonsterType::Ghost;
+        const float radius = reachesDown ? 59.f : item.type == MonsterType::Healer ? 64.f : art.radius * .87f;
+        _hero->setPosition(360 + art.dx, -(reachesDown ? 234 : 248 + art.dy) - radius);
+        _hero->show(item.type, radius, _guard.active(), _guard.cracked());
+    }
     else
-        verse(_detail, info.note, 276, PAGE_Y, 446);
-    if (MonsterGuard::kindOf(item.type) == MonsterGuard::Kind::None) return;
+    {
+        // 没遇见过：插画位置放一个锁定的空格。
+        _hero = nullptr;
+        auto* lock = KingdomArt::place(_detail, "empty", 360, -285);
+        lock->setScale(1.f);
+        lock->setOpacity(150);
+        KingdomArt::label(_detail, "？", 360, -283, 96, OCHRE);
+    }
+    button(_detail, 360, -399, "hero-name", lines.portrait ? lines.name : "？？？", 37);
+    const std::string first = lines.portrait ? lines.first : "尚未遇见";
+    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -464, 23, OCHRE), first, 606);
+    const std::string tactic = !lines.portrait ? "？" : *_observation ? _observation : lines.tactic;
+    KingdomArt::fit(KingdomArt::label(_detail, "", 360, -511, 25, INK), tactic, 630);
+    // 单页图鉴的页脚留给见闻。翻页按钮出现时，避开两侧热区。
+    const std::string note = lines.portrait ? lines.note : "？";
+    if (_catalog->pageCount(_section == 1) > 1)
+        verse(_detail, note, 360, -539, 614);
+    else
+        verse(_detail, note, 276, PAGE_Y, 446);
+    if (!lines.collected || MonsterGuard::kindOf(item.type) == MonsterGuard::Kind::None) return;
     button(_detail, 571, -245, "tag", _guard.active() ? "试射" : "复原", 23);
     if (_guard.needsMagic()) button(_detail, 571, -307, "tag", "施法破封", 22);
     if (_guard.active() && item.type == MonsterType::Buckler)
@@ -317,7 +363,8 @@ CityStory MonsterBook::touch(const Vec2& p)
             }
     }
     else if (const auto* selected = entryAt(_cell);
-             selected && MonsterGuard::kindOf(selected->type) != MonsterGuard::Kind::None)
+             selected && shown(selected->type) == CodexState::Collected &&
+             MonsterGuard::kindOf(selected->type) != MonsterGuard::Kind::None)
     {
         if (_guard.needsMagic() && inside(p, {571,-307}, 154, 60)) tryGuard(DamageKind::Magic);
         else if (inside(p, {571,-245}, 154, 60) || inside(p, {360,-235}, 260, 240))

@@ -108,6 +108,9 @@ void GameData::load()
         _upgrades, _skills, std::max(50, static_cast<int>(catalog.levels().size())));
     _economy = EconomyModel(snapshot.coins, snapshot.crystals);
     _campaign = CampaignProgressionModel(catalog.levelIds(), snapshot.campaign);
+    // v8 之前没有图鉴记录：已通关关卡里出现过的怪物视为已收录，老玩家打开手记不会一片空白。
+    _codex = snapshot.version >= 8 ? snapshot.codex
+                                   : CollectionModel::backfill(_campaign.state().cleared, catalog.levels());
     loadTower(snapshot.oath);
     _wallKitStock = snapshot.wallKitStock;
     _manaCharmStock = snapshot.manaCharmStock;
@@ -126,6 +129,12 @@ void GameData::load()
     {
         AXLOGI("[Campaign][Save] migrated from v{}: current={}, clears={}", snapshot.version,
                _campaign.state().currentLevelId, _campaign.state().cleared.size());
+        save();
+    }
+    else if (snapshot.version < 8)
+    {
+        AXLOGI("[Campaign][Save] migrated from v{}: codex backfilled, seen={}, collected={}", snapshot.version,
+               _codex.seen.size(), _codex.collected.size());
         save();
     }
     if (!FIRST_CLEAR_LOOT_ENABLED)
@@ -147,6 +156,7 @@ void GameData::save() const
     snapshot.highestClearedStage = _campaign.highestClearedStage();
     snapshot.highestRewardedStage = _campaign.highestRewardedStage();
     snapshot.campaign = _campaign.state();
+    snapshot.codex = _codex;
     snapshot.wallKitStock = _wallKitStock;
     snapshot.manaCharmStock = _manaCharmStock;
     snapshot.upgradeLevels.reserve(_upgrades.size());
@@ -436,6 +446,7 @@ void GameData::debugResetPlayerData()
     // 清档也要丢弃未结算的击杀和检查点，不能让旧战局向新档入账。
     _economy = EconomyModel();
     _campaign = CampaignProgressionModel(CampaignCatalog::shared().campaign().levelIds());
+    _codex = {};
     loadTower({});
     DebugPlayerData defaults;
     defaults.upgradeLevels.resize(_upgrades.size());
@@ -552,6 +563,12 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
                    stage, victory, _tower.report.wins, _tower.trip.transit, _tower.report.delivered,
                    _tower.report.lost, _tower.report.raided, int(_tower.report.stop));
         }
+        result.codex = collectCodex(victory, outcome.seen);
+        if (result.codex.reward.any())
+        {
+            result.totalCoins = _economy.totalCoins();
+            result.totalCrystals = _economy.totalCrystals();
+        }
         const int xp = _experience.grantBattle(result.kills, victory, attributeValue("experience_bonus"));
         if (dispatched && _tower.journal.catchingUp())
         {
@@ -567,6 +584,18 @@ SettlementSummary GameData::settleRun(bool victory, int stage, int clearCrystalR
                result.coinsEarned, result.crystalsEarned);
     }
     return result;
+}
+
+// 图鉴随这一局的结算一起入账：新遇见、新收录和首次收录奖励在同一次存档里提交。
+CodexUpdate GameData::collectCodex(bool victory, const std::set<MonsterType>& encountered)
+{
+    auto update = CollectionModel::settle(_codex, victory, encountered, MonsterCodex::shared());
+    update.reward.coins = _economy.grantCoins(update.reward.coins);
+    update.reward.crystals = _economy.grantCrystals(update.reward.crystals);
+    if (update.changed())
+        AXLOGI("[Campaign][Codex] victory={}, newlySeen={}, newlyCollected={}, coins={}, crystals={}", victory,
+               update.newlySeen.size(), update.newlyCollected.size(), update.reward.coins, update.reward.crystals);
+    return update;
 }
 
 SettlementSummary GameData::settleEndlessRun()

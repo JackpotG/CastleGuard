@@ -347,6 +347,32 @@ class ConfigEditorServerTest(unittest.TestCase):
         self.assertEqual(self.request("/api/monsters", loaded)[0], 200)
         self.assertEqual(self.request("/api/monsters")[1]["data"]["monsters"]["buckler"]["guardHits"], 4)
 
+    def test_codex_schema_comes_from_the_game_limits(self):
+        status, info = self.request("/api/codex/schema")
+        self.assertEqual(status, 200)
+        self.assertEqual((info["nameLimit"], info["lineLimit"], info["rewardLimit"]), (10, 40, 9999))
+        self.assertEqual(info["textFields"], ["name", "tactic", "note"])
+        self.assertEqual(info["rewardFields"], ["coins", "crystals"])
+
+    def test_codex_text_and_reward_round_trip_and_bad_values_are_refused_without_writing(self):
+        loaded = self.request("/api/monsters")[1]
+        self.assertEqual(loaded["data"]["monsters"]["ghost"]["codex"]["reward"], {"coins": 0, "crystals": 0})
+        for path, value in (("name", ""), ("name", "字" * 11), ("tactic", "第一行\n第二行"), ("note", " 前导空格"),
+                            ("reward.coins", -1), ("reward.crystals", 10000), ("reward.coins", 1.5),
+                            ("reward.coins", True), ("title", "多余字段")):
+            draft = json.loads(json.dumps(loaded))
+            owner = draft["data"]["monsters"]["ghost"]["codex"]
+            *parents, leaf = path.split(".")
+            for key in parents:
+                owner = owner[key]
+            owner[leaf] = value
+            self.assertEqual(self.request("/api/monsters", draft)[0], 400, path)
+            self.assertEqual(self.request("/api/monsters")[1], loaded)
+        loaded["data"]["monsters"]["ghost"]["codex"].update(name="幽魂", reward={"coins": 3, "crystals": 1})
+        self.assertEqual(self.request("/api/monsters", loaded)[0], 200)
+        saved = self.request("/api/monsters")[1]["data"]["monsters"]["ghost"]["codex"]
+        self.assertEqual((saved["name"], saved["reward"]), ("幽魂", {"coins": 3, "crystals": 1}))
+
     def test_monster_preview_reads_the_game_atlas_and_magic_overlay(self):
         self.assertEqual(self.request("/api/monster-art")[0], 404)
         for asset in ("atlas/monsters.plist", "atlas/monsters.png", "kingdom/layers.json", "kingdom/parapet.png"):

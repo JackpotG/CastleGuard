@@ -18,6 +18,8 @@ public:
     void battle(int cleared, bool canCast, bool machine, bool miracle, bool automatic);
     void accept(GuideTarget target);
     GuideTarget target() const { return _progress.target(); }
+    // 手记教学是否正在进行：此时手记里的持盾兵要按完整记录演示。
+    bool teachingArchive() const { return _progress.active() && _progress.lesson() == Lesson::Archive; }
     bool awaitingBattle() const { return _waiting; }
     bool visible() const { return _overlay->isVisible(); }
     bool stopsTime() const { return _overlay->stopsTime(); }

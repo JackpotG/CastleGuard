@@ -65,6 +65,9 @@ void MainScene::updateGuide(float dt)
 {
     const Rect viewport(_director->getVisibleOrigin(), _director->getVisibleSize());
     const auto& data = GameData::getInstance();
+    // 手记教学要演示持盾兵，而它在闯关里很晚才登场。教学期间按完整记录显示，教学结束后恢复。
+    if (_campaignMenuPanel)
+        _campaignMenuPanel->city()->teachBook(_guide.teachingArchive());
     if (_campaignTransitioning || _oathView.modal() || _guardingFromCity || data.tower().trip.startMs)
         return _guide.hide();
     if (_guide.awaitingBattle())

@@ -133,6 +133,7 @@ struct Outcome
     WatchStats stats;
     int towers = 0;
     std::set<MonsterType> slainBosses;
+    std::set<MonsterType> seen;  // 本局登场过的怪物类型，结算时交给图鉴
     Control control(bool dispatched) const;
     int gross = 0, wave = 1, wall = 0;
     MonsterType cause = MonsterType::Normal;

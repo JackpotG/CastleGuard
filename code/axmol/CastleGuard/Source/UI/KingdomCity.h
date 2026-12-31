@@ -1,5 +1,6 @@
 #pragma once
 #include "UI/GuideSpot.h"
+#include "Campaign/CollectionModel.h"
 
 #include "UI/CityChronicle.h"
 #include "UI/CityBowOrder.h"
@@ -26,6 +27,10 @@ public:
     Action touch(ax::Vec2 screenPoint);
     void setAmounts(long long coins, int crystals);
     void setGuardHits(int count) { _guardHits = count; }
+    // 手记按这份图鉴进度显示。每次回到王城时由场景交来最新的一份。
+    void setCodex(const CodexProgress& progress) { _codex = progress; }
+    // 手记教学期间持盾兵按完整记录显示。
+    void teachBook(bool lesson);
     void queue(CityStory story, bool replay = false) { _next = story; _replayNext = replay; }
     bool canWelcome() const
     {
@@ -59,4 +64,6 @@ private:
     bool _replayNext = false;
     float _elapsed = 0;
     int _guardHits = 2;
+    CodexProgress _codex;
+    bool _teachBook = false;
 };

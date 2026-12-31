@@ -53,7 +53,7 @@ def main():
         print("[PlannerWorkbench] 配表已检查。未安装 Node，未运行前端表单校验。")
         return 0
     tests = ["test_tree_sync.cjs", "test_oath_workbench.cjs", "test_upgrade_editor.cjs",
-             "test_tree_position.cjs", "test_oath_editor.cjs"]
+             "test_tree_position.cjs", "test_oath_editor.cjs", "test_codex_editor.cjs"]
     result = subprocess.run([node, "--test", *tests],
                             cwd=Path(__file__).parent, env={**os.environ, "CG_PYTHON": sys.executable},
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

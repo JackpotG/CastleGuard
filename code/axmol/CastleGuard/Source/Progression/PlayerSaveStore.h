@@ -2,6 +2,7 @@
 
 #include "Progression/ProgressionTypes.h"
 #include "Campaign/CampaignProgressionModel.h"
+#include "Campaign/CollectionModel.h"
 
 struct PlayerSaveSnapshot
 {
@@ -14,6 +15,7 @@ struct PlayerSaveSnapshot
     int highestClearedStage = 0;
     int highestRewardedStage = 0;
     CampaignProgressionState campaign;
+    CodexProgress codex;  // v8 起保存。更早的存档读出为空，由 GameData 按已通关关卡回填。
     int wallKitStock = 0;
     int manaCharmStock = 0;
     std::vector<int> upgradeLevels;

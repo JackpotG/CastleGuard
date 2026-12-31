@@ -20,7 +20,9 @@
 
 namespace
 {
-constexpr int SAVE_VERSION = 7;
+constexpr int SAVE_VERSION = 8;
+// 上一版（只有闯关进度、没有图鉴）暂存的预写记录仍可恢复，恢复后按旧档回填图鉴。
+constexpr int PREVIOUS_SAVE_VERSION = 7;
 constexpr const char* KEY_PENDING = "cg.save.pending";
 constexpr const char* KEY_OATH = "cg.save.oath";
 constexpr const char* KEY_EXPERIENCE = "cg.save.experience";
@@ -32,6 +34,7 @@ constexpr const char* KEY_HIGHEST_REWARDED_STAGE = "cg.save.campaign.highestRewa
 constexpr const char* KEY_WALL_KIT_STOCK = "cg.save.campaign.wallKitStock";
 constexpr const char* KEY_MANA_CHARM_STOCK = "cg.save.campaign.manaCharmStock";
 constexpr const char* KEY_CAMPAIGN_PROGRESS = "cg.save.campaign.progress";
+constexpr const char* KEY_CODEX = "cg.save.codex";
 
 std::string encodeCampaign(const CampaignProgressionState& state)
 {
@@ -98,7 +101,7 @@ std::string batchChecksum(std::string_view body)
 // 单键先存整批绝对值。恢复时只重写这一批，不执行击杀、战斗结算或奖励领取。
 struct SaveBatch
 {
-    std::string oath, campaign;
+    std::string oath, campaign, codex;
     std::map<std::string, int> values;
 
     std::string encode() const;
@@ -113,6 +116,7 @@ std::string SaveBatch::encode() const
     writer.StartObject();
     writer.Key(KEY_OATH); writer.String(oath.c_str());
     writer.Key(KEY_CAMPAIGN_PROGRESS); writer.String(campaign.c_str());
+    writer.Key(KEY_CODEX); writer.String(codex.c_str());
     for (const auto& [key, value] : values)
     {
         writer.Key(key.c_str());
@@ -135,6 +139,16 @@ bool SaveBatch::decode(const std::string& record)
         !doc.HasMember(KEY_CAMPAIGN_PROGRESS) || !doc[KEY_CAMPAIGN_PROGRESS].IsString()) return false;
     oath = doc[KEY_OATH].GetString();
     campaign = doc[KEY_CAMPAIGN_PROGRESS].GetString();
+    // 上一版的记录没有图鉴，读出为空；有就必须是对象。
+    const bool hasCodex = doc.HasMember(KEY_CODEX);
+    if (hasCodex)
+    {
+        if (!doc[KEY_CODEX].IsString()) return false;
+        codex = doc[KEY_CODEX].GetString();
+        rapidjson::Document progress;
+        progress.Parse(codex.c_str());
+        if (progress.HasParseError() || !progress.IsObject()) return false;
+    }
     rapidjson::Document progress;
     progress.Parse(campaign.c_str());
     if (!progress.IsObject() || !progress.HasMember("cleared") || !progress["cleared"].IsArray() ||
@@ -155,7 +169,9 @@ bool SaveBatch::decode(const std::string& record)
         if (!doc.HasMember(key) || !doc[key].IsInt() || doc[key].GetInt() < 0) return false;
         values[key] = doc[key].GetInt();
     }
-    if (values.at(KEY_SAVE_VERSION) != SAVE_VERSION) return false;
+    const int version = values.at(KEY_SAVE_VERSION);
+    if (version != SAVE_VERSION && !(version == PREVIOUS_SAVE_VERSION && !hasCodex)) return false;
+    if (version == SAVE_VERSION && !hasCodex) return false;
     for (int slot = 0; slot < ResearchSpellLoadout::COUNT; ++slot)
     {
         const auto key = spellSlotKey(slot);
@@ -167,7 +183,7 @@ bool SaveBatch::decode(const std::string& record)
     for (const auto& field : doc.GetObject())
     {
         const std::string key(field.name.GetString(), field.name.GetStringLength());
-        if (key == KEY_OATH || key == KEY_CAMPAIGN_PROGRESS || values.count(key)) continue;
+        if (key == KEY_OATH || key == KEY_CAMPAIGN_PROGRESS || key == KEY_CODEX || values.count(key)) continue;
         const bool skill = key.rfind("cg.save.skill.", 0) == 0;
         if ((!skill && key.rfind("cg.save.upgrade.", 0) != 0) ||
             !validCampaignId(key.substr(skill ? sizeof("cg.save.skill.") - 1 : sizeof("cg.save.upgrade.") - 1)) ||
@@ -175,17 +191,19 @@ bool SaveBatch::decode(const std::string& record)
             field.value.GetInt() < 0 || (skill && field.value.GetInt() > 1)) return false;
         values[key] = field.value.GetInt();
     }
-    return doc.MemberCount() == values.size() + 2;
+    return doc.MemberCount() == values.size() + (hasCodex ? 3 : 2);
 }
 
 void SaveBatch::publish(PlayerSaveStorage& storage) const
 {
     storage.writeText(KEY_OATH, oath);
     storage.writeText(KEY_CAMPAIGN_PROGRESS, campaign);
+    storage.writeText(KEY_CODEX, codex);
     for (const auto& [key, value] : values) storage.write(key.c_str(), value);
     storage.flush();
     // 微信和浏览器逐键提交，中途失败时仍以预写批次为准。下次读档可再次尝试。
     if (storage.readText(KEY_OATH) != oath || storage.readText(KEY_CAMPAIGN_PROGRESS) != campaign ||
+        storage.readText(KEY_CODEX) != codex ||
         !std::all_of(values.begin(), values.end(), [&](const auto& item) {
             return storage.read(item.first.c_str(), std::numeric_limits<int>::min()) == item.second;
         }))
@@ -328,6 +346,7 @@ PlayerSaveSnapshot PlayerSaveStore::load(
     PlayerSaveSnapshot snapshot;
     snapshot.version = read(KEY_SAVE_VERSION, 0);
     if (snapshot.version >= 7) snapshot.oath = recovered ? batch.oath : _storage.readText(KEY_OATH);
+    if (snapshot.version >= 8) snapshot.codex = CollectionModel::decode(recovered ? batch.codex : _storage.readText(KEY_CODEX));
     const int version = snapshot.version;
     snapshot.coins = version >= 1 ? read(KEY_COINS, 0) : 0;
     snapshot.crystals = version >= 1 ? read(KEY_CRYSTALS, 0) : 0;
@@ -391,6 +410,7 @@ bool PlayerSaveStore::save(
     SaveBatch batch;
     batch.oath = snapshot.oath;
     batch.campaign = encodeCampaign(snapshot.campaign);
+    batch.codex = CollectionModel::encode(snapshot.codex);
     batch.values = {{KEY_SAVE_VERSION, SAVE_VERSION}, {KEY_COINS, snapshot.coins}, {KEY_CRYSTALS, snapshot.crystals},
                     {KEY_EXPERIENCE, snapshot.experience}, {KEY_HIGHEST_CLEARED_STAGE, snapshot.highestClearedStage},
                     {KEY_HIGHEST_REWARDED_STAGE, snapshot.highestRewardedStage}, {KEY_WALL_KIT_STOCK, snapshot.wallKitStock},

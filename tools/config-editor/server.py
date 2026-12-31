@@ -12,6 +12,7 @@ import signal
 from build_tree_router import runtime_path
 from icon_atlas import ATLAS, PAGES, icon_frames
 from campaign_schema import validate_campaign, MONSTER_TYPES
+from codex_schema import describe as describe_codex, validate_codex
 from modifier_schema import describe as describe_modifiers, validate_modifiers
 from release_schema import validate_release
 from oath_schema import describe_oath, validate_oath
@@ -51,6 +52,7 @@ STATIC_FILES = {
     "/chapter-editor.js": ("chapter-editor.js", "text/javascript; charset=utf-8"),
     "/generator-panel.js": ("generator-panel.js", "text/javascript; charset=utf-8"),
     "/modifier-editor.js": ("modifier-editor.js", "text/javascript; charset=utf-8"),
+    "/codex-editor.js": ("codex-editor.js", "text/javascript; charset=utf-8"),
     "/planner-home.js": ("planner-home.js", "text/javascript; charset=utf-8"),
     "/tree-routing.js": ("tree-routing.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -178,6 +180,7 @@ def validate_monsters(data, definitions):
                 raise ValueError(f"{monster_id} 的 {field} 超出游戏允许范围")
         if attributes["stopRatioMax"] < attributes["stopRatioMin"]:
             raise ValueError(f"{monster_id} 的驻足上限不能小于下限")
+    validate_codex(monsters)
 
 
 def monster_speeds(project_root):
@@ -296,6 +299,9 @@ def make_handler(project_root=PROJECT_ROOT, game_launcher=None):
                 return
             if self.path == "/api/modifiers/schema":
                 self.send_json(200, describe_modifiers())
+                return
+            if self.path == "/api/codex/schema":
+                self.send_json(200, describe_codex())
                 return
             if self.path == "/api/attributes":
                 path = project_root / "code/axmol/CastleGuard/Content/config/upgrade-attributes.json"

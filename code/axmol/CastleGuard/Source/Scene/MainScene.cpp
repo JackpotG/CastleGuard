@@ -27,6 +27,7 @@
 #include "UI/WatchReview.h"
 #include "Progression/PlayerSaveStore.h"
 #include "Battle/MonsterCatalog.h"
+#include "Battle/MonsterCodex.h"
 #include "Scene/KingdomLayout.h"
 #include "UI/KingdomArt.h"
 #include "UI/GrowthLore.h"
@@ -157,6 +158,11 @@ bool MainScene::init()
         AXLOGE("[CampaignBalance] monsters.json load failed: {}", monsterConfigError);
         return false;
     }
+
+    // 手记文字与收录奖励：配表损坏时保留与生产配表一致的内置默认值，不阻止进入游戏。
+    std::string codexError;
+    if (!MonsterCodex::shared().loadFromJson(monsterConfig, &codexError))
+        AXLOGW("[Campaign][Codex] monsters.json codex invalid, using built-in defaults: {}", codexError);
 
     // 精英词缀与战场规则的强度：配表损坏时保留与生产配表一致的内置默认值，不阻止进入游戏。
     std::string modifierConfigError;
@@ -1861,6 +1867,7 @@ void MainScene::showCampaignMenu(bool animateReturn)
     if (_welcomePending && !keepBow) _oathBow.prepareReturn(mounted);
     else _oathBow.setControl(mounted);
     _campaignMenuPanel->city()->setGuardHits(_monsterBalance.parameters(MonsterType::Buckler).guardHits);
+    _campaignMenuPanel->city()->setCodex(GameData::getInstance().codex());
     _archer.refreshLoaded(currentCombatStats());
     _runBuffLabel->setVisible(false);
     _gameState = GameState::menu1;
@@ -2294,6 +2301,7 @@ void MainScene::initEconomyUI()
 
     _campaignMenuPanel = ModeHomePanel::create(ModeHomeKind::Campaign);
     _campaignMenuPanel->city()->setGuardHits(_monsterBalance.parameters(MonsterType::Buckler).guardHits);
+    _campaignMenuPanel->city()->setCodex(GameData::getInstance().codex());
     _campaignMenuPanel->setStartCallback([this]() { beginCampaignBattle(); });
     _campaignMenuPanel->setOathCallback([this]() {
         if (_campaignTransitioning || !isCampaignCityMenuOpen() || _upgradePanel->isVisible()) return;

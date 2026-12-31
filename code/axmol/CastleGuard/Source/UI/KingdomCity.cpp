@@ -84,6 +84,12 @@ CityBowOrder::Pose KingdomCity::bowPose() const
     return pose;
 }
 
+void KingdomCity::teachBook(bool lesson)
+{
+    _teachBook = lesson;
+    if (_book) _book->teach(lesson);
+}
+
 bool KingdomCity::reading() const { return _book && _book->isVisible(); }
 
 void KingdomCity::play(CityStory story, bool replay)
@@ -106,9 +112,10 @@ KingdomCity::Action KingdomCity::touch(Vec2 point)
         {
             _book = MonsterBook::create();
             addChild(_book, 20);
+            _book->teach(_teachBook);
         }
         sound::interfaceCue(sound::page);
-        _book->open(_guardHits);
+        _book->open(_guardHits, _codex);
     }
     else if (p.y >= -kingdom_layout::depth) return Action::EnterBattle;
     else if (_district->workshop()->containsWorldPoint(point)) return Action::Workshop;

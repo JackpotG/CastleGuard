@@ -179,6 +179,7 @@ void Battle::recordHit(CombatSource source)
 
 void Battle::spawned(MonsterType type)
 {
+    result.seen.insert(type);
     if (type == MonsterType::Fast) ++result.stats.runners;
     if (MonsterGuard::kindOf(type) == MonsterGuard::Kind::Seal) ++result.stats.seals;
 }
